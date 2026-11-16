@@ -2,7 +2,7 @@
 
 ## Current Task
 
-AuctionPro is a single-tenant auction web app with provider-operated deployments: one EC2 instance per client in the provider's AWS account, with PostgreSQL and application components running in Docker containers. Existing tenant and RLS controls remain in place. AWS Marketplace is not planned. The architecture direction and extraction inventory are recorded; the isolated local baseline and its triage are recorded in dated evidence files. The next task is the identity and isolation review. Production account, isolation, recovery and cost decisions remain open. No production infrastructure or AWS deployment is authorized by this direction alone. The former
+AuctionPro is a single-tenant auction web app with provider-operated deployments: one EC2 instance per client in the provider's AWS account, with PostgreSQL and application components running in Docker containers. Existing tenant and RLS controls remain in place. AWS Marketplace is not planned. The architecture direction and extraction inventory are recorded; the isolated local baseline and its triage are recorded in dated evidence files. The identity and isolation review is prepared for human review; the next task is the first integrated journey plan. Production account, isolation, recovery and cost decisions remain open. No production infrastructure or AWS deployment is authorized by this direction alone. The former
 AWS topology ADR has been retired; the deployment decision and canonical specifications own its
 still-applicable requirements.
 
@@ -29,7 +29,7 @@ An untriaged legacy WebSocket hint contract mismatch is recorded as LIVE-1; its 
 ## Next Task File
 
 ```text
-roadmap/03-isolation-identity-review/task.md
+roadmap/04-first-journey-plan/task.md
 ```
 
 ## Required Reads
@@ -37,7 +37,7 @@ roadmap/03-isolation-identity-review/task.md
 ```text
 AGENTS.md
 docs/CURRENT_STATUS.md
-roadmap/03-isolation-identity-review/task.md
+roadmap/04-first-journey-plan/task.md
 ```
 
 Supporting reads belong in the task file. Run `npm run docs:status-check` after updates.
