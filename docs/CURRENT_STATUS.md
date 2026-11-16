@@ -8,11 +8,13 @@ still-applicable requirements.
 
 The product vision describes intended outcomes, not implementation or verification status.
 
-## Task 09 In Progress
+## Task 09 Paused
 
-The authenticated staff app has a UTC draft-create form and focused client contract tests. Task 09 is not complete: browser creation and reload with matching database configuration and audit verification, and client loading/double-submit interaction tests remain outstanding. Docker is accessible outside the workspace sandbox; a disposable PostgreSQL cluster passed role setup, migrations, role verification, seed, and all three focused synthetic API authorization/persistence/audit tests, then was removed. Browser control host remained unavailable. The UTC-only form is an intentional initial limitation. Retain Task 09 as the next task until these checks pass.
+The authenticated staff app has a UTC draft-create form and focused client contract tests. Task 09 is not complete: browser creation and reload with matching database configuration and audit verification, and client loading/double-submit interaction tests remain outstanding. Docker is accessible outside the workspace sandbox; a disposable PostgreSQL cluster passed role setup, migrations, role verification, seed, and all three focused synthetic API authorization/persistence/audit tests, then was removed. Browser control host remained unavailable. The UTC-only form is an intentional initial limitation. The user deferred the remaining Task 09 checks until after the staff and bidder screens are connected. Record any draft-create dependency needed for that work without claiming those checks have passed.
 
 ## Paused Work
+
+The user prioritized connecting the new Cloudscape staff design and bidder screens, with local browser review. Begin with Task 10 to inventory existing connections and plan small implementation tasks; return to the outstanding Task 09 checks after the screens are connected.
 
 The former frontend integration track is paused; its task 03 integration proposal was not implemented. The staff prototype and authenticated app remain separate; the newer bidder UI is primarily demo state and authenticated browser verification is pending. Focused staff TSX typechecking passes in CI; the prototype date-time control still needs browser verification.
 
@@ -33,7 +35,7 @@ An untriaged legacy WebSocket hint contract mismatch is recorded as LIVE-1; its 
 ## Next Task File
 
 ```text
-roadmap/09-staff-draft-auction-ui/task.md
+roadmap/10-connected-screen-inventory/task.md
 ```
 
 ## Required Reads
@@ -41,7 +43,7 @@ roadmap/09-staff-draft-auction-ui/task.md
 ```text
 AGENTS.md
 docs/CURRENT_STATUS.md
-roadmap/09-staff-draft-auction-ui/task.md
+roadmap/10-connected-screen-inventory/task.md
 ```
 
 Supporting reads belong in the task file. Run `npm run docs:status-check` after updates.

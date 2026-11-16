@@ -20,6 +20,8 @@ M0 precedes implementation of the [SSE proposal](sse-live-updates/task.md). M1 d
 
 ## Current and subsequent work
 
+The immediate priority is to connect the new Cloudscape staff design and bidder screens, with local browser review. [Task 10](10-connected-screen-inventory/task.md) inventories the existing screens and plans the implementation increments. The remaining [Task 09](09-staff-draft-auction-ui/task.md) checks are deferred until after the screens are connected; any draft-creation dependency should be identified during that inventory.
+
 The numbered tasks are ordered planning starting points, not automatic authorization to bypass dependencies or review gates. Task 02 may adjust their sequence based on baseline evidence. The matrix remains the capability acceptance checklist; completing a task does not by itself accept a capability.
 
 1. [Establish and record the clean local baseline](01-local-baseline/task.md) with synthetic data.
