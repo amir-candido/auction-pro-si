@@ -76,3 +76,34 @@ test('draft errors distinguish rejected requests from uncertain outcomes without
   await assert.rejects(createDraftAuction(api, 'tenant', { title: 'Draft', description: '', currency: 'CAD', opens: '2027-01-01T12:00', closes: '2027-01-01T13:00' }), error => /Check existing drafts/.test(draftCreateError(error)));
   assert.equal(calls, 1);
 });
+
+test('cancelled auction reads cannot replace a later tenant or selection, including failures', async () => {
+  const { startAuctionLoad } = await import('../src/auctions-contract.ts');
+  const pending: { resolve: (response: Response) => void; reject: (error: Error) => void }[] = [];
+  const api = createStaffApiClient('', 'token', () => new Promise<Response>((resolve, reject) => pending.push({ resolve, reject })), () => 'request');
+  const observed: unknown[] = [];
+  const cancel = startAuctionLoad(api, 'tenant-a', undefined, value => observed.push(value), error => observed.push(error));
+  startAuctionLoad(api, 'tenant-b', 'auction-b', value => observed.push(value), error => observed.push(error));
+  cancel();
+  pending[1].resolve(new Response(JSON.stringify({ auction: { auctionId: 'auction-b' } })));
+  await new Promise(resolve => setImmediate(resolve));
+  pending[0].resolve(new Response(JSON.stringify({ auctions: [{ auctionId: 'auction-a' }] })));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(observed, [{ auctionId: 'auction-b' }]);
+  const lateResults: unknown[] = [];
+  const cancelFailure = startAuctionLoad(api, 'tenant-a', undefined, value => lateResults.push(value), error => lateResults.push(error));
+  cancelFailure();
+  pending[2].reject(new Error('late failure'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(lateResults.length, 0);
+});
+
+test('auction reads surface denied and unavailable failures without retaining a successful result', async () => {
+  const { startAuctionLoad } = await import('../src/auctions-contract.ts');
+  const { safeApiErrorMessage } = await import('../src/api-client.ts');
+  for (const status of [403, 503]) {
+    const api = createStaffApiClient('', 'token', async () => new Response(JSON.stringify({ error: 'failure' }), { status }), () => 'request');
+    const message = await new Promise<string>((resolve, reject) => startAuctionLoad(api, 'tenant', undefined, () => reject(new Error('unexpected success')), error => resolve(safeApiErrorMessage(error))));
+    assert.match(message, status === 403 ? /cannot access/ : /temporarily unavailable/);
+  }
+});

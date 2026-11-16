@@ -14,9 +14,9 @@ The authenticated staff app has a UTC draft-create form and focused client contr
 
 ## Paused Work
 
-The user prioritized connecting the new Cloudscape staff design and bidder screens, with local browser review. Task 10 recorded the screen inventory and ordered plan. Begin Task 11 with the authenticated Cloudscape auction list and detail; return to the outstanding Task 09 checks after the screens are connected.
+The user prioritized connecting the new Cloudscape staff design and bidder screens, with local browser review. Task 10 recorded the screen inventory and ordered plan. Task 11 connected the authenticated Cloudscape auction list and detail; its local browser and visual checks remain outstanding because the browser access host was unavailable. Task 12 reviews the staff lot preparation boundary. Return to the outstanding Task 09 checks after the screens are connected.
 
-The former frontend integration track is paused; its task 03 integration proposal was not implemented. The staff prototype and authenticated app remain separate; the newer bidder UI is primarily demo state and authenticated browser verification is pending. Focused staff TSX typechecking passes in CI; the prototype date-time control still needs browser verification.
+The former frontend integration track is paused; its task 03 integration proposal was not implemented. The staff prototype and authenticated app remain separate outside the connected auction list/detail; the newer bidder UI is primarily demo state and authenticated browser verification is pending. Focused staff TSX typechecking passes in CI; the prototype date-time control still needs browser verification.
 
 Slice 25 post-auction settlement is paused and not accepted; prompt 17 is its resumption point. Staff summary/digest email failed with SES 403; cause remains unresolved. Authenticated browser actions, terminal-job retention, and deployed failure/stale-lease/rollback verification remain open. Do not claim staff or inbox delivery from winner-message SES acceptance, or create another fixture without new evidence. An unsent support draft exists; external submission requires explicit authorization. Remediation Sprint 2 is closed; hardening remains trigger-based.
 
@@ -35,7 +35,7 @@ An untriaged legacy WebSocket hint contract mismatch is recorded as LIVE-1; its 
 ## Next Task File
 
 ```text
-roadmap/11-cloudscape-auction-list/task.md
+roadmap/12-staff-lot-review/task.md
 ```
 
 ## Required Reads
@@ -43,7 +43,7 @@ roadmap/11-cloudscape-auction-list/task.md
 ```text
 AGENTS.md
 docs/CURRENT_STATUS.md
-roadmap/11-cloudscape-auction-list/task.md
+roadmap/12-staff-lot-review/task.md
 ```
 
 Supporting reads belong in the task file. Run `npm run docs:status-check` after updates.

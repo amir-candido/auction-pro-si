@@ -76,3 +76,16 @@ export function draftCreateError(error: unknown): string {
   }
   return 'The result is uncertain. Check existing drafts before retrying; the draft may have been created.';
 }
+
+// Cancelled requests may finish, but must never replace a newer tenant or selection.
+export function startAuctionLoad(
+  api: StaffApiClient, tenantId: string, auctionId: string | undefined,
+  onSuccess: (data: StaffAuction[] | StaffAuction) => void,
+  onError: (error: unknown) => void,
+): () => void {
+  let active = true;
+  const request = auctionId ? loadAuction(api, tenantId, auctionId).then(result => result.auction)
+    : loadAuctions(api, tenantId).then(result => result.auctions);
+  void request.then(data => { if (active) onSuccess(data); }, error => { if (active) onError(error); });
+  return () => { active = false; };
+}
