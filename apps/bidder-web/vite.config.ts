@@ -7,5 +7,5 @@ export default defineConfig({
   resolve: {
     alias: { 'node:crypto': fileURLToPath(new URL('./src/ui/browser-crypto.ts', import.meta.url)) },
   },
-  server: { proxy: { '/public': 'http://127.0.0.1:3000' } },
+  server: { proxy: { '/public': 'http://127.0.0.1:3000', '/bidder': 'http://127.0.0.1:3000' } },
 });

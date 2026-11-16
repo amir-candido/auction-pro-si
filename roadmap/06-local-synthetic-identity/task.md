@@ -1,5 +1,5 @@
 > **Task:** 06 - Wire a safe local synthetic identity path.
-> **Required reads:** `AGENTS.md`, `docs/CURRENT_STATUS.md`, `docs/evidence/2026-11-15-local-synthetic-identity.md`, `docs/evidence/2026-11-15-local-baseline.md`, `docs/evidence/2026-11-15-identity-isolation-review.md`. Inspect affected frontend, API and test code surgically.
+> **Required reads:** `AGENTS.md`, `docs/CURRENT_STATUS.md`, `docs/evidence/2026-11-15-local-synthetic-identity.md`, `docs/evidence/2026-11-15-local-baseline.md`, `docs/evidence/2026-11-15-identity-isolation-review.md`. Inspect affected frontend, API and test code surgically. For the in-progress implementation and remaining verification, read `docs/evidence/2026-11-15-local-synthetic-identity-progress.md`.
 
 ## Outcome
 

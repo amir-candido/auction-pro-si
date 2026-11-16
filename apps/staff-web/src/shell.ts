@@ -3,6 +3,7 @@ import type { AppEnvironment } from '../../../packages/shared/src/index.ts';
 export interface StaffShellConfig {
   apiBaseUrl: string;
   appEnv: AppEnvironment;
+  localSynthetic?: boolean;
   hostedUiLoginUrl?: string;
 }
 

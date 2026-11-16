@@ -87,11 +87,11 @@ function AuthBoundary({
           {config.hostedUiLoginUrl ? (
             <Button href={config.hostedUiLoginUrl}>Sign in with Cognito</Button>
           ) : null}
-          {config.appEnv !== 'production' ? (
+          {config.localSynthetic ? (
             <label>
-              Local staff bearer token
+              Local synthetic staff bearer token
               <input
-                aria-label="Local staff bearer token"
+                aria-label="Local synthetic staff bearer token"
                 autoComplete="off"
                 onChange={(event) => setToken(event.target.value)}
                 onKeyDown={(event) => {
@@ -102,8 +102,8 @@ function AuthBoundary({
               />
             </label>
           ) : null}
-          {config.appEnv !== 'production' ? (
-            <Button onClick={() => void signIn()}>Load staff user</Button>
+          {config.localSynthetic ? (
+            <Button onClick={() => void signIn()}>Load synthetic staff user</Button>
           ) : null}
           {state.status === 'loading' ? <LoadingState label="Loading staff profile" /> : null}
           {state.status === 'error' ? <Alert type="error">{state.error}</Alert> : null}
