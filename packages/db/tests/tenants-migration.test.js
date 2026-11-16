@@ -1,0 +1,188 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Client } = require('pg');
+const { loadDotEnv } = require('../../../scripts/db-env');
+
+loadDotEnv();
+
+function connectionStringFor(name) {
+  const connectionString = process.env[name];
+
+  if (!connectionString) {
+    throw new Error(`Set ${name} before running database tests.`);
+  }
+
+  return connectionString;
+}
+
+async function withClient(connectionString, callback) {
+  const client = new Client({ connectionString });
+  await client.connect();
+
+  try {
+    return await callback(client);
+  } finally {
+    await client.end();
+  }
+}
+
+async function withRollback(client, callback) {
+  await client.query('begin');
+
+  try {
+    await callback();
+  } finally {
+    await client.query('rollback');
+  }
+}
+
+async function assertRejectsWithSavepoint(client, queryPromiseFactory, expectedError) {
+  await client.query('savepoint expected_error');
+
+  try {
+    await assert.rejects(queryPromiseFactory(), expectedError);
+  } finally {
+    await client.query('rollback to savepoint expected_error');
+    await client.query('release savepoint expected_error');
+  }
+}
+
+test('migration 001 creates pgcrypto and canonical tenants table', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
+    const extension = await client.query("select 1 from pg_extension where extname = 'pgcrypto'");
+    assert.equal(extension.rowCount, 1);
+
+    const columns = await client.query(`
+      select column_name
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'tenants'
+      order by ordinal_position
+    `);
+
+    assert.deepEqual(
+      columns.rows.map((row) => row.column_name),
+      [
+        'id',
+        'slug',
+        'company_name',
+        'status',
+        'created_at',
+        'updated_at',
+        'public_display_name',
+        'public_brand_color',
+        'public_accent_color',
+      ],
+    );
+  });
+});
+
+test('tenants status constraint allows only canonical statuses', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
+    await withRollback(client, async () => {
+      for (const status of ['active', 'suspended', 'closed']) {
+        await client.query('insert into tenants (slug, company_name, status) values ($1, $2, $3)', [
+          `status-${status}`,
+          `Status ${status}`,
+          status,
+        ]);
+      }
+
+      await assertRejectsWithSavepoint(
+        client,
+        () =>
+          client.query(
+            "insert into tenants (slug, company_name, status) values ('status-archived', 'Archived', 'archived')",
+          ),
+        /tenants_status_check/,
+      );
+    });
+  });
+});
+
+test('tenants slug constraints enforce uniqueness and subdomain-safe format', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
+    await withRollback(client, async () => {
+      await client.query(
+        "insert into tenants (slug, company_name) values ('tenant-alpha', 'Tenant Alpha')",
+      );
+
+      await assertRejectsWithSavepoint(
+        client,
+        () =>
+          client.query(
+            "insert into tenants (slug, company_name) values ('tenant-alpha', 'Duplicate Alpha')",
+          ),
+        /tenants_slug_key/,
+      );
+
+      for (const slug of ['ab', '-tenant', 'tenant-', 'Tenant-Upper', 'tenant_underscore']) {
+        await assertRejectsWithSavepoint(
+          client,
+          () =>
+            client.query('insert into tenants (slug, company_name) values ($1, $2)', [
+              slug,
+              `Invalid ${slug}`,
+            ]),
+          /tenants_slug_format_check/,
+        );
+      }
+    });
+  });
+});
+
+test('auctionpro_app can read tenants but cannot write tenants', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
+    const slug = 'runtime-readable';
+
+    await client.query('delete from tenants where slug = $1', [slug]);
+
+    try {
+      await client.query('insert into tenants (slug, company_name) values ($1, $2)', [
+        slug,
+        'Runtime Readable',
+      ]);
+
+      await withClient(connectionStringFor('DATABASE_URL'), async (appClient) => {
+        const visibleTenant = await appClient.query(
+          "select slug, company_name, status from tenants where slug = 'runtime-readable'",
+        );
+
+        assert.deepEqual(visibleTenant.rows, [
+          {
+            slug: 'runtime-readable',
+            company_name: 'Runtime Readable',
+            status: 'active',
+          },
+        ]);
+
+        await assert.rejects(
+          appClient.query(
+            "insert into tenants (slug, company_name) values ('runtime-write', 'Runtime Write')",
+          ),
+          /permission denied/,
+        );
+      });
+    } finally {
+      await client.query('delete from tenants where slug = $1', [slug]);
+    }
+  });
+});
+
+test('auctionpro_migrator owns tenants and auctionpro_app does not bypass RLS', async () => {
+  await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
+    const result = await client.query(`
+      select
+        pg_get_userbyid(c.relowner) as owner,
+        (select rolbypassrls from pg_roles where rolname = 'auctionpro_app') as app_bypassrls
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public'
+        and c.relname = 'tenants'
+    `);
+
+    assert.equal(result.rowCount, 1);
+    assert.equal(result.rows[0].owner, 'auctionpro_migrator');
+    assert.equal(result.rows[0].app_bypassrls, false);
+  });
+});

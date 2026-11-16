@@ -1,0 +1,870 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import http from 'node:http';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { Client } from 'pg';
+
+const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
+const apiEntrypoint = path.join(repoRoot, 'apps', 'api', 'src', 'index.ts');
+const apiDatabaseUrl =
+  process.env.API_DATABASE_URL ||
+  process.env.DATABASE_URL ||
+  'postgres://auctionpro_app:local_password@localhost:5432/auctionpro';
+const migratorDatabaseUrl =
+  process.env.MIGRATOR_DATABASE_URL ||
+  'postgres://auctionpro_migrator:local_migrator_password@localhost:5432/auctionpro';
+const staffLotUserPoolId = 'api-staff-lots-pool';
+const staffLotAppClientId = 'api-staff-lots-client';
+const staffLotToken = 'api-staff-lots-token';
+const staffLotEmails = ['api-staff-lots-active-a@example.test', 'api-staff-lots-none@example.test'];
+const testAuctionTitles = ['API Staff Lot Auction A', 'API Staff Lot Auction B'];
+
+function readJsonLine(stream, processHandle, stderrLines, predicate) {
+  return new Promise((resolve, reject) => {
+    let buffer = '';
+
+    function onData(chunk) {
+      buffer += chunk.toString('utf8');
+
+      for (;;) {
+        const newlineIndex = buffer.indexOf('\n');
+
+        if (newlineIndex === -1) {
+          return;
+        }
+
+        const line = buffer.slice(0, newlineIndex);
+        buffer = buffer.slice(newlineIndex + 1);
+
+        if (!line.trim()) {
+          continue;
+        }
+
+        const parsed = JSON.parse(line);
+
+        if (predicate(parsed)) {
+          cleanup();
+          resolve(parsed);
+          return;
+        }
+      }
+    }
+
+    function onError(error) {
+      cleanup();
+      reject(error);
+    }
+
+    function onExit(code, signal) {
+      cleanup();
+      reject(
+        new Error(
+          `API process exited before expected log line: code=${code} signal=${signal} stderr=${stderrLines.join('')}`,
+        ),
+      );
+    }
+
+    function cleanup() {
+      stream.off('data', onData);
+      stream.off('error', onError);
+      processHandle.off('exit', onExit);
+    }
+
+    stream.on('data', onData);
+    stream.on('error', onError);
+    processHandle.on('exit', onExit);
+  });
+}
+
+function requestJson(port, method, requestPath, requestId, headers = {}, body = undefined) {
+  const bodyText = body === undefined ? undefined : JSON.stringify(body);
+
+  return new Promise((resolve, reject) => {
+    const request = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: requestPath,
+        method,
+        headers: {
+          'x-request-id': requestId,
+          ...(bodyText
+            ? {
+                'content-type': 'application/json',
+                'content-length': Buffer.byteLength(bodyText),
+              }
+            : {}),
+          ...headers,
+        },
+      },
+      (response) => {
+        let responseBody = '';
+
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          responseBody += chunk;
+        });
+        response.on('end', () => {
+          try {
+            resolve({
+              body: JSON.parse(responseBody),
+              headers: response.headers,
+              statusCode: response.statusCode,
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+
+    request.on('error', reject);
+
+    if (bodyText) {
+      request.write(bodyText);
+    }
+
+    request.end();
+  });
+}
+
+async function withMigratorDatabaseClient(callback) {
+  const client = new Client({ connectionString: migratorDatabaseUrl });
+  await client.connect();
+
+  try {
+    return await callback(client);
+  } finally {
+    await client.end();
+  }
+}
+
+async function setTenantContext(client, tenantId, requestId, actorUserId = '') {
+  await client.query(
+    `
+    select
+      set_config('app.current_tenant_id', $1, true),
+      set_config('app.current_actor_type', 'system', true),
+      set_config('app.current_actor_user_id', $2, true),
+      set_config('app.current_request_id', $3, true)
+    `,
+    [tenantId, actorUserId, requestId],
+  );
+}
+
+async function tenantMap(client) {
+  const result = await client.query(
+    `
+    select slug, id
+    from tenants
+    where slug = any($1::text[])
+    order by slug
+    `,
+    [['tenant-a', 'tenant-b']],
+  );
+
+  assert.equal(result.rowCount, 2, 'Run npm run db:seed before staff lot API tests.');
+  return new Map(result.rows.map((tenant) => [tenant.slug, tenant.id]));
+}
+
+async function cleanupStaffLotRows(client) {
+  const tenants = await tenantMap(client);
+
+  for (const [slug, tenantId] of tenants) {
+    await client.query('begin');
+
+    try {
+      await setTenantContext(client, tenantId, `api-staff-lots-cleanup-${slug}`);
+      await client.query(
+        `
+        delete from audit_events
+        where tenant_id = $1
+          and request_id like 'api-staff-lots-%'
+        `,
+        [tenantId],
+      );
+      await client.query(
+        `
+        delete from lots
+        where tenant_id = $1
+          and auction_id in (
+            select id
+            from auctions
+            where tenant_id = $1
+              and title = any($2::text[])
+          )
+        `,
+        [tenantId, testAuctionTitles],
+      );
+      await client.query(
+        `
+        delete from auctions
+        where tenant_id = $1
+          and title = any($2::text[])
+        `,
+        [tenantId, testAuctionTitles],
+      );
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback').catch(() => {});
+      throw error;
+    }
+  }
+
+  const userResult = await client.query(
+    `
+    select id
+    from users
+    where email = any($1::citext[])
+    `,
+    [staffLotEmails],
+  );
+  const userIds = userResult.rows.map((row) => row.id);
+
+  if (userIds.length > 0) {
+    for (const [slug, tenantId] of tenants) {
+      await client.query('begin');
+
+      try {
+        await setTenantContext(client, tenantId, `api-staff-lots-membership-cleanup-${slug}`);
+        await client.query('delete from staff_memberships where user_id = any($1::uuid[])', [
+          userIds,
+        ]);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {});
+        throw error;
+      }
+    }
+  }
+
+  await client.query(
+    `
+    delete from auth_identities
+    where user_id in (
+      select id
+      from users
+      where email = any($1::citext[])
+    )
+    `,
+    [staffLotEmails],
+  );
+  await client.query('delete from users where email = any($1::citext[])', [staffLotEmails]);
+}
+
+async function seedStaffLotRows(client) {
+  const tenants = await tenantMap(client);
+  const activeAUserId = await insertStaffUser(client, {
+    cognitoSub: 'api-staff-lots-active-a-sub',
+    email: 'api-staff-lots-active-a@example.test',
+  });
+
+  await insertStaffUser(client, {
+    cognitoSub: 'api-staff-lots-none-sub',
+    email: 'api-staff-lots-none@example.test',
+  });
+  await insertStaffMembership(client, tenants.get('tenant-a'), activeAUserId, {
+    role: 'auction_manager',
+    status: 'active',
+  });
+
+  const auctionAId = await insertAuction(client, tenants.get('tenant-a'), activeAUserId, {
+    title: 'API Staff Lot Auction A',
+  });
+  const auctionBId = await insertAuction(client, tenants.get('tenant-b'), activeAUserId, {
+    title: 'API Staff Lot Auction B',
+  });
+
+  return {
+    auctionAId,
+    auctionBId,
+    tenants,
+  };
+}
+
+async function insertStaffUser(client, fixture) {
+  const userResult = await client.query(
+    `
+    insert into users (email, status)
+    values ($1, 'active')
+    returning id
+    `,
+    [fixture.email],
+  );
+
+  await client.query(
+    `
+    insert into auth_identities (
+      user_id,
+      provider,
+      cognito_user_pool_id,
+      cognito_sub,
+      identity_kind,
+      email_at_provider
+    )
+    values ($1, 'cognito', $2, $3, 'staff', $4)
+    `,
+    [userResult.rows[0].id, staffLotUserPoolId, fixture.cognitoSub, fixture.email],
+  );
+
+  return userResult.rows[0].id;
+}
+
+async function insertStaffMembership(client, tenantId, userId, fixture) {
+  await client.query('begin');
+
+  try {
+    await setTenantContext(client, tenantId, `api-staff-lots-membership-${userId}`);
+    await client.query(
+      `
+      insert into staff_memberships (tenant_id, user_id, role, status, invited_at, accepted_at)
+      values ($1, $2, $3, $4, now(), case when $4 = 'active' then now() else null end)
+      `,
+      [tenantId, userId, fixture.role, fixture.status],
+    );
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback').catch(() => {});
+    throw error;
+  }
+}
+
+async function insertAuction(client, tenantId, userId, fixture) {
+  await client.query('begin');
+
+  try {
+    await setTenantContext(client, tenantId, `api-staff-lots-auction-${fixture.title}`, userId);
+    const result = await client.query(
+      `
+      insert into auctions (
+        tenant_id,
+        title,
+        timezone,
+        currency,
+        bidding_opens_at,
+        bidding_closes_at,
+        created_by_user_id,
+        updated_by_user_id
+      )
+      values ($1, $2, 'America/Edmonton', 'CAD', $3, $4, $5, $5)
+      returning id::text
+      `,
+      [tenantId, fixture.title, '2026-08-01T16:00:00.000Z', '2026-08-02T16:00:00.000Z', userId],
+    );
+
+    await client.query('commit');
+    return result.rows[0].id;
+  } catch (error) {
+    await client.query('rollback').catch(() => {});
+    throw error;
+  }
+}
+
+function staffLotApiEnv(cognitoSub) {
+  return {
+    API_DATABASE_URL: apiDatabaseUrl,
+    STAFF_COGNITO_APP_CLIENT_ID: staffLotAppClientId,
+    STAFF_COGNITO_ISSUER: `https://cognito-idp.us-east-1.amazonaws.com/${staffLotUserPoolId}`,
+    STAFF_COGNITO_USER_POOL_ID: staffLotUserPoolId,
+    STAFF_AUTH_TEST_BEARER_TOKEN: staffLotToken,
+    ENABLE_TEST_AUTH_BYPASS: '1',
+    STAFF_AUTH_TEST_COGNITO_SUB: cognitoSub,
+    STAFF_AUTH_TEST_EMAIL: 'staff-lots-token-email@example.test',
+  };
+}
+
+async function startApi(envOverrides = {}) {
+  const apiProcess = spawn(process.execPath, ['--experimental-strip-types', apiEntrypoint], {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      APP_ENV: 'test',
+      NODE_ENV: 'test',
+      HOST: '127.0.0.1',
+      PORT: '0',
+      ...envOverrides,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stderrLines = [];
+
+  apiProcess.stderr.on('data', (chunk) => {
+    stderrLines.push(chunk.toString('utf8'));
+  });
+
+  const listenLog = await readJsonLine(
+    apiProcess.stdout,
+    apiProcess,
+    stderrLines,
+    (line) => line.action === 'api.listen' && line.result === 'ok',
+  );
+
+  return {
+    apiProcess,
+    port: listenLog.port,
+    stderrLines,
+  };
+}
+
+function lotBody(overrides = {}) {
+  return {
+    lot_number: '1',
+    title: 'Compact Tractor',
+    description: 'A clean compact tractor.',
+    category: 'Equipment',
+    opening_bid_amount: '100.00',
+    minimum_bid_increment: '10.00',
+    scheduled_close_at: '2026-08-02T16:00:00.000Z',
+    effective_close_at: '2026-08-02T16:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function bulkLotCsv(rows) {
+  return [
+    'lot_number,title,opening_bid_amount,minimum_bid_increment,scheduled_close_at,effective_close_at,description,category',
+    ...rows,
+  ].join('\n');
+}
+
+test('staff lot API creates, lists, and audits draft lots under a selected-tenant auction', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenantAId = fixtures.tenants.get('tenant-a');
+    const tenantBId = fixtures.tenants.get('tenant-b');
+    const api = await startApi(staffLotApiEnv('api-staff-lots-active-a-sub'));
+
+    try {
+      const createLogPromise = readJsonLine(
+        api.apiProcess.stdout,
+        api.apiProcess,
+        api.stderrLines,
+        (line) =>
+          line.action === `POST /staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots` &&
+          line.request_id === 'api-staff-lots-create-a',
+      );
+      const createResponse = await requestJson(
+        api.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-create-a',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody({
+          auction_id: fixtures.auctionBId,
+          tenant_id: tenantBId,
+        }),
+      );
+
+      assert.equal(createResponse.statusCode, 201);
+      assert.equal(createResponse.body.requestId, 'api-staff-lots-create-a');
+      assert.equal(createResponse.body.lot.tenantId, tenantAId);
+      assert.equal(createResponse.body.lot.auctionId, fixtures.auctionAId);
+      assert.equal(createResponse.body.lot.lotNumber, '1');
+      assert.equal(createResponse.body.lot.title, 'Compact Tractor');
+      assert.equal(createResponse.body.lot.openingBidAmount, '100.00');
+      assert.equal(createResponse.body.lot.minimumBidIncrement, '10.00');
+      assert.equal(createResponse.body.lot.status, 'draft');
+      assert.match(createResponse.body.lot.lotId, /^[0-9a-f-]{36}$/);
+      assert.deepEqual(Object.keys(createResponse.body.lot).sort(), [
+        'auctionId',
+        'category',
+        'createdAt',
+        'description',
+        'effectiveCloseAt',
+        'lotId',
+        'lotNumber',
+        'minimumBidIncrement',
+        'openingBidAmount',
+        'scheduledCloseAt',
+        'status',
+        'tenantId',
+        'title',
+        'updatedAt',
+      ]);
+      assert.equal(JSON.stringify(createResponse.body).includes(staffLotToken), false);
+      assert.equal(
+        JSON.stringify(createResponse.body).includes('api-staff-lots-active-a-sub'),
+        false,
+      );
+
+      const createLog = await createLogPromise;
+      assert.equal(createLog.result, 'ok');
+      assert.equal(createLog.status_code, 201);
+      assert.equal(createLog.error_code, null);
+      assert.equal(JSON.stringify(createLog).includes(staffLotToken), false);
+
+      const listResponse = await requestJson(
+        api.port,
+        'GET',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-list-a',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+      );
+
+      assert.equal(listResponse.statusCode, 200);
+      assert.deepEqual(listResponse.body.lots, [createResponse.body.lot]);
+
+      await client.query('begin');
+
+      try {
+        await setTenantContext(client, tenantAId, 'api-staff-lots-audit-read');
+        const auditRows = await client.query(
+          `
+          select action, auction_id::text as auction_id, lot_id::text as lot_id, actor_type, request_id, after_state
+          from audit_events
+          where tenant_id = $1
+            and request_id = $2
+          `,
+          [tenantAId, 'api-staff-lots-create-a'],
+        );
+
+        assert.deepEqual(auditRows.rows, [
+          {
+            action: 'lot.created',
+            actor_type: 'staff_user',
+            after_state: {
+              auction_id: fixtures.auctionAId,
+              lot_id: createResponse.body.lot.lotId,
+              lot_number: '1',
+              status: 'draft',
+              title: 'Compact Tractor',
+            },
+            auction_id: fixtures.auctionAId,
+            lot_id: createResponse.body.lot.lotId,
+            request_id: 'api-staff-lots-create-a',
+          },
+        ]);
+
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {});
+        throw error;
+      }
+    } finally {
+      api.apiProcess.kill();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('staff lot API rejects invalid input, duplicate numbers, missing auth, and unsafe tenant paths', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenantAId = fixtures.tenants.get('tenant-a');
+    const tenantBId = fixtures.tenants.get('tenant-b');
+    const activeAApi = await startApi(staffLotApiEnv('api-staff-lots-active-a-sub'));
+    const noMembershipApi = await startApi(staffLotApiEnv('api-staff-lots-none-sub'));
+
+    try {
+      const first = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-duplicate-seed',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody(),
+      );
+      const duplicate = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-duplicate',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody({
+          title: 'Duplicate Compact Tractor',
+        }),
+      );
+      const invalidInput = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-invalid-input',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody({
+          effective_close_at: '2026-08-02T15:59:59.000Z',
+          lot_number: ' ',
+          minimum_bid_increment: '0.00',
+          opening_bid_amount: '-1.00',
+          title: '',
+        }),
+      );
+      const numericAmountInput = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-numeric-amount',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody({
+          opening_bid_amount: 100,
+          minimum_bid_increment: 10,
+        }),
+      );
+      const missingAuth = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-missing-auth',
+        {},
+        lotBody({
+          lot_number: '2',
+        }),
+      );
+      const noMembership = await requestJson(
+        noMembershipApi.port,
+        'GET',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots`,
+        'api-staff-lots-no-membership',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+      );
+      const crossTenantAuction = await requestJson(
+        activeAApi.port,
+        'POST',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionBId}/lots`,
+        'api-staff-lots-cross-tenant-auction',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+        lotBody({
+          lot_number: '3',
+          tenant_id: tenantAId,
+        }),
+      );
+      const crossTenantAuctionList = await requestJson(
+        activeAApi.port,
+        'GET',
+        `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionBId}/lots`,
+        'api-staff-lots-cross-tenant-auction-list',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+      );
+      const crossTenantSelection = await requestJson(
+        activeAApi.port,
+        'GET',
+        `/staff/tenants/${tenantBId}/auctions/${fixtures.auctionBId}/lots`,
+        'api-staff-lots-cross-tenant-selection',
+        {
+          authorization: `Bearer ${staffLotToken}`,
+        },
+      );
+
+      assert.equal(first.statusCode, 201);
+      assert.equal(duplicate.statusCode, 409);
+      assert.deepEqual(duplicate.body, {
+        error: 'duplicate_lot_number',
+        request_id: 'api-staff-lots-duplicate',
+      });
+      assert.equal(invalidInput.statusCode, 400);
+      assert.deepEqual(invalidInput.body, {
+        error: 'invalid_lot_input',
+        request_id: 'api-staff-lots-invalid-input',
+      });
+      assert.equal(numericAmountInput.statusCode, 400);
+      assert.deepEqual(numericAmountInput.body, {
+        error: 'invalid_lot_input',
+        request_id: 'api-staff-lots-numeric-amount',
+      });
+      assert.equal(missingAuth.statusCode, 401);
+      assert.deepEqual(missingAuth.body, {
+        error: 'staff_auth_missing',
+        request_id: 'api-staff-lots-missing-auth',
+      });
+      assert.equal(noMembership.statusCode, 403);
+      assert.deepEqual(noMembership.body, {
+        error: 'staff_tenant_membership_not_found',
+        request_id: 'api-staff-lots-no-membership',
+      });
+      assert.equal(crossTenantAuction.statusCode, 404);
+      assert.deepEqual(crossTenantAuction.body, {
+        error: 'auction_not_found',
+        request_id: 'api-staff-lots-cross-tenant-auction',
+      });
+      assert.equal(crossTenantAuctionList.statusCode, 404);
+      assert.deepEqual(crossTenantAuctionList.body, {
+        error: 'auction_not_found',
+        request_id: 'api-staff-lots-cross-tenant-auction-list',
+      });
+      assert.equal(crossTenantSelection.statusCode, 403);
+      assert.deepEqual(crossTenantSelection.body, {
+        error: 'staff_tenant_membership_not_found',
+        request_id: 'api-staff-lots-cross-tenant-selection',
+      });
+      assert.equal(JSON.stringify(invalidInput.body).includes(staffLotToken), false);
+    } finally {
+      activeAApi.apiProcess.kill();
+      noMembershipApi.apiProcess.kill();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('staff bulk lot import validates and atomically creates selected-tenant draft lots', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenantAId = fixtures.tenants.get('tenant-a');
+    const tenantBId = fixtures.tenants.get('tenant-b');
+    const api = await startApi(staffLotApiEnv('api-staff-lots-active-a-sub'));
+    const path = `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots/bulk-import`;
+    const csv = bulkLotCsv([
+      '101,Import one,100.00,5.00,2026-08-02T16:00:00.000Z,2026-08-02T16:00:00.000Z,,Equipment',
+      '102,Import two,200.00,10.00,2026-08-02T16:00:00.000Z,2026-08-02T16:00:00.000Z,Second lot,',
+    ]);
+
+    try {
+      const validation = await requestJson(
+        api.port,
+        'POST',
+        path,
+        'api-staff-lots-bulk-validate',
+        { authorization: `Bearer ${staffLotToken}` },
+        { csv, mode: 'validate' },
+      );
+      assert.equal(validation.statusCode, 200);
+      assert.deepEqual(validation.body.import, {
+        errors: [],
+        mode: 'validate',
+        rowCount: 2,
+      });
+
+      const importResponse = await requestJson(
+        api.port,
+        'POST',
+        path,
+        'api-staff-lots-bulk-import',
+        { authorization: `Bearer ${staffLotToken}` },
+        { csv, mode: 'import' },
+      );
+      assert.equal(importResponse.statusCode, 201);
+      assert.deepEqual(importResponse.body.import, {
+        errors: [],
+        mode: 'import',
+        rowCount: 2,
+      });
+
+      const invalid = await requestJson(
+        api.port,
+        'POST',
+        path,
+        'api-staff-lots-bulk-existing-duplicate',
+        { authorization: `Bearer ${staffLotToken}` },
+        {
+          csv: bulkLotCsv([
+            '101,Existing lot,1.00,1.00,2026-08-02T16:00:00.000Z,2026-08-02T16:00:00.000Z,,',
+            '103,Should not import,1.00,1.00,2026-08-02T16:00:00.000Z,2026-08-02T16:00:00.000Z,,',
+          ]),
+          mode: 'import',
+        },
+      );
+      assert.equal(invalid.statusCode, 422);
+      assert.deepEqual(invalid.body.import, {
+        errors: [{ code: 'duplicate_lot_number', fields: ['lot_number'], line: 2 }],
+        mode: 'import',
+        rowCount: 2,
+      });
+
+      const crossTenant = await requestJson(
+        api.port,
+        'POST',
+        `/staff/tenants/${tenantBId}/auctions/${fixtures.auctionBId}/lots/bulk-import`,
+        'api-staff-lots-bulk-cross-tenant',
+        { authorization: `Bearer ${staffLotToken}` },
+        { csv, mode: 'import' },
+      );
+      assert.equal(crossTenant.statusCode, 403);
+      assert.deepEqual(crossTenant.body, {
+        error: 'staff_tenant_membership_not_found',
+        request_id: 'api-staff-lots-bulk-cross-tenant',
+      });
+
+      await client.query('begin');
+
+      try {
+        await setTenantContext(client, tenantAId, 'api-staff-lots-bulk-read');
+        const lots = await client.query(
+          'select lot_number, status from lots where tenant_id = $1 and auction_id = $2 order by lot_number',
+          [tenantAId, fixtures.auctionAId],
+        );
+        assert.deepEqual(lots.rows, [
+          { lot_number: '101', status: 'draft' },
+          { lot_number: '102', status: 'draft' },
+        ]);
+        const auditRows = await client.query(
+          `
+          select action, metadata
+          from audit_events
+          where tenant_id = $1 and request_id = $2
+          order by action
+          `,
+          [tenantAId, 'api-staff-lots-bulk-import'],
+        );
+        assert.deepEqual(auditRows.rows, [
+          {
+            action: 'lot.bulk_import_completed',
+            metadata: { created_count: 2, error_code_counts: {}, row_count: 2 },
+          },
+          {
+            action: 'lot.bulk_import_requested',
+            metadata: { created_count: 0, error_code_counts: {}, row_count: 2 },
+          },
+          { action: 'lot.created', metadata: null },
+          { action: 'lot.created', metadata: null },
+        ]);
+        const rejectedAuditRows = await client.query(
+          `
+          select action, metadata
+          from audit_events
+          where tenant_id = $1 and request_id = $2
+          order by action
+          `,
+          [tenantAId, 'api-staff-lots-bulk-existing-duplicate'],
+        );
+        assert.deepEqual(rejectedAuditRows.rows, [
+          {
+            action: 'lot.bulk_import_failed',
+            metadata: {
+              created_count: 0,
+              error_code_counts: { duplicate_lot_number: 1 },
+              row_count: 2,
+            },
+          },
+          {
+            action: 'lot.bulk_import_requested',
+            metadata: {
+              created_count: 0,
+              error_code_counts: { duplicate_lot_number: 1 },
+              row_count: 2,
+            },
+          },
+        ]);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {});
+        throw error;
+      }
+    } finally {
+      api.apiProcess.kill();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
