@@ -2,11 +2,15 @@
 
 ## Current Task
 
-AuctionPro is a single-tenant auction web app with provider-operated deployments: one EC2 instance per client in the provider's AWS account, with PostgreSQL and application components running in Docker containers. Existing tenant and RLS controls remain in place. AWS Marketplace is not planned. The architecture direction and extraction inventory are recorded; the isolated local baseline and its triage are recorded in dated evidence files. The user accepted the identity review proposals; the synthetic first-journey plan is recorded. The user approved a local synthetic identity path while retaining Cognito for production. Task 06 completed the isolated synthetic identity path and its local browser verification using existing test authentication; the production session, origin and stream credential decisions remain open. Production account, isolation, recovery and cost decisions remain open. No production infrastructure or AWS deployment is authorized by this direction alone. The former
+AuctionPro is a single-tenant auction web app with provider-operated deployments: one EC2 instance per client in the provider's AWS account, with PostgreSQL and application components running in Docker containers. Existing tenant and RLS controls remain in place. AWS Marketplace is not planned. The architecture direction and extraction inventory are recorded; the isolated local baseline and its triage are recorded in dated evidence files. The user accepted the identity review proposals; the synthetic first-journey plan is recorded. The user approved a local synthetic identity path while retaining Cognito for production. Task 06 completed the isolated synthetic identity path and its local browser verification using existing test authentication; the production session, origin and stream credential decisions remain open. The user approved the draft-auction role policy; Task 08 enforced it and passed focused integration tests. Production account, isolation, recovery and cost decisions remain open. No production infrastructure or AWS deployment is authorized by this direction alone. The former
 AWS topology ADR has been retired; the deployment decision and canonical specifications own its
 still-applicable requirements.
 
 The product vision describes intended outcomes, not implementation or verification status.
+
+## Task 09 In Progress
+
+The authenticated staff app has a UTC draft-create form and focused client contract tests. Task 09 is not complete: browser creation and reload with matching database configuration and audit verification, and client loading/double-submit interaction tests remain outstanding. Docker is accessible outside the workspace sandbox; a disposable PostgreSQL cluster passed role setup, migrations, role verification, seed, and all three focused synthetic API authorization/persistence/audit tests, then was removed. Browser control host remained unavailable. The UTC-only form is an intentional initial limitation. Retain Task 09 as the next task until these checks pass.
 
 ## Paused Work
 
@@ -29,7 +33,7 @@ An untriaged legacy WebSocket hint contract mismatch is recorded as LIVE-1; its 
 ## Next Task File
 
 ```text
-roadmap/07-staff-auction-preparation-review/task.md
+roadmap/09-staff-draft-auction-ui/task.md
 ```
 
 ## Required Reads
@@ -37,7 +41,7 @@ roadmap/07-staff-auction-preparation-review/task.md
 ```text
 AGENTS.md
 docs/CURRENT_STATUS.md
-roadmap/07-staff-auction-preparation-review/task.md
+roadmap/09-staff-draft-auction-ui/task.md
 ```
 
 Supporting reads belong in the task file. Run `npm run docs:status-check` after updates.

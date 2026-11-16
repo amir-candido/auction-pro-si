@@ -644,12 +644,13 @@ test('staff auction API rejects invalid input and unsafe authorization paths', a
       );
       const noMembership = await requestJson(
         noMembershipApi.port,
-        'GET',
+        'POST',
         `/staff/tenants/${tenants.get('tenant-a')}/auctions`,
         'api-staff-auctions-no-membership',
         {
           authorization: `Bearer ${staffAuctionToken}`,
         },
+        auctionBody(),
       );
       const crossTenant = await requestJson(
         activeAApi.port,
@@ -700,11 +701,114 @@ test('staff auction API rejects invalid input and unsafe authorization paths', a
         request_id: 'api-staff-auctions-cross-tenant',
       });
       assert.equal(JSON.stringify(invalidInput.body).includes(staffAuctionToken), false);
+      for (const tenantId of tenants.values()) {
+        await client.query('begin');
+        try {
+          await setTenantContext(client, tenantId, 'api-staff-auctions-negative-count');
+          const result = await client.query(`select
+            (select count(*)::int from auctions where tenant_id = $1 and title = any($2::text[])) as auctions,
+            (select count(*)::int from auction_settlement_configurations where tenant_id = $1 and auction_id in (select id from auctions where tenant_id = $1 and title = any($2::text[]))) as configurations,
+            (select count(*)::int from audit_events where tenant_id = $1 and request_id like 'api-staff-auctions-%') as audits`, [tenantId, testAuctionTitles]);
+          assert.deepEqual(result.rows[0], { auctions: 0, configurations: 0, audits: 0 });
+          await client.query('commit');
+        } catch (error) {
+          await client.query('rollback');
+          throw error;
+        }
+      }
     } finally {
       activeAApi.apiProcess.kill();
       disabledApi.apiProcess.kill();
       noMembershipApi.apiProcess.kill();
       suspendedApi.apiProcess.kill();
+      await cleanupStaffAuctionRows(client);
+    }
+  });
+});
+
+
+test('draft auction creation enforces the approved staff roles before any write', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffAuctionRows(client);
+    const tenants = await seedStaffAuctionRows(client);
+    const tenantId = tenants.get('tenant-a');
+    const api = await startApi(staffAuctionApiEnv('api-staff-auctions-active-a-sub'));
+    async function setRole(role) {
+      await client.query('begin');
+      try {
+        await setTenantContext(client, tenantId, 'api-staff-auctions-role-fixture');
+        const result = await client.query(
+          `update staff_memberships set role = $1 where tenant_id = $2 and user_id =
+            (select id from users where email = 'api-staff-auctions-active-a@example.test')`,
+          [role, tenantId],
+        );
+        assert.equal(result.rowCount, 1);
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      }
+    }
+    async function counts() {
+      await client.query('begin');
+      try {
+        await setTenantContext(client, tenantId, 'api-staff-auctions-role-count');
+        const result = await client.query(`select
+          (select count(*)::int from auctions where tenant_id = $1) as auctions,
+          (select count(*)::int from auction_settlement_configurations where tenant_id = $1) as configurations,
+          (select count(*)::int from audit_events where tenant_id = $1) as audits`, [tenantId]);
+        await client.query('commit');
+        return result.rows[0];
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      }
+    }
+    try {
+      for (const role of ['finance_staff', 'support_operator']) {
+        await setRole(role);
+        const before = await counts();
+        const response = await requestJson(api.port, 'POST', `/staff/tenants/${tenantId}/auctions`,
+          `api-staff-auctions-denied-${role}`, { authorization: `Bearer ${staffAuctionToken}` }, auctionBody());
+        assert.equal(response.statusCode, 403);
+        assert.deepEqual(response.body, { error: 'staff_auction_create_forbidden', request_id: `api-staff-auctions-denied-${role}` });
+        assert.deepEqual(await counts(), before);
+      }
+      for (const role of ['account_owner', 'auction_manager']) {
+        await setRole(role);
+        const before = await counts();
+        const response = await requestJson(api.port, 'POST', `/staff/tenants/${tenantId}/auctions`,
+          `api-staff-auctions-allowed-${role}`, { authorization: `Bearer ${staffAuctionToken}` }, auctionBody());
+        assert.equal(response.statusCode, 201);
+        assert.equal(response.body.auction.status, 'draft');
+        assert.deepEqual(await counts(), { auctions: before.auctions + 1, configurations: before.configurations + 1, audits: before.audits + 2 });
+      }
+      const { createStaffAuction } = await import('../src/staff-auctions.ts');
+      const user = await client.query("select id::text from users where email = 'api-staff-auctions-active-a@example.test'");
+      const beforeRollback = await counts();
+      const appClient = new Client({ connectionString: apiDatabaseUrl });
+      await appClient.connect();
+      try {
+        await appClient.query('begin');
+        await appClient.query(`select set_config('app.current_tenant_id', $1, true),
+          set_config('app.current_actor_type', 'staff_user', true),
+          set_config('app.current_actor_user_id', $2, true),
+          set_config('app.current_request_id', 'api-staff-auctions-injected-failure', true)`, [tenantId, user.rows[0].id]);
+        await assert.rejects(async () => {
+          await createStaffAuction(appClient, { tenantId, userId: user.rows[0].id, requestId: 'api-staff-auctions-injected-failure', role: 'auction_manager' }, {
+            title: 'API Staff Auction B', description: null, timezone: 'America/Edmonton', currency: 'CAD',
+            biddingOpensAt: '2026-08-01T16:00:00.000Z', biddingClosesAt: '2026-08-02T16:00:00.000Z',
+            trailingClose: { enabled: false, triggerSeconds: 120, extensionSeconds: 120, maxExtensions: null },
+          });
+          throw new Error('injected failure');
+        }, /injected failure/);
+        await appClient.query('rollback');
+      } finally {
+        await appClient.end();
+      }
+      assert.deepEqual(await counts(), beforeRollback);
+    } finally {
+      api.apiProcess.kill();
       await cleanupStaffAuctionRows(client);
     }
   });

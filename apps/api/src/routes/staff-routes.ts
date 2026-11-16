@@ -159,6 +159,7 @@ import {
 import { resolveStaffUserContext, staffIdentityErrorResponse } from '../staff-identity.ts';
 import {
   authorizeStaffTenantContext,
+  StaffTenantContextError,
   staffTenantContextErrorResponse,
   staffTenantIdFromPath,
 } from '../staff-tenant-context.ts';
@@ -1586,6 +1587,9 @@ export const staffRoutes: Route[] = [
             selectedTenantId: staffTenantIdFromPath(context.path),
           });
           context.tenantId = tenantContext.tenantId;
+          if (tenantContext.role !== 'account_owner' && tenantContext.role !== 'auction_manager') {
+            throw new StaffTenantContextError('staff_auction_create_forbidden');
+          }
           const auction = await createStaffAuction(client, tenantContext, input);
 
           await client.query('commit');

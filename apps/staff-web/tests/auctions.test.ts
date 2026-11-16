@@ -50,3 +50,29 @@ test('auction access failures remain errors and dates use the auction time zone'
   assert.match(auctionTime('2026-05-24T18:00:00Z', 'America/Edmonton'), /12:00/);
   assert.equal(auctionTime('invalid', 'invalid'), 'invalid');
 });
+
+test('draft creation validates UTC instants and posts only the selected tenant payload', async () => {
+  const { createDraftAuction, draftPayload, utcInstant } = await import('../src/auctions-contract.ts');
+  const input = { title: '  Draft  ', description: '', currency: 'CAD', opens: '2027-03-14T02:30', closes: '2027-03-14T03:30' };
+  let call: { url: string; body: unknown; method: string | undefined } | undefined;
+  const api = createStaffApiClient('https://api.example.test', 'token', async (url, init) => {
+    call = { url: String(url), body: JSON.parse(String(init?.body)), method: init?.method };
+    return new Response(JSON.stringify({ auction: { auctionId: 'new' } }));
+  });
+  await createDraftAuction(api, 'tenant/a', input);
+  assert.deepEqual(call, { url: 'https://api.example.test/staff/tenants/tenant%2Fa/auctions', method: 'POST', body: { title: 'Draft', description: null, currency: 'CAD', timezone: 'UTC', bidding_opens_at: '2027-03-14T02:30:00.000Z', bidding_closes_at: '2027-03-14T03:30:00.000Z' } });
+  assert.throws(() => utcInstant('2027-02-30T12:00'));
+  assert.throws(() => utcInstant('2027-01-01T12:00-07:00'));
+  assert.throws(() => draftPayload({ ...input, closes: input.opens }));
+  assert.throws(() => draftPayload({ ...input, currency: 'cad' }));
+});
+
+test('draft errors distinguish rejected requests from uncertain outcomes without retrying', async () => {
+  const { createDraftAuction, draftCreateError } = await import('../src/auctions-contract.ts');
+  assert.match(draftCreateError(new StaffApiError('forbidden', 403)), /role/);
+  assert.match(draftCreateError(new StaffApiError('failure', 500)), /Check existing drafts/);
+  let calls = 0;
+  const api = createStaffApiClient('https://api.example.test', 'token', async () => { calls++; throw new TypeError('network'); });
+  await assert.rejects(createDraftAuction(api, 'tenant', { title: 'Draft', description: '', currency: 'CAD', opens: '2027-01-01T12:00', closes: '2027-01-01T13:00' }), error => /Check existing drafts/.test(draftCreateError(error)));
+  assert.equal(calls, 1);
+});
