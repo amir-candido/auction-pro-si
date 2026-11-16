@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, ColumnLayout, Container, FormField, Header, Input, Link, SpaceBetween, Textarea, Spinner, StatusIndicator, Table, Tabs, TextFilter } from '@cloudscape-design/components';
+import { LotsPage } from './lots.tsx';
 import { safeApiErrorMessage, type StaffApiClient } from './api-client.ts';
 import { auctionTime, createDraftAuction, draftCreateError, draftPayload, startAuctionLoad, type DraftAuctionInput, type StaffAuction } from './auctions-contract.ts';
 
@@ -36,7 +37,7 @@ export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId:
       <div><Box variant="awsui-key-label">Status</Box>{state.data.status}</div><div><Box variant="awsui-key-label">Currency</Box>{state.data.currency}</div>
       <div><Box variant="awsui-key-label">Bidding opens</Box>{auctionTime(state.data.biddingOpensAt, state.data.timezone)} ({state.data.timezone})</div><div><Box variant="awsui-key-label">Scheduled close</Box>{auctionTime(state.data.biddingClosesAt, state.data.timezone)} ({state.data.timezone})</div>
       <div><Box variant="awsui-key-label">Effective close</Box>{state.data.effectiveCloseAt ? `${auctionTime(state.data.effectiveCloseAt, state.data.timezone)} (${state.data.timezone})` : '—'}</div>
-    </ColumnLayout></Container> }, { id: 'lots', label: 'Lots', disabled: true }, { id: 'bidders', label: 'Bidders', disabled: true }, { id: 'activity', label: 'Bids & activity', disabled: true }, { id: 'settings', label: 'Settings', disabled: true }]} /></SpaceBetween>)}
+    </ColumnLayout></Container> }, { id: 'lots', label: 'Lots', content: <LotsPage key={`${tenantId}:${state.data.auctionId}`} api={api} tenantId={tenantId} auctionId={state.data.auctionId} timezone={state.data.timezone} currency={state.data.currency} /> }, { id: 'bidders', label: 'Bidders', disabled: true }, { id: 'activity', label: 'Bids & activity', disabled: true }, { id: 'settings', label: 'Settings', disabled: true }]} /></SpaceBetween>)}
   </SpaceBetween>;
 }
 
