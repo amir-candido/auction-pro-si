@@ -1,6 +1,6 @@
 # Identity and isolation boundary review — 2026-11-15
 
-Status: **review proposal, not approved design or release acceptance**. This is source inspection informed by the [local baseline](2026-11-15-local-baseline.md) and [triage](2026-11-15-baseline-triage.md), not a browser or deployed security assessment. Reviewers and decision owners are unassigned. The API baseline had 193 passes and one database-name-dependent failure; one targeted rerun passed. No security-sensitive implementation was changed here.
+Status: **proposal principles accepted by the user in conversation on 2026-11-15; detailed choices and release acceptance remain open**. This is source inspection informed by the [local baseline](2026-11-15-local-baseline.md) and [triage](2026-11-15-baseline-triage.md), not a browser or deployed security assessment. The user reviewed and accepted the proposals; implementation reviewers and decision owners are otherwise unassigned. This acceptance does not choose between alternatives presented in the review or authorize deployment. The API baseline had 193 passes and one database-name-dependent failure; one targeted rerun passed. No security-sensitive implementation was changed here.
 
 ## Current paths and trust boundaries
 
@@ -32,4 +32,4 @@ The local database suite passed 143 tests, including missing/wrong tenant, cross
 - Inventory representative protected staff and bidder routes and role-negative tests; add narrowly scoped missing tests alongside reviewed implementation. Preserve `SET LOCAL`, RLS, function ownership and distinct runtime roles; no new broad grants.
 - Prepare a separate SSE/worker review covering committed hints, stream authorization, bounded queues, failure and snapshot recovery. Maintain the approved no-periodic-client-polling direction.
 - Full API suite should be rerun with a safely isolated database named `auctionpro` or the test portability issue reviewed separately. This is not a substitute for the security review.
-- Any change to auth middleware, route exposure, RLS, database roles, worker grants, infrastructure or other listed high-risk boundaries requires the existing human review before implementation. No owner, approval, production account or recovery target is inferred here.
+- Any change to auth middleware, route exposure, RLS, database roles, worker grants, infrastructure or other listed high-risk boundaries requires the existing human review before implementation. No implementation reviewer, production account or recovery target is inferred here.
