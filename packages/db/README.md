@@ -127,9 +127,8 @@ npm run test:db
 
 ## Deployed verification
 
-The former deployed-dev database and debug-route instructions do not apply to this extraction.
-The dev stack was deleted; future deployed verification requires a reviewed environment and the
-user-operated AWS and secret-handling rules in `AGENTS.md`.
+Deployed verification requires a reviewed environment and the user-operated AWS and
+secret-handling rules in `AGENTS.md`.
 
 ## Local Seeds
 

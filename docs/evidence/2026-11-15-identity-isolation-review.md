@@ -1,6 +1,6 @@
 # Identity and isolation boundary review — 2026-11-15
 
-Status: **proposal principles accepted by the user in conversation on 2026-11-15; detailed choices and release acceptance remain open**. This is source inspection informed by the [local baseline](2026-11-15-local-baseline.md) and [triage](2026-11-15-baseline-triage.md), not a browser or deployed security assessment. The user reviewed and accepted the proposals; implementation reviewers and decision owners are otherwise unassigned. This acceptance does not choose between alternatives presented in the review or authorize deployment. The API baseline had 193 passes and one database-name-dependent failure; one targeted rerun passed. No security-sensitive implementation was changed here.
+Status: **proposal principles accepted by the user in conversation on 2026-11-15; detailed choices and release acceptance remain open**. This is source inspection informed by the [local baseline](2026-11-15-local-baseline.md), not a browser or deployed security assessment. The user reviewed and accepted the proposals; implementation reviewers and decision owners are otherwise unassigned. This acceptance does not choose between alternatives presented in the review or authorize deployment. The API baseline had 193 passes and one database-name-dependent failure; one targeted rerun passed. No security-sensitive implementation was changed here.
 
 ## Current paths and trust boundaries
 

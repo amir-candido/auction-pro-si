@@ -46,10 +46,8 @@ auctions and data. Existing tenant-aware authorization, database isolation and a
 important safeguards within each installation. Provider access to client data must be controlled
 and auditable.
 
-The [single-instance deployment decision](decisions/single-instance-client-deployment.md) owns the
-architecture direction and records the operational, security and recovery decisions still needed.
-This vision does not approve infrastructure, establish service guarantees or imply readiness for
-real client data.
+The architecture direction and its outstanding decisions are recorded in [Architecture.md](Architecture.md). This vision does not
+approve infrastructure, establish service guarantees or imply readiness for real client data.
 
 ## Product principles
 
@@ -75,8 +73,9 @@ outcome and observable acceptance criteria; the vision alone does not authorize 
 
 AuctionPro is auction management software for an individual auction business, not a shared public
 marketplace. The present focus is timed online auctions and the operational workflows that make
-them trustworthy. Adjacent post-sale and back-office capabilities may be considered separately;
-they are not commitments or permission to expand the current scope. The product scope and
+them trustworthy. The current first-release journey ends with recorded lot outcomes and operational oversight.
+Settlement and invoicing are paused; other post-sale and back-office capabilities require a
+separate scope decision. The product scope and
 high-risk review rules are maintained in [AGENTS.md](../AGENTS.md).
 
 Success means a real auctioneer can prepare and run a controlled auction: eligible bidders can bid,
@@ -85,5 +84,7 @@ decisions are traceable, and staff can recognize and address operational problem
 requires verified user journeys and operational readiness, not just a long list of features.
 
 This document describes intended product outcomes, not a claim that they are implemented or
-verified. [Current status](CURRENT_STATUS.md) identifies the active task, risks and verification
+verified. [Current status](../roadmap/roadmap.md) identifies the active task, risks and verification
 state; the canonical auction and transaction specifications own detailed behavior.
+
+The [architecture](Architecture.md) records technical decisions, specifications and open design questions.

@@ -4,26 +4,11 @@
 This file contains durable AI coding rules for AuctionPro. It is intentionally not the source of
 truth for current delivery status, completed prompts, deployed resources, or the next task.
 
-Before coding, read:
+Before work, read `roadmap/roadmap.md`. It is the single ordered plan for milestones, tasks, current work, and known gaps. Read supporting specifications and evidence selectively when relevant.
 
-```text
-docs/CURRENT_STATUS.md
-```
+Read large canonical documents surgically: search for relevant sections and avoid broad dumps unless the task requires them. Review-only work should be especially conservative with context.
 
-That handoff file identifies the active slice, current risks, verification status, and next
-recommended prompt.
-
-Keep `docs/CURRENT_STATUS.md` short. It is a live handoff, not a changelog or verification archive.
-Keep completed-work detail out of the live handoff. Preserve relevant evidence in the task or a
-separate dated record when needed; this extraction does not include the former history archives.
-
-The current task file owns extra reads. `docs/CURRENT_STATUS.md` may name only `AGENTS.md`, itself,
-and the next task file as startup reads; supporting docs belong in the task file.
-
-When a task file names large canonical docs, read them surgically. Prefer targeted `rg` searches,
-then open only the relevant sections needed for the current prompt. Avoid broad dumps of roadmap,
-schema, transaction, or engine documents unless the task truly requires full context. Review-only
-prompts should be especially conservative with context.
+Use one primary mode for each task: **Understand** (inspect and explain), **Build** (add a bounded capability), **Improve** (preserve behavior while improving structure), or **Sweep** (resolve a defined group of gaps). State the outcome, limits and checks in the roadmap for current work. Necessary small fixes may accompany the task; record unrelated work for later. Demonstrate user-visible behavior where possible and distinguish implemented, verified and accepted work. Keep the roadmap concise; link durable evidence rather than duplicating it. Do not create separate task or workflow documents by default.
 
 **Project:** AuctionPro
 **Purpose:** Instructions for AI coding agents working in this repository  
@@ -89,8 +74,7 @@ These rules apply to every AI-generated change.
 
 Unless explicitly instructed otherwise, assume the project is being built in vertical-slice order.
 
-Do not infer the active slice from this file. Read `docs/CURRENT_STATUS.md` at the start of a coding
-session and follow the next task recorded there.
+Read `roadmap/roadmap.md` at the start of a coding session and follow its current task.
 
 Do not jump ahead to staff login, bidder login, auctions, lots, bidding, proof upload, lot closing,
 dashboards, email, or exports until the required earlier slices exist or the user explicitly asks.
@@ -99,41 +83,7 @@ dashboards, email, or exports until the required earlier slices exist or the use
 
 # 4. Vertical Slice Rule
 
-A vertical slice is a thin but real product capability that cuts through:
-
-```text
-Frontend
-API
-Authentication
-Authorization
-Database
-RLS
-Transactions
-Audit
-Observability
-Tests
-Deployment
-```
-
-A slice is not complete because one technical layer is complete.
-
-Bad approach:
-
-```text
-Build all database tables.
-Build all APIs.
-Build all frontend screens.
-Test later.
-```
-
-Correct approach:
-
-```text
-Build a small working path end-to-end.
-Prove it with tests.
-Demo it.
-Then move to the next slice.
-```
+Deliver one bounded, real product capability at a time across the applicable frontend, API, authorization, database, audit, operations and tests. Do not treat one technical layer as a completed slice.
 
 ---
 
@@ -149,7 +99,7 @@ Do not add the following during the current delivery phase unless the product sp
 - ECS/Fargate;
 - Kubernetes/EKS;
 - shared multi-client installations or other deployment models beyond the approved single-client
-  installations in `docs/decisions/single-instance-client-deployment.md` without review;
+  installations in `docs/Architecture.md` without review;
 - live webcast auctions;
 - floor bidding;
 - hybrid auctions;
@@ -179,7 +129,7 @@ If a requested implementation appears to require one of these, stop and ask for 
 ## 6.1 Canonical product architecture
 
 The current client deployment direction is documented in
-`docs/decisions/single-instance-client-deployment.md`. Product and transaction
+`docs/Architecture.md`. Product and transaction
 requirements remain in the canonical specifications referenced below. Do not replace
 approved architecture choices without explicit approval.
 
@@ -466,7 +416,7 @@ Do not use `bidder_id` to sometimes mean user, profile, and registration.
 
 # 11. Bid Engine Rules
 
-> **Canonical spec:** `docs/AuctionPro_place_bid_Transaction_Specification.md`.
+> **Canonical spec:** `docs/Architecture.md#auctionpro-place_bid-transaction-specification`.
 > If this digest and the spec disagree, the spec wins; fix the digest.
 
 Bid placement is the most important correctness boundary in AuctionPro.
@@ -564,7 +514,7 @@ Use:
 
 # 12. Lot Closing Rules
 
-> **Canonical spec:** `docs/AuctionPro Lot Closing Transaction Specification.md`.
+> **Canonical spec:** `docs/Architecture.md#auctionpro-lot-closing-transaction-specification`.
 > If this digest and the spec disagree, the spec wins; fix the digest.
 
 Lot closing is the second major correctness boundary after bid placement.
@@ -630,9 +580,9 @@ If implementing `SECURITY DEFINER` functions:
 
 # 13. Email Outbox Rules
 
-> **Canonical details:** `docs/AuctionPro_place_bid_Transaction_Specification.md`
+> **Canonical details:** `docs/Architecture.md#auctionpro-place_bid-transaction-specification`
 > (email outbox rows created by bid transaction) and
-> `docs/AuctionPro Lot Closing Transaction Specification.md` (email outbox
+> `docs/Architecture.md#auctionpro-lot-closing-transaction-specification` (email outbox
 > rows created by close transaction). If this digest and the specs disagree, the
 > specs win; fix the digest.
 
@@ -665,8 +615,8 @@ Use deterministic dedupe keys for critical notifications.
 
 # 14. Audit Rules
 
-> **Canonical details:** `docs/AuctionPro Database Schema and RLS Design.md` (audit_events
-> table schema) and `docs/AuctionPro Native Auction Engine Rules.md` (which actions
+> **Canonical details:** `docs/Architecture.md#auctionpro-database-schema-and-rls-design` (audit_events
+> table schema) and `docs/Architecture.md#auctionpro-native-auction-engine-rules` (which actions
 > must be audited). If this digest and the specs disagree, the specs win; fix the
 > digest.
 
@@ -721,7 +671,7 @@ created_at
 
 # 15. Proof Document and Privacy Rules
 
-> **Canonical details:** `docs/AuctionPro Database Schema and RLS Design.md`
+> **Canonical details:** `docs/Architecture.md#auctionpro-database-schema-and-rls-design`
 > (proof_uploads and deposit_reviews schema). If this digest and the spec disagree,
 > the spec wins; fix the digest.
 
@@ -877,21 +827,10 @@ If the task is ambiguous, ask for clarification before coding.
 To conserve context and keep billable operations under direct human control, AI agents must not run
 AWS/CDK deployed verification loops by default.
 
-### Approved dev AWS identity
+### AWS identity
 
-The disposable `auctionpro-dev` environment is associated with AWS account
-`373130539423` in region `us-east-1`. Use the local AWS CLI profile `devAdmin` explicitly for
-deployed-dev verification:
-
-```bash
-AWS_PROFILE=devAdmin AWS_REGION=us-east-1
-```
-
-Before any deployed-dev command, verify the caller identity and confirm that the account is
-`373130539423`. Do not use the `auctionops-dev` profile for AuctionPro; it belongs to a different
-account and region. Do not use the `auctionpro` profile for deployment because it maps to the root
-user, even though it maps to the approved account. If the expected profile or account is unavailable,
-stop and request clarification rather than attempting another profile.
+Before any deployed AWS command, obtain approval for the target account, region and non-root
+profile, then verify the caller identity. Stop if the approved identity is unavailable.
 
 Default pattern:
 
@@ -937,9 +876,7 @@ If unable to run tests, say so clearly.
 
 After every completed task or numbered prompt:
 
-- update `docs/CURRENT_STATUS.md` to point to the next task file;
-- keep `docs/CURRENT_STATUS.md` startup reads limited to `AGENTS.md`, itself, and the next task
-  file;
+- update `roadmap/roadmap.md` with the result, remaining gaps and next task;
 - run `npm run docs:status-check`;
 - propose a git commit message in the final summary;
 - if committing was requested or part of the workflow, commit only after verification passes.
@@ -981,14 +918,13 @@ Rule numbers (§2) are cross-referenced where applicable.
 | authentication/authorization middleware | — | #14 |
 | product scope | out-of-scope feature added without approval | #6 |
 
-Do not make large changes in these areas without explicit approval.
+Do not make large changes in these areas without explicit approval. Request review before changes to API route exposure, existing audit/lot/registration schema, or auction schema and status transitions.
 
 ---
 
 # 20. Task Selection
 
-Read `docs/CURRENT_STATUS.md` and its next task file at session start. The task file identifies
-additional supporting reads. Task selection belongs in the current status and roadmap, not here.
+Read `roadmap/roadmap.md` at session start. It selects the current task and identifies any supporting reads.
 
 ---
 
@@ -1041,7 +977,7 @@ The AI agent’s job is to help build a trustworthy auction system, one verified
 
 `scripts/asm-exec.js` is the only approved custom local resolver. It may call the AWS SDK
 `GetSecretValue` operation solely to inject an explicitly named JSON field from one of these
-disposable-development secrets into one child process:
+approved development secrets into one child process:
 
 ```text
 auctionpro/dev/database/admin
@@ -1065,8 +1001,8 @@ app, or worker secret for all other role-specific commands.
 
 When the user explicitly authorizes it in the current session, an agent may use `asm-exec` with
 only the approved named development secrets to pass a required value to a local verification
-command. This exception is limited to a disposable dev stack and does not apply to staging or
-production.
+command. This exception applies only to an explicitly approved isolated development environment and does
+not apply to staging or production.
 
 Under this exception, the agent must:
 
@@ -1077,7 +1013,7 @@ Under this exception, the agent must:
   process; and
 - report only redacted success/failure summaries.
 
-For the same explicitly approved disposable `dev` verification session, an agent may also create
+For the same explicitly approved isolated development verification session, an agent may also create
 ephemeral Cognito test users and generate their passwords and tokens. These values may exist only
 in process memory or temporary files required by the verification command. The agent must not
 print, log, return, commit, or persist them beyond the session, and must remove temporary token

@@ -1,6 +1,6 @@
 # Draft auction authorization — 2026-11-15
 
-The user approved the role policy and narrow server-side change after reviewing the [preparation review](2026-11-15-staff-auction-preparation-review.md). Draft auction creation now permits active account owners and auction managers and returns `staff_auction_create_forbidden` (403) for active finance staff and support operators. The check is in the existing create route after tenant authorization and before `createStaffAuction`. Tenant context, authentication, existing transaction, RLS, settlement configuration and audit logic are unchanged; this does not change other auction routes or approve production access.
+The user approved the role policy and narrow server-side change after reviewing the preparation proposal. Draft auction creation now permits active account owners and auction managers and returns `staff_auction_create_forbidden` (403) for active finance staff and support operators. The check is in the existing create route after tenant authorization and before `createStaffAuction`. Tenant context, authentication, existing transaction, RLS, settlement configuration and audit logic are unchanged; this does not change other auction routes or approve production access.
 
 ## Verification
 

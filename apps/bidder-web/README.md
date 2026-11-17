@@ -8,7 +8,7 @@ From the repository root:
 npm run dev --prefix apps/bidder-web
 ```
 
-Open the URL printed by Vite (normally http://localhost:5174). For the local public API, run the API separately and start Vite with `VITE_BIDDER_DATA_SOURCE=api`. Vite proxies `/public` to `http://127.0.0.1:3000`; set `VITE_BIDDER_PUBLIC_HOST` to the local tenant hostname if the default `tenant-a.auction-pro.test` is unsuitable. API mode requires a configured local API and published catalogue data. The local host override is only sent in local/test mode.
+Open the URL printed by Vite (normally http://localhost:5174). For the local public API, run the API separately and start Vite with `VITE_BIDDER_DATA_SOURCE=api`. Vite proxies `/public` to `http://127.0.0.1:3000`; set `VITE_BIDDER_PUBLIC_HOST` to the local tenant hostname if the default `tenant-a.auction-pro.test` is unsuitable. API mode requires a configured local API and published catalogue data. The lot page uses an explicit refresh; it warns when refresh fails and does not update automatically. The local host override is only sent in local/test mode.
 
 Run `npm run build --prefix apps/bidder-web` for a production build check. This local prototype is not a deployment or an authenticated bidding client.
 
