@@ -1,0 +1,1895 @@
+[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+
+# AuctionPro Database Schema and RLS Design
+
+**Status:** Proposed detailed schema and isolation design; reconciliation and review remain open.  
+**Original document:** Database Schema and RLS Design  
+**Rewritten date:** July 1, 2026  
+**Primary audience:** Engineering, database, QA, security, and implementation partners  
+**Related deployment direction:** [single-instance deployment](../Architecture.md#architecture-single-instance-client-deployment-direction)
+
+**Navigate:** [schema decisions](#3-canonical-schema-decisions) · [tables](#7-platform-and-identity-tables) ·
+[RLS](#17-rls-design) · [transaction boundaries](#18-bid-transaction-function-boundary) ·
+[tests](#22-automated-test-requirements)
+
+---
+
+### 1. Executive Decision
+
+Each single-tenant AuctionPro installation has its own PostgreSQL database and provisions one
+tenant. The existing schema retains tenant-aware keys, RLS and worker controls; the separate-client
+deployment does not authorize removing them.
+
+Tenant isolation will be enforced with:
+
+```text
+application-level authorization
+PostgreSQL Row-Level Security
+composite tenant-aware foreign keys
+SET LOCAL tenant context inside transactions
+narrowly scoped system-worker database functions
+```
+
+PostgreSQL is the durable source of truth for:
+
+```text
+auction state
+lot state
+accepted bids
+retained rejected bid attempts
+current bid/current leader
+auction registration state
+proof-of-payment workflow
+deposit review decisions
+winning-lot counts
+audit events
+email outbox rows
+exports
+final lot outcomes
+```
+
+AuctionPro database must support correctness, auditability, tenant isolation, and deterministic bid behavior before convenience or advanced feature breadth.
+
+This document intentionally resolves schema-level ambiguity from the broader spec set. The canonical product choices are:
+
+```text
+Two Cognito User Pools, represented through auth_identities.
+No separate staff_roles table in product.
+No separate winning_lot_counts table in product.
+No separate support_access_logs table in product.
+Support access is controlled by support grants and audited in audit_events.
+Winning-lot counts are stored on auction_registrations.
+Bid idempotency boundary is tenant + auction + lot + auction_registration + idempotency key.
+The bids table stores accepted bids only.
+Retained business rejections and duplicate attempts may live in `bid_attempts`; durable reporting
+of unexpected errors after rollback requires a separately reviewed path.
+Advanced reserve workflows are deferred.
+Background workers operate through approved functions, not broad direct table access.
+```
+
+---
+
+### 2. Design Principles
+
+#### 2.1 PostgreSQL owns critical auction truth
+
+The application may cache, project, export, or broadcast auction state. Those are read models or delivery mechanisms. The source of truth remains PostgreSQL.
+
+The bid engine and lot close engine must be recoverable from stored records, not from worker or API process memory, browser state, CloudWatch logs, SQS messages, Redis, or SSE events.
+
+#### 2.2 Tenant isolation is part of the product
+
+AuctionPro is a single-tenant web app with separate client installations. The existing tenant
+boundary remains a required defense, including for tests and any unexpected extra tenant records;
+client installations and their credentials and storage must also be isolated from one another.
+
+For tenant-owned tables:
+
+```text
+tenant_id is required
+foreign keys must include tenant_id where practical
+indexes must lead with tenant_id where tenant-scoped access is expected
+RLS must be enabled and forced
+runtime application roles must not own tables
+runtime application roles must not bypass RLS
+```
+
+#### 2.3 Current state and immutable history both matter
+
+AuctionPro needs fast current-state reads for bidder and staff UX, and durable historical records for trust, support, exports, and debugging.
+
+Current state lives on tables such as:
+
+```text
+lots.current_bid_amount
+lots.current_leading_registration_id
+lots.bid_count
+auction_registrations.current_leading_lot_count
+auction_registrations.sold_lot_count
+auction_registrations.total_winning_lot_count
+auction_registrations.readiness_status
+```
+
+History lives in:
+
+```text
+bids
+bid_attempts
+proof_uploads
+deposit_reviews
+audit_events
+email_outbox
+exports
+```
+
+#### 2.4 Bid placement is a database transaction boundary
+
+The application must not implement the bid engine as many loose SQL calls from the API.
+
+The API handler should authenticate, resolve tenant context, authorize the user, validate request shape, open a transaction, set tenant context, call `place_bid(...)`, then commit or roll back.
+
+The database transaction must lock the relevant rows, validate the bid, mutate state, write audit records, write outbox rows, and return a deterministic result.
+
+#### 2.5 System workers must be deliberately scoped
+
+The existing worker functions support discovery without an already selected tenant context, even
+though each installation is intended to have one tenant. Examples:
+
+```text
+find due lots to close
+claim pending email outbox rows
+idempotency cleanup, only after retention and late-retry review
+detect stuck finalizing lots
+```
+
+These jobs are allowed, but only through approved, narrowly scoped stored procedures or functions. Worker roles must not receive broad direct access to tenant-owned tables.
+
+---
+
+### 3. Canonical Schema Decisions
+
+#### 3.1 Identity model
+
+AuctionPro uses two Cognito User Pools:
+
+```text
+BidderUserPool
+StaffUserPool
+```
+
+Do not store `cognito_sub` as globally unique by itself. A Cognito `sub` is unique within a user pool, not a complete platform-wide identity key.
+
+Canonical model:
+
+```text
+users: platform person/account record
+auth_identities: external authentication identities attached to users
+```
+
+This allows the same person to later have both bidder and staff identities without corrupting tenant authorization.
+
+#### 3.2 Staff roles
+
+Staff roles are stored on `staff_memberships.role`.
+
+There is no separate `staff_roles` table in the product.
+
+A permissions matrix may be implemented in application code or a later `role_permissions` table if the pilot proves it is needed.
+
+#### 3.3 Winning-lot counts
+
+Winning-lot counts are stored on `auction_registrations`.
+
+Canonical fields:
+
+```text
+current_leading_lot_count
+sold_lot_count
+total_winning_lot_count
+max_winning_lot_limit
+is_limit_unlimited
+```
+
+There is no separate `winning_lot_counts` table in the product.
+
+#### 3.4 Support access
+
+Support/operator access must be explicit and audited.
+
+Authorization for support access may be represented through `support_access_grants`.
+
+Every actual support access event must be written to `audit_events` with action such as:
+
+```text
+support.accessed
+support.grant_created
+support.grant_revoked
+```
+
+There is no separate `support_access_logs` table in the product.
+
+#### 3.5 Bid records
+
+The `bids` table stores accepted bids only.
+
+Retained rejected attempts and duplicate submissions live in `bid_attempts` for audit/support/debugging.
+Unexpected errors cannot be retained by the transaction that rolls back; any separate persistence
+path remains subject to review.
+
+#### 3.6 Bid idempotency
+
+The canonical idempotency boundary is:
+
+```text
+tenant_id + auction_id + lot_id + auction_registration_id + idempotency_key
+```
+
+Use `auction_registration_id` because bidder readiness and winning-lot limits are auction-specific. Avoid mixing `bidder_id`, `bidder_user_id`, and `registration_id` as interchangeable concepts.
+
+#### 3.7 Reserve scope
+
+Advanced reserve workflows are not part of the product schema.
+
+Default closing behavior:
+
+```text
+accepted bid exists -> sold
+no accepted bid exists -> passed
+withdrawn by staff -> withdrawn
+```
+
+Do not add reserve fields until the product rules, bidder-facing UX, audit rules, and close transaction behavior are explicitly updated.
+
+---
+
+### 4. Extensions, Schemas, and Roles
+
+#### 4.1 Required extensions
+
+```sql
+create extension if not exists pgcrypto;
+create extension if not exists citext;
+```
+
+#### 4.2 Recommended schemas
+
+AuctionPro may use `public` only, but separating helper functions is cleaner.
+
+```sql
+create schema if not exists app;
+```
+
+Suggested convention:
+
+```text
+public: tables and business functions
+app: helper functions for tenant context, security, and RLS predicates
+```
+
+#### 4.3 Database roles
+
+Use separate database roles.
+
+```text
+auctionpro_migrator
+  owns schema objects
+  used only by migrations/CI
+  not used by application runtime processes
+
+auctionpro_app
+  used by the request-serving API
+  does not own tables
+  subject to RLS
+
+auctionpro_worker
+  used by scheduled workers
+  does not receive broad direct table access
+  receives EXECUTE on approved worker functions
+
+auctionpro_readonly
+  optional future reporting role
+```
+
+Runtime roles must not be table owners. Runtime roles must not have `BYPASSRLS`.
+
+#### 4.4 Tenant context helper
+
+Use a helper to avoid errors when tenant context is missing.
+
+```sql
+create or replace function app.current_tenant_id()
+returns uuid
+language sql
+stable
+as $$
+  select nullif(current_setting('app.current_tenant_id', true), '')::uuid;
+$$;
+```
+
+For normal tenant-owned queries, missing tenant context should result in zero visible tenant rows.
+
+Critical functions such as `place_bid(...)` should treat missing tenant context as a programming/configuration error and raise an exception.
+
+---
+
+### 5. Common Columns and Naming Rules
+
+#### 5.1 IDs
+
+Use UUIDs.
+
+```sql
+id uuid primary key default gen_random_uuid()
+```
+
+Tenant-owned tables should normally use a composite primary key:
+
+```sql
+primary key (tenant_id, id)
+```
+
+This makes tenant-aware foreign keys natural and prevents accidental cross-tenant references.
+
+#### 5.2 Common timestamps
+
+Most tables should include:
+
+```sql
+created_at timestamptz not null default now(),
+updated_at timestamptz not null default now()
+```
+
+Append-only history tables may omit `updated_at` if rows should not be mutated after creation.
+
+#### 5.3 Naming clarity
+
+Use explicit names where ambiguity matters:
+
+```text
+bidder_profile_id -> tenant-specific bidder profile
+action_user_id -> global authenticated user
+auction_registration_id -> bidder's participation record for one auction
+cognito_sub -> provider subject only when paired with user pool ID
+```
+
+Do not use `bidder_id` to sometimes mean user, sometimes profile, and sometimes registration.
+
+---
+
+### 6. Status Values
+
+Use PostgreSQL enums or constrained text values. Constrained text is acceptable for the product because it is easier to alter during pilot learning.
+
+Canonical product values:
+
+```text
+tenant_status:
+  active, suspended, closed
+
+user_status:
+  active, suspended, closed
+
+auth_identity_kind:
+  bidder, staff, platform_admin
+
+staff_role:
+  account_owner, auction_manager, finance_staff, support_operator
+
+staff_membership_status:
+  invited, active, disabled, removed
+
+auction_status:
+  draft, published, open, closing, closed, archived
+
+lot_status:
+  draft, published, open, sold, passed, withdrawn, archived
+
+registration_status:
+  pending, awaiting_deposit, awaiting_review, approved, blocked, rejected
+
+proof_status:
+  not_required, requested, uploaded, pending_review, verified, rejected, resubmission_requested, superseded
+
+deposit_status:
+  not_required, missing, proof_uploaded, pending_review, verified, rejected, resubmission_requested
+
+readiness_status:
+  ready, awaiting_deposit, awaiting_review, blocked, rejected, limit_reached, account_issue
+
+bid_attempt_status:
+  rejected, duplicate, system_error
+
+email_status:
+  pending, processing, sent, failed, retrying, cancelled, bounced, complained
+
+actor_type:
+  bidder, staff_user, system, support_operator
+
+support_grant_status:
+  active, expired, revoked
+```
+
+`not_registered` is derived when no registration row exists; stored registration statuses apply to existing rows.
+
+---
+
+### 7. Platform and Identity Tables
+
+Platform and identity tables are not ordinary tenant-owned business tables. Access to them should be tightly controlled through application authorization and helper functions.
+
+#### 7.1 `tenants`
+
+Represents one auctioneer business using AuctionPro.
+
+```sql
+create table tenants (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  company_name text not null,
+  status text not null default 'active',
+
+  logo_object_key text,
+  contact_email citext,
+  contact_phone text,
+  business_address jsonb,
+  support_contact jsonb,
+
+  default_auction_terms text,
+  default_deposit_instructions text,
+  default_payment_instructions text,
+  default_pickup_notes text,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint tenants_slug_format_chk
+    check (slug ~ '^[a-z0-9][a-z0-9-]*[a-z0-9]$'),
+
+  constraint tenants_status_chk
+    check (status in ('active', 'suspended', 'closed'))
+);
+```
+
+Reserved slugs must be blocked by seed data and application validation. Minimum reserved slugs:
+
+```text
+app, api, admin, www, support, billing, status, static, assets
+```
+
+#### 7.2 `tenant_domains`
+
+Stores AuctionPro-managed tenant hostnames.
+
+```sql
+create table tenant_domains (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+  hostname citext not null unique,
+  domain_type text not null default 'auctionpro_subdomain',
+  is_primary boolean not null default true,
+  created_at timestamptz not null default now(),
+
+  constraint tenant_domains_domain_type_chk
+    check (domain_type in ('auctionpro_subdomain')),
+
+  constraint tenant_domains_hostname_chk
+    check (hostname <> '')
+);
+```
+
+The existing table stores AuctionPro-managed hostnames. Slice 26 extends it with the minimum
+verified-domain lifecycle fields required for customer-owned hostnames without exposing direct
+tenant-domain table access to the application role.
+
+Tenant resolution should happen through a safe function such as `resolve_tenant_by_host(...)`, not arbitrary table access from application code.
+
+#### 7.3 `users`
+
+Represents a platform user/person record.
+
+```sql
+create table users (
+  id uuid primary key default gen_random_uuid(),
+  email citext not null unique,
+  first_name text,
+  last_name text,
+  phone text,
+  status text not null default 'active',
+  last_login_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint users_status_chk
+    check (status in ('active', 'suspended', 'closed'))
+);
+```
+
+A suspended or closed user cannot perform protected actions even if their Cognito JWT is otherwise valid.
+
+#### 7.4 `auth_identities`
+
+Maps external authentication identities to `users`.
+
+```sql
+create table auth_identities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+
+  provider text not null default 'cognito',
+  cognito_user_pool_id text not null,
+  cognito_sub text not null,
+  identity_kind text not null,
+
+  email_at_provider citext,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz,
+
+  unique (provider, cognito_user_pool_id, cognito_sub),
+
+  constraint auth_identities_provider_chk
+    check (provider in ('cognito')),
+
+  constraint auth_identities_kind_chk
+    check (identity_kind in ('bidder', 'staff', 'platform_admin'))
+);
+```
+
+This table aligns the schema with the two-Cognito-pool architecture.
+
+---
+
+### 8. Staff and Support Access Tables
+
+#### 8.1 `staff_memberships`
+
+Represents staff access to a specific tenant.
+
+```sql
+create table staff_memberships (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+  user_id uuid not null references users(id),
+
+  role text not null,
+  status text not null default 'invited',
+
+  invited_by_user_id uuid references users(id),
+  invited_at timestamptz,
+  accepted_at timestamptz,
+  disabled_at timestamptz,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, user_id),
+
+  constraint staff_memberships_role_chk
+    check (role in ('account_owner', 'auction_manager', 'finance_staff', 'support_operator')),
+
+  constraint staff_memberships_status_chk
+    check (status in ('invited', 'active', 'disabled', 'removed'))
+);
+```
+
+Cognito authenticates the staff user. `staff_memberships` authorizes tenant access.
+
+#### 8.2 `support_access_grants`
+
+Represents explicit, time-scoped support/operator access to a tenant.
+
+```sql
+create table support_access_grants (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+  support_user_id uuid not null references users(id),
+
+  status text not null default 'active',
+  reason text not null,
+  scope jsonb not null default '{}'::jsonb,
+
+  granted_by_user_id uuid references users(id),
+  starts_at timestamptz not null default now(),
+  expires_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by_user_id uuid references users(id),
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  constraint support_access_grants_status_chk
+    check (status in ('active', 'expired', 'revoked')),
+
+  constraint support_access_grants_time_chk
+    check (expires_at is null or expires_at > starts_at)
+);
+```
+
+Actual support access is logged in `audit_events`, not in a separate support log table.
+
+---
+
+### 9. Auction and Lot Tables
+
+#### 9.1 `auctions`
+
+Represents one timed online auction.
+
+```sql
+create table auctions (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+
+  title text not null,
+  description text,
+  timezone text not null,
+  currency char(3) not null default 'CAD',
+
+  preview_starts_at timestamptz,
+  bidding_opens_at timestamptz not null,
+  bidding_closes_at timestamptz not null,
+
+  status text not null default 'draft',
+
+  deposit_required boolean not null default false,
+  deposit_instructions text,
+  payment_instructions text,
+  pickup_instructions text,
+  shipping_notes text,
+  terms_and_conditions text,
+
+  soft_close_enabled boolean not null default true,
+  soft_close_trigger_seconds integer not null default 120,
+  soft_close_extension_seconds integer not null default 120,
+  soft_close_max_extensions integer,
+
+  published_at timestamptz,
+  closed_at timestamptz,
+  archived_at timestamptz,
+
+  created_by_user_id uuid references users(id),
+  updated_by_user_id uuid references users(id),
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, id),
+
+  constraint auctions_status_chk
+    check (status in ('draft', 'published', 'open', 'closing', 'closed', 'archived')),
+
+  constraint auctions_time_chk
+    check (bidding_closes_at > bidding_opens_at),
+
+  constraint auctions_soft_close_chk
+    check (
+      soft_close_trigger_seconds >= 0
+      and soft_close_extension_seconds >= 0
+      and (soft_close_max_extensions is null or soft_close_max_extensions >= 0)
+    )
+);
+```
+
+#### 9.2 `lots`
+
+Represents an item, group of items, or sale unit.
+
+```sql
+create table lots (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+
+  lot_number text not null,
+  title text not null,
+  description text,
+  category text,
+
+  opening_bid_amount numeric(12,2) not null,
+  minimum_bid_increment numeric(12,2) not null,
+
+  current_bid_amount numeric(12,2),
+  current_leading_bidder_profile_id uuid,
+  current_leading_auction_registration_id uuid,
+  bid_count integer not null default 0,
+
+  scheduled_close_at timestamptz not null,
+  effective_close_at timestamptz not null,
+  soft_close_extension_count integer not null default 0,
+
+  status text not null default 'draft',
+
+  final_winner_bidder_profile_id uuid,
+  final_winner_auction_registration_id uuid,
+  final_sale_amount numeric(12,2),
+  finalized_at timestamptz,
+
+  withdrawn_reason text,
+  passed_reason text,
+
+  created_by_user_id uuid references users(id),
+  updated_by_user_id uuid references users(id),
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, auction_id, id),
+  unique (tenant_id, auction_id, lot_number),
+
+  foreign key (tenant_id, auction_id)
+    references auctions(tenant_id, id),
+
+  constraint lots_status_chk
+    check (status in ('draft', 'published', 'open', 'sold', 'passed', 'withdrawn', 'archived')),
+
+  constraint lots_amount_chk
+    check (
+      opening_bid_amount >= 0
+      and minimum_bid_increment > 0
+      and (current_bid_amount is null or current_bid_amount >= opening_bid_amount)
+    ),
+
+  constraint lots_close_chk
+    check (effective_close_at >= scheduled_close_at),
+
+  constraint lots_bid_count_chk
+    check (bid_count >= 0)
+);
+```
+
+Foreign keys from `lots.current_leading_auction_registration_id` and final-winner fields should be added after `auction_registrations` exists.
+
+#### 9.3 `lot_images`
+
+```sql
+create table lot_images (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  lot_id uuid not null,
+
+  object_key text not null,
+  display_order integer not null default 0,
+  alt_text text,
+  is_primary boolean not null default false,
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  foreign key (tenant_id, auction_id, lot_id)
+    references lots(tenant_id, auction_id, id)
+);
+```
+
+---
+
+### 10. Bidder and Registration Tables
+
+#### 10.1 `bidder_profiles`
+
+Represents a bidder profile inside one tenant.
+
+```sql
+create table bidder_profiles (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+  user_id uuid not null references users(id),
+
+  first_name text not null,
+  last_name text not null,
+  email citext not null,
+  phone text,
+  country text,
+  address jsonb,
+
+  status text not null default 'active',
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, user_id),
+
+  constraint bidder_profiles_status_chk
+    check (status in ('active', 'suspended', 'closed'))
+);
+```
+
+A bidder profile does not grant permission to bid. Bidders must register for each auction.
+
+#### 10.2 `auction_registrations`
+
+Represents one bidder profile's permission state for one auction.
+
+```sql
+create table auction_registrations (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  bidder_profile_id uuid not null,
+  user_id uuid not null references users(id),
+
+  registration_status text not null default 'pending',
+  accepted_terms_at timestamptz,
+
+  proof_status text not null default 'not_required',
+  deposit_status text not null default 'not_required',
+
+  verified_deposit_amount numeric(12,2),
+  verified_deposit_currency char(3),
+
+  max_winning_lot_limit integer,
+  is_limit_unlimited boolean not null default false,
+
+  current_leading_lot_count integer not null default 0,
+  sold_lot_count integer not null default 0,
+  total_winning_lot_count integer not null default 0,
+
+  manual_blocked boolean not null default false,
+  manual_block_reason text,
+  manual_blocked_at timestamptz,
+  manual_blocked_by_user_id uuid references users(id),
+
+  readiness_status text not null default 'awaiting_review',
+  readiness_blockers text[] not null default '{}',
+
+  staff_notes text,
+  reviewed_by_user_id uuid references users(id),
+  reviewed_at timestamptz,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, auction_id, id),
+  unique (tenant_id, auction_id, bidder_profile_id),
+
+  foreign key (tenant_id, auction_id)
+    references auctions(tenant_id, id),
+
+  foreign key (tenant_id, bidder_profile_id)
+    references bidder_profiles(tenant_id, id),
+
+  constraint auction_registrations_status_chk
+    check (registration_status in ('pending', 'awaiting_deposit', 'awaiting_review', 'approved', 'blocked', 'rejected')),
+
+  constraint auction_registrations_proof_status_chk
+    check (proof_status in ('not_required', 'requested', 'uploaded', 'pending_review', 'verified', 'rejected', 'resubmission_requested', 'superseded')),
+
+  constraint auction_registrations_deposit_status_chk
+    check (deposit_status in ('not_required', 'missing', 'proof_uploaded', 'pending_review', 'verified', 'rejected', 'resubmission_requested')),
+
+  constraint auction_registrations_readiness_chk
+    check (readiness_status in ('ready', 'awaiting_deposit', 'awaiting_review', 'blocked', 'rejected', 'limit_reached', 'account_issue')),
+
+  constraint auction_registrations_limit_chk
+    check (max_winning_lot_limit is null or max_winning_lot_limit >= 0),
+
+  constraint auction_registrations_counts_chk
+    check (
+      current_leading_lot_count >= 0
+      and sold_lot_count >= 0
+      and total_winning_lot_count = current_leading_lot_count + sold_lot_count
+    )
+);
+```
+
+Limit semantics:
+
+```text
+max_winning_lot_limit = 0 -> bidder cannot bid
+max_winning_lot_limit > 0 -> bidder may lead/win up to that count
+is_limit_unlimited = true -> counts are tracked but do not block bidding
+```
+
+A bidder is eligible to bid only when the full registration/readiness/deposit/account state allows it.
+
+#### 10.3 Post-registration constraints on `lots`
+
+After `auction_registrations` exists, add constraints linking current and final leader fields.
+
+```sql
+alter table lots
+  add constraint lots_current_leading_registration_fk
+  foreign key (tenant_id, auction_id, current_leading_auction_registration_id)
+  references auction_registrations(tenant_id, auction_id, id);
+
+alter table lots
+  add constraint lots_final_winner_registration_fk
+  foreign key (tenant_id, auction_id, final_winner_auction_registration_id)
+  references auction_registrations(tenant_id, auction_id, id);
+
+alter table lots
+  add constraint lots_current_leading_bidder_profile_fk
+  foreign key (tenant_id, current_leading_bidder_profile_id)
+  references bidder_profiles(tenant_id, id);
+
+alter table lots
+  add constraint lots_final_winner_bidder_profile_fk
+  foreign key (tenant_id, final_winner_bidder_profile_id)
+  references bidder_profiles(tenant_id, id);
+```
+
+---
+
+### 11. Proof-of-Payment and Deposit Review Tables
+
+#### 11.1 `proof_uploads`
+
+Stores metadata for proof files in S3. It does not store the file bytes.
+
+```sql
+create table proof_uploads (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  auction_registration_id uuid not null,
+  bidder_profile_id uuid not null,
+
+  s3_bucket text not null,
+  s3_object_key text not null,
+  original_filename text,
+  mime_type text,
+  file_size_bytes bigint,
+  checksum_sha256 text,
+
+  status text not null default 'uploaded',
+
+  uploaded_by_user_id uuid references users(id),
+  uploaded_at timestamptz not null default now(),
+
+  superseded_by_proof_upload_id uuid,
+  superseded_at timestamptz,
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, auction_id, id),
+
+  foreign key (tenant_id, auction_id, auction_registration_id)
+    references auction_registrations(tenant_id, auction_id, id),
+
+  foreign key (tenant_id, bidder_profile_id)
+    references bidder_profiles(tenant_id, id),
+
+  constraint proof_uploads_status_chk
+    check (status in ('uploaded', 'pending_review', 'verified', 'rejected', 'resubmission_requested', 'superseded')),
+
+  constraint proof_uploads_size_chk
+    check (file_size_bytes is null or file_size_bytes >= 0)
+);
+```
+
+Rules:
+
+```text
+Uploading proof does not verify a deposit.
+Rejected and superseded proof records remain historical.
+Replacement proof must not erase old proof records.
+Staff viewing proof must be audited when required.
+```
+
+#### 11.2 `deposit_reviews`
+
+Records staff decisions about proof/deposit status.
+
+```sql
+create table deposit_reviews (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  auction_registration_id uuid not null,
+  bidder_profile_id uuid not null,
+  proof_upload_id uuid,
+
+  decision text not null,
+  verified_amount numeric(12,2),
+  verified_currency char(3),
+  payment_reference text,
+  payment_date date,
+  review_notes text,
+
+  reviewed_by_user_id uuid not null references users(id),
+  reviewed_at timestamptz not null default now(),
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  foreign key (tenant_id, auction_id, auction_registration_id)
+    references auction_registrations(tenant_id, auction_id, id),
+
+  foreign key (tenant_id, bidder_profile_id)
+    references bidder_profiles(tenant_id, id),
+
+  foreign key (tenant_id, auction_id, proof_upload_id)
+    references proof_uploads(tenant_id, auction_id, id),
+
+  constraint deposit_reviews_decision_chk
+    check (decision in ('verified', 'rejected', 'resubmission_requested'))
+);
+```
+
+Deposit review updates current registration state and writes an immutable review record.
+
+---
+
+### 12. Bidding Tables
+
+#### 12.1 `bids`
+
+Permanent accepted bid history.
+
+```sql
+create table bids (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  lot_id uuid not null,
+  bidder_profile_id uuid not null,
+  auction_registration_id uuid not null,
+  bidder_user_id uuid not null references users(id),
+
+  amount numeric(12,2) not null,
+  currency char(3) not null,
+
+  previous_bid_amount numeric(12,2),
+  resulting_bid_amount numeric(12,2) not null,
+
+  previous_leading_auction_registration_id uuid,
+  resulting_leading_auction_registration_id uuid not null,
+
+  idempotency_key text not null,
+
+  submitted_at timestamptz not null default now(),
+  accepted_at timestamptz not null default now(),
+
+  became_leading_bid boolean not null default true,
+  triggered_soft_close boolean not null default false,
+  previous_effective_close_at timestamptz,
+  resulting_effective_close_at timestamptz,
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  foreign key (tenant_id, auction_id)
+    references auctions(tenant_id, id),
+
+  foreign key (tenant_id, auction_id, lot_id)
+    references lots(tenant_id, auction_id, id),
+
+  foreign key (tenant_id, bidder_profile_id)
+    references bidder_profiles(tenant_id, id),
+
+  foreign key (tenant_id, auction_id, auction_registration_id)
+    references auction_registrations(tenant_id, auction_id, id),
+
+  unique (tenant_id, auction_id, lot_id, auction_registration_id, idempotency_key),
+
+  constraint bids_amount_chk
+    check (amount > 0 and resulting_bid_amount > 0)
+);
+```
+
+`bids` contains accepted bids only. Do not insert rejected attempts into this table.
+
+#### 12.2 `bid_attempts`
+
+Records rejected, duplicate, or system-error attempts where retained.
+
+```sql
+create table bid_attempts (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  lot_id uuid not null,
+  bidder_profile_id uuid,
+  auction_registration_id uuid,
+  bidder_user_id uuid references users(id),
+
+  attempted_amount numeric(12,2),
+  currency char(3),
+  status text not null,
+  rejection_reason text,
+  idempotency_key text,
+  request_metadata jsonb,
+
+  submitted_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  foreign key (tenant_id, auction_id)
+    references auctions(tenant_id, id),
+
+  foreign key (tenant_id, auction_id, lot_id)
+    references lots(tenant_id, auction_id, id),
+
+  constraint bid_attempts_status_chk
+    check (status in ('rejected', 'duplicate', 'system_error'))
+);
+```
+
+Common rejection reasons:
+
+```text
+INVALID_AMOUNT
+INVALID_CURRENCY_PRECISION
+MISSING_IDEMPOTENCY_KEY
+INVALID_IDEMPOTENCY_KEY
+BIDDER_ACCOUNT_NOT_ACTIVE
+BIDDER_NOT_REGISTERED
+TERMS_NOT_ACCEPTED
+REGISTRATION_PENDING
+REGISTRATION_REJECTED
+BIDDER_BLOCKED
+DEPOSIT_REQUIRED
+DEPOSIT_NOT_VERIFIED
+PROOF_PENDING_REVIEW
+PROOF_REJECTED
+LIMIT_ZERO
+LIMIT_REACHED
+AUCTION_NOT_OPEN
+LOT_NOT_OPEN
+LOT_CLOSED
+LOT_WITHDRAWN
+BID_TOO_LOW
+DUPLICATE_BID_REQUEST
+SYSTEM_ERROR
+```
+
+#### 12.3 `bid_idempotency_keys`
+
+Proposed dedupe and replay records for bid requests. Retention, expiry behavior and the schema
+needed for concurrent claims remain [open for review](bid-transaction.md#idempotency-retention-and-late-retries).
+
+```sql
+create table bid_idempotency_keys (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null,
+  auction_id uuid not null,
+  lot_id uuid not null,
+  auction_registration_id uuid not null,
+  idempotency_key text not null,
+
+  bid_id uuid,
+  bid_attempt_id uuid,
+  result_status text not null,
+  response_payload jsonb not null,
+
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+
+  primary key (tenant_id, id),
+
+  foreign key (tenant_id, auction_id, lot_id)
+    references lots(tenant_id, auction_id, id),
+
+  foreign key (tenant_id, auction_id, auction_registration_id)
+    references auction_registrations(tenant_id, auction_id, id),
+
+  unique (tenant_id, auction_id, lot_id, auction_registration_id, idempotency_key),
+
+  constraint bid_idempotency_result_chk
+    check (result_status in ('accepted', 'rejected', 'duplicate', 'system_error')),
+
+  constraint bid_idempotency_expiry_chk
+    check (expires_at > created_at)
+);
+```
+
+No cleanup period is approved. Accepted bids, retained attempts and audit events are not
+idempotency records and must not be deleted by any eventual idempotency cleanup.
+
+---
+
+### 13. Winning-Lot Count Model
+
+Use `auction_registrations` as the current count source.
+
+Definitions:
+
+```text
+current_leading_lot_count:
+  open lots where this registration is current leader
+
+sold_lot_count:
+  closed sold lots won by this registration
+
+total_winning_lot_count:
+  current_leading_lot_count + sold_lot_count
+```
+
+Counting rules:
+
+```text
+Open lots where bidder is current leader count.
+Sold lots won by bidder count.
+Passed lots do not count.
+Withdrawn lots do not count.
+Same-bidder self-raise does not increase count.
+Outbid bidder loses the current-leading count.
+New leading bidder gains the current-leading count.
+When a lot closes sold, current-leading decreases and sold increases for the winner.
+When staff withdraw a lot, affected counts must be recalculated.
+When staff lower a limit below the current count, readiness becomes limit_reached.
+```
+
+`total_winning_lot_count` should be updated inside the same bid/close transaction that changes the underlying count.
+
+---
+
+### 14. Email Outbox
+
+Email sending must not occur inside bid or close transactions. Critical transactions insert durable outbox rows. A worker sends email later.
+
+```sql
+create table email_outbox (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+
+  auction_id uuid,
+  lot_id uuid,
+  bidder_profile_id uuid,
+  auction_registration_id uuid,
+
+  recipient_email citext not null,
+  template_key text not null,
+  payload jsonb not null,
+
+  status text not null default 'pending',
+  retry_count integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+
+  processing_started_at timestamptz,
+  sent_at timestamptz,
+  failed_at timestamptz,
+  last_error text,
+
+  dedupe_key text,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+  unique (tenant_id, dedupe_key),
+
+  constraint email_outbox_status_chk
+    check (status in ('pending', 'processing', 'sent', 'failed', 'retrying', 'cancelled', 'bounced', 'complained')),
+
+  constraint email_outbox_retry_chk
+    check (retry_count >= 0)
+);
+```
+
+The worker must claim email rows through an approved function such as `claim_email_outbox_batch(...)`.
+
+---
+
+### 15. Audit Events
+
+Audit history is required for trust, support, operational accountability, exports, and staff visibility.
+
+```sql
+create table audit_events (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+
+  auction_id uuid,
+  lot_id uuid,
+  bidder_profile_id uuid,
+  auction_registration_id uuid,
+
+  actor_type text not null,
+  actor_user_id uuid references users(id),
+  actor_label text,
+
+  action text not null,
+  before_state jsonb,
+  after_state jsonb,
+  reason text,
+  metadata jsonb,
+
+  request_id text,
+  ip_address inet,
+  user_agent text,
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  constraint audit_events_actor_type_chk
+    check (actor_type in ('bidder', 'staff_user', 'system', 'support_operator'))
+);
+```
+
+Recommended actions:
+
+```text
+tenant.created
+staff.invited
+staff.accepted
+staff.role_changed
+support.grant_created
+support.grant_revoked
+support.accessed
+auction.created
+auction.published
+auction.opened
+auction.closing
+auction.closed
+lot.created
+lot.edited
+lot.withdrawn
+bidder.registered
+proof.uploaded
+proof.viewed
+proof.reviewed
+deposit.verified
+bidder.approved
+bidder.rejected
+bidder.blocked
+bidder.unblocked
+limit.changed
+bid.accepted
+bid.rejected
+lot.sold
+lot.passed
+email.queued
+email.sent
+email.failed
+export.generated
+```
+
+Audit records should be append-only by application behavior and permissions. Trigger-level immutability may be added before high-volume production use.
+
+---
+
+### 16. Exports
+
+```sql
+create table exports (
+  id uuid default gen_random_uuid(),
+  tenant_id uuid not null references tenants(id),
+
+  auction_id uuid,
+  export_type text not null,
+  status text not null default 'pending',
+
+  requested_by_user_id uuid references users(id),
+  s3_bucket text,
+  s3_object_key text,
+
+  started_at timestamptz,
+  completed_at timestamptz,
+  failed_at timestamptz,
+  error_message text,
+
+  created_at timestamptz not null default now(),
+
+  primary key (tenant_id, id),
+
+  constraint exports_status_chk
+    check (status in ('pending', 'processing', 'completed', 'failed', 'cancelled'))
+);
+```
+
+The following historical product export candidates are retained for design context. Their scope,
+implementation and first-release inclusion require a separate decision; they do not define the
+deferred client data export or retention policy:
+
+```text
+registered bidders
+approved bidders
+blocked bidders
+proof/deposit status
+bidder limits
+winning-lot counts
+sold lots
+passed lots
+winning bidders
+accepted bid history
+audit history
+invoice-ready auction summary
+```
+
+---
+
+### 17. RLS Design
+
+#### 17.1 Tables requiring RLS
+
+Every tenant-owned table must have RLS enabled and forced.
+
+Tenant-owned product tables:
+
+```text
+staff_memberships
+support_access_grants
+auctions
+lots
+lot_images
+bidder_profiles
+auction_registrations
+proof_uploads
+deposit_reviews
+bids
+bid_attempts
+bid_idempotency_keys
+email_outbox
+audit_events
+exports
+```
+
+Platform/identity tables are not ordinary tenant business tables and should be protected through grants and helper functions:
+
+```text
+tenants
+tenant_domains
+users
+auth_identities
+```
+
+#### 17.2 Tenant isolation policy pattern
+
+For each tenant-owned table:
+
+```sql
+alter table <table_name> enable row level security;
+alter table <table_name> force row level security;
+
+create policy <table_name>_tenant_isolation
+on <table_name>
+using (
+  tenant_id = app.current_tenant_id()
+)
+with check (
+  tenant_id = app.current_tenant_id()
+);
+```
+
+If `app.current_tenant_id` is missing, normal tenant-owned queries should see no rows.
+
+#### 17.3 Application transaction pattern
+
+Every tenant-owned business transaction must set tenant context with `SET LOCAL`.
+
+```sql
+begin;
+
+set local app.current_tenant_id = $tenant_id;
+set local app.current_actor_user_id = $user_id;
+set local app.current_actor_type = 'staff_user';
+set local app.current_request_id = $request_id;
+
+-- tenant-scoped query or function call
+
+commit;
+```
+
+Use `SET LOCAL`, not session-level `SET`, to avoid tenant context leakage through connection pooling.
+
+#### 17.4 Staff app tenant context
+
+Requests to `app.auction-pro.io` must not infer tenant from the host. They must resolve tenant from explicit route/context, then authorize active staff membership or support access.
+
+Valid pattern:
+
+```text
+JWT -> staff user
+route/context -> tenant
+Postgres -> active staff_membership or support_access_grant
+transaction -> SET LOCAL app.current_tenant_id
+```
+
+#### 17.5 Support access pattern
+
+Support access must:
+
+```text
+require platform/staff identity
+require explicit grant or approved support path
+select a tenant context
+write audit_events support.accessed
+then run under that tenant context
+```
+
+Do not create a casual global support query path in the application runtime role.
+
+#### 17.6 Worker RLS pattern
+
+Existing scheduled workers can discover records without a selected tenant context. They must use
+approved worker functions; a single-tenant deployment does not grant broad table access.
+
+Examples:
+
+```text
+reviewed close discovery and per-lot interfaces (selection remains open)
+claim_email_outbox_batch(p_limit, p_request_id)
+idempotency cleanup (only after retention and late-retry review)
+find_stuck_finalizing_lots(p_limit, p_request_id)
+```
+
+Rules:
+
+```text
+worker process uses auctionpro_worker role
+auctionpro_worker does not receive broad direct table DML grants
+worker role receives EXECUTE only on approved functions
+functions return narrow summaries or claimed work items
+functions set tenant context internally before mutating tenant-owned rows
+functions write audit events where product state changes
+functions must not expose arbitrary cross-tenant data
+```
+
+Avoid blanket RLS bypass policies such as “if actor_type = system, allow all rows.” That pattern is too easy to misuse from request handlers.
+
+---
+
+### 18. Bid Transaction Function Boundary
+
+The detailed bid algorithm belongs in the `place_bid(...)` transaction specification. This schema document defines the database boundary it must use.
+
+Recommended signature:
+
+```sql
+create function place_bid(
+  p_auction_id uuid,
+  p_lot_id uuid,
+  p_bidder_user_id uuid,
+  p_amount numeric,
+  p_idempotency_key text,
+  p_request_id text,
+  p_request_metadata jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql;
+```
+
+The function must be called inside a transaction after tenant context has been set.
+
+Minimum safeguards:
+
+```text
+reject missing tenant context as a system error
+validate idempotency key
+lock lot row
+resolve bidder profile and auction registration
+use deterministic registration locks
+use bidder-registration advisory lock for cross-lot limit safety
+validate auction status
+validate lot status
+validate effective close time
+validate registration/readiness/deposit/account state
+validate winning-lot limit before accepting
+validate bid amount
+insert accepted bid or retained rejected attempt
+update lot current state
+update affected registration counts
+apply soft close only for accepted bids
+insert audit_events
+insert email_outbox rows where needed
+store idempotency result
+return deterministic JSON
+```
+
+Recommended advisory lock for bidder registration safety:
+
+```sql
+select pg_advisory_xact_lock(hashtextextended(v_auction_registration_id::text, 0));
+```
+
+This prevents a bidder from using simultaneous bids on different lots to exceed their winning-lot limit.
+
+---
+
+### 19. Lot Closing and Derived Finalizing State
+
+`FINALIZING` is not stored in `lots.status`.
+
+Stored lot statuses:
+
+```text
+draft, published, open, sold, passed, withdrawn, archived
+```
+
+The read API derives finalizing when:
+
+```text
+lots.status = 'open'
+server_now >= lots.effective_close_at
+```
+
+Returned display state:
+
+```json
+{
+  "storedStatus": "open",
+  "displayStatus": "finalizing",
+  "canAcceptBids": false
+}
+```
+
+The close worker persists final outcomes.
+
+Default product close behavior:
+
+```text
+open due lot with accepted bid -> sold
+open due lot with no accepted bid -> passed
+withdrawn lot -> remains withdrawn
+```
+
+The close worker must update winner/final amount, affected counts/readiness, audit events, email outbox rows, and auction status in a safe transaction.
+
+---
+
+### 20. Critical Indexes
+
+#### 20.1 Tenant and identity lookup
+
+```sql
+create unique index tenants_slug_idx
+on tenants (slug);
+
+create unique index tenant_domains_hostname_idx
+on tenant_domains (hostname);
+
+create unique index auth_identities_provider_subject_idx
+on auth_identities (provider, cognito_user_pool_id, cognito_sub);
+```
+
+#### 20.2 Staff/support
+
+```sql
+create index staff_memberships_user_idx
+on staff_memberships (user_id, status);
+
+create index staff_memberships_tenant_role_idx
+on staff_memberships (tenant_id, role, status);
+
+create index support_access_grants_user_idx
+on support_access_grants (support_user_id, status, expires_at);
+```
+
+#### 20.3 Auctions
+
+```sql
+create index auctions_tenant_status_idx
+on auctions (tenant_id, status);
+
+create index auctions_tenant_dates_idx
+on auctions (tenant_id, bidding_opens_at, bidding_closes_at);
+```
+
+#### 20.4 Lots
+
+```sql
+create index lots_auction_status_idx
+on lots (tenant_id, auction_id, status);
+
+create index lots_due_close_idx
+on lots (tenant_id, status, effective_close_at)
+where status = 'open';
+
+create index lots_current_leader_idx
+on lots (tenant_id, auction_id, current_leading_auction_registration_id)
+where current_leading_auction_registration_id is not null;
+```
+
+#### 20.5 Registrations
+
+```sql
+create index registrations_auction_status_idx
+on auction_registrations (tenant_id, auction_id, registration_status);
+
+create index registrations_readiness_idx
+on auction_registrations (tenant_id, auction_id, readiness_status);
+
+create index registrations_bidder_idx
+on auction_registrations (tenant_id, bidder_profile_id);
+
+create index registrations_user_idx
+on auction_registrations (user_id);
+```
+
+#### 20.6 Bids and attempts
+
+```sql
+create index bids_lot_time_idx
+on bids (tenant_id, lot_id, accepted_at desc);
+
+create index bids_auction_registration_idx
+on bids (tenant_id, auction_id, auction_registration_id);
+
+create unique index bids_idempotency_idx
+on bids (tenant_id, auction_id, lot_id, auction_registration_id, idempotency_key);
+
+create index bid_attempts_lot_time_idx
+on bid_attempts (tenant_id, lot_id, submitted_at desc);
+```
+
+#### 20.7 Proof/deposit
+
+```sql
+create index proof_uploads_review_idx
+on proof_uploads (tenant_id, auction_id, status, uploaded_at);
+
+create index deposit_reviews_registration_idx
+on deposit_reviews (tenant_id, auction_registration_id, reviewed_at desc);
+```
+
+#### 20.8 Audit
+
+```sql
+create index audit_events_tenant_time_idx
+on audit_events (tenant_id, created_at desc);
+
+create index audit_events_auction_time_idx
+on audit_events (tenant_id, auction_id, created_at desc);
+
+create index audit_events_lot_time_idx
+on audit_events (tenant_id, lot_id, created_at desc);
+
+create index audit_events_bidder_time_idx
+on audit_events (tenant_id, bidder_profile_id, created_at desc);
+```
+
+#### 20.9 Email worker and exports
+
+```sql
+create index email_outbox_worker_idx
+on email_outbox (status, next_attempt_at, created_at);
+
+create index exports_tenant_status_idx
+on exports (tenant_id, status, created_at);
+```
+
+---
+
+### 21. Migration Order
+
+Recommended migration sequence:
+
+```text
+001_extensions_and_schemas
+002_roles_and_permissions
+003_helper_functions
+004_platform_tables_tenants_domains_users_auth
+005_staff_memberships_and_support_grants
+006_auctions
+007_lots
+008_bidder_profiles
+009_auction_registrations
+010_lot_registration_foreign_keys
+011_lot_images
+012_proof_uploads_and_deposit_reviews
+013_bids_and_bid_attempts
+014_bid_idempotency_keys
+015_email_outbox
+016_audit_events
+017_exports
+018_indexes
+019_rls_policies
+020_safe_tenant_resolution_functions
+021_place_bid_function
+022_close_lot_and_close_due_lots_functions
+023_email_worker_claim_functions
+024_cleanup_functions
+025_seed_reserved_slugs
+026_rls_and_cross_tenant_test_fixtures
+```
+
+RLS must be enabled before production data exists.
+
+---
+
+### 22. Automated Test Requirements
+
+#### 22.1 RLS isolation tests
+
+Add tests proving:
+
+```text
+tenant A cannot select tenant B auctions
+tenant A cannot select tenant B lots
+tenant A cannot select tenant B bidder profiles
+tenant A cannot select tenant B registrations
+tenant A cannot select tenant B proof uploads
+tenant A cannot select tenant B bids
+tenant A cannot insert rows with tenant B tenant_id
+tenant A cannot update rows to tenant B tenant_id
+tenant A cannot create cross-tenant foreign key references
+missing tenant context returns no tenant-owned rows
+support access requires explicit grant and audit event
+```
+
+#### 22.2 Bid correctness tests
+
+Add tests proving:
+
+```text
+duplicate idempotency key does not create duplicate accepted bid
+bid below next required amount is rejected
+bid after effective close time is rejected
+rejected bids do not trigger soft close
+same-bidder self-raise does not increase winning-lot count
+outbid bidder count decreases
+new leader count increases
+simultaneous bids on different lots cannot exceed bidder limit
+lot cannot have two current leading registrations
+accepted bid writes audit event
+accepted bid writes outbox rows where required
+```
+
+#### 22.3 Worker tests
+
+Add tests proving:
+
+```text
+close worker closes due lots only once
+close worker marks sold when accepted bid exists
+close worker marks passed when no accepted bid exists
+close worker updates winning-lot counts correctly
+close worker writes audit events
+email worker claims rows without double-processing
+worker role cannot perform arbitrary tenant table queries
+reviewed idempotency cleanup preserves required bids, attempts and audit events
+```
+
+---
+
+### 23. Deferred Schema Items
+
+The following are intentionally deferred:
+
+```text
+separate staff_roles table
+separate winning_lot_counts table
+separate support_access_logs table
+reserve-price enforcement
+automatic payment capture
+invoicing/payment ledger
+consignor portal
+seller settlement workflow
+shipping automation
+OpenSearch/search index
+analytics warehouse
+customer-facing AI assistant
+```
+
+Do not add these tables during the current delivery phase implementation unless the product specification and ADR are deliberately updated.
+
+---
+
+### 24. Final Recommendation
+
+Proceed with this schema direction.
+
+The most important engineering requirements are:
+
+```text
+keep tenant_id on every tenant-owned table
+use composite tenant-aware foreign keys
+use auth_identities for two Cognito User Pools
+store staff roles on staff_memberships
+store winning-lot counts on auction_registrations
+store support access events in audit_events
+make bids accepted-only history
+store rejected/duplicate attempts in bid_attempts
+use tenant + auction + lot + auction_registration + idempotency key
+use RLS from day one
+use SET LOCAL inside every tenant-owned transaction
+use approved worker functions for cross-tenant background jobs
+write audit and email outbox records inside critical transactions
+keep FINALIZING derived, not stored
+```
+
+This database design supports AuctionPro's product without overbuilding. It protects tenant data, keeps bid placement transactionally safe, supports deposit-backed bidder limits, gives staff the audit trail they need, and leaves clean expansion paths for future post-sale, reporting, real-time, and integration modules.
+
+

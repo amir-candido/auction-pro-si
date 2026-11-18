@@ -416,7 +416,7 @@ Do not use `bidder_id` to sometimes mean user, profile, and registration.
 
 # 11. Bid Engine Rules
 
-> **Canonical spec:** `docs/Architecture.md#auctionpro-place_bid-transaction-specification`.
+> **Canonical spec:** `docs/architecture/bid-transaction.md#auctionpro-place_bid-transaction-specification`.
 > If this digest and the spec disagree, the spec wins; fix the digest.
 
 Bid placement is the most important correctness boundary in AuctionPro.
@@ -514,7 +514,7 @@ Use:
 
 # 12. Lot Closing Rules
 
-> **Canonical spec:** `docs/Architecture.md#auctionpro-lot-closing-transaction-specification`.
+> **Canonical spec:** `docs/architecture/lot-closing.md#auctionpro-lot-closing-transaction-specification`.
 > If this digest and the spec disagree, the spec wins; fix the digest.
 
 Lot closing is the second major correctness boundary after bid placement.
@@ -580,9 +580,9 @@ If implementing `SECURITY DEFINER` functions:
 
 # 13. Email Outbox Rules
 
-> **Canonical details:** `docs/Architecture.md#auctionpro-place_bid-transaction-specification`
+> **Canonical details:** `docs/architecture/bid-transaction.md#auctionpro-place_bid-transaction-specification`
 > (email outbox rows created by bid transaction) and
-> `docs/Architecture.md#auctionpro-lot-closing-transaction-specification` (email outbox
+> `docs/architecture/lot-closing.md#auctionpro-lot-closing-transaction-specification` (email outbox
 > rows created by close transaction). If this digest and the specs disagree, the
 > specs win; fix the digest.
 
@@ -615,8 +615,8 @@ Use deterministic dedupe keys for critical notifications.
 
 # 14. Audit Rules
 
-> **Canonical details:** `docs/Architecture.md#auctionpro-database-schema-and-rls-design` (audit_events
-> table schema) and `docs/Architecture.md#auctionpro-native-auction-engine-rules` (which actions
+> **Canonical details:** `docs/architecture/database-and-rls.md#auctionpro-database-schema-and-rls-design` (audit_events
+> table schema) and `docs/architecture/auction-rules.md#auctionpro-native-auction-engine-rules` (which actions
 > must be audited). If this digest and the specs disagree, the specs win; fix the
 > digest.
 
@@ -671,7 +671,7 @@ created_at
 
 # 15. Proof Document and Privacy Rules
 
-> **Canonical details:** `docs/Architecture.md#auctionpro-database-schema-and-rls-design`
+> **Canonical details:** `docs/architecture/database-and-rls.md#auctionpro-database-schema-and-rls-design`
 > (proof_uploads and deposit_reviews schema). If this digest and the spec disagree,
 > the spec wins; fix the digest.
 

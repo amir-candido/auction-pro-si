@@ -1,0 +1,76 @@
+[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+
+# Architecture: SSE live-update design for review
+
+The user selected SSE and removed periodic polling as a fallback. Existing polling and WebSocket
+code is legacy and awaits replacement. Use synthetic data and obtain the required authorization
+before deployment or real client data use.
+
+### Reviewable implementation proposal
+
+### Agreed checkpoint direction
+
+The user agreed to ordered delivery checkpoints as the direction for freshness evidence. The design
+contract requires technical review, implementation and release acceptance:
+
+- Record each relevant change and its notification atomically in the business transaction. Deliver
+  committed changes in an order supporting checkpoints that cover every relevant earlier commit.
+  Allocation order is insufficient because transactions can commit out of order. A PostgreSQL
+  commit-ordered change stream is one candidate, subject to review of permissions, operations,
+  recovery, retention and alternatives.
+- Send checkpoints through the same ordered dispatch, fan-out and browser stream as the hints they
+  cover. Define the cursor, subscription handoff, audience filtering, checkpoint generation and
+  proof, including idle periods, duplicates, gaps and restarts. A full or failed queue must invalidate
+  the stream or force resync, never silently drop hints while continuing to certify delivery. A
+  separate heartbeat cannot establish delivery health.
+- Establish the stream before the initial authoritative snapshot and reconcile hints received
+  during and after the read. Show “Live” only when an unexpired checkpoint is reconciled with the
+  snapshot and all earlier hints have been handled. Coalesce refreshes safely; if a hint arrives
+  during a read, refresh again as needed. Define how stale snapshot responses are discarded.
+- Set and verify an end-to-end freshness bound, accounting for commit-to-dispatch lag, buffering,
+  checkpoint age, browser delivery and snapshot completion. An old buffered checkpoint must not
+  renew confidence. A two-second checkpoint interval and eight-second expiry are starting points
+  for evaluation; target approval and measurement remain open. “Live” means caught up through a
+  recent checkpoint within the agreed bound.
+- On expired evidence, detected gaps, failed refresh or unhealthy delivery, show potentially stale
+  information, offer retry and disable bidding until freshness is restored. Reconnect, tab resume
+  and delivery restarts require a fresh snapshot and renewed evidence. Alert operators when
+  delivery is unhealthy. Server-side bid and deadline validation remains authoritative.
+
+Review and test the complete protocol before implementation, including a maximum time to detect
+failure and a safe response if any bound cannot be maintained.
+
+- Add authorized SSE streams to the local Node API for the actual bidder and staff journeys. Use
+  one multiplexed stream per view where practical. Resolve tenant and audience on the server; public
+  hints contain no private bidder, proof or payment information. Review session expiration,
+  revocation, origin, credentials and connection limits. Native EventSource cannot send arbitrary
+  authorization headers; select a reviewed credential mechanism or fetch streaming.
+- Preserve the bid and close transactions and the existing transactional broadcast enqueue. Review
+  a narrow local dispatcher that consumes committed outbox records, fans hints out to authorized
+  streams and handles retries, shutdown, worker failures, bounded queues and outbox cleanup. Do not
+  assume the current AWS worker or its delivery status provides browser replay or end-to-end proof.
+  Resolve how a process restart or lost event makes every affected client stale or forces resync.
+- Use hints to trigger coalesced authorized HTTP snapshots. Establish the stream before fetching its
+  initial snapshot, queue hints while fetching, and refresh again if a hint arrives during the read;
+  prove this ordering and reconnect recovery in tests. Reconnect after failures with backoff and
+  obtain a fresh snapshot. Show stale state when a stream, dispatcher or snapshot is unhealthy;
+  heartbeat alone does not prove event delivery. Define how end-to-end delivery health is detected
+  even when a socket remains open, without periodic client polling.
+- Preserve effective-close behavior and server-side bid validation. Do not treat SSE payloads,
+  browser state or dispatcher memory as authoritative. Handle finalizing, soft close, duplicate and
+  delayed hints, failed reads, suspended tabs and authorization expiry. Document what users can do
+  while the stream is unavailable; no periodic polling fallback.
+- Configure the reviewed proxy for streaming, no buffering, timeouts and heartbeats. Test connection
+  limits, slow clients, reconnect storms, cross-tenant and private-data isolation, committed bid and
+  close delivery, rollback, snapshot races, dispatcher and API restart, and stale-state behavior.
+  Verify actual authenticated browser wiring, not only helper tests. Load-test representative traffic.
+- Remove legacy polling and WebSocket paths only as the corresponding working SSE paths are verified;
+  account for all remaining consumers, tests, configuration, dependencies and outbox retention.
+  Record migration and rollback behavior. Do not silently disable event production or leave an
+  unbounded queue.
+
+Review is required before changing API route exposure, authentication/authorization, worker grants,
+outbox behavior, database functions or infrastructure under the hard stops in `AGENTS.md`. This
+proposal requires that review, implementation and release verification.
+
+
