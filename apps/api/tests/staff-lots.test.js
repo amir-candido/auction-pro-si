@@ -1091,3 +1091,41 @@ test('bulk import failure after the first lot rolls back all lots and audit even
     }
   });
 });
+
+test('publication API commits exactly one publication audit with the configuration freeze', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const api = await startApi(staffLotApiEnv('api-staff-lots-active-a-sub'));
+    try {
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-publication-config', actor);
+      await client.query(`insert into auction_settlement_configurations
+        (tenant_id, auction_id, buyer_premium_rate, tax_rate, tax_base, invoice_approval_mode,
+         payment_terms, created_by_user_id, updated_by_user_id)
+        values ($1, $2, 15, 5, 'hammer_plus_premium', 'approval_required', 'Pay within 14 days', $3, $3)`,
+        [tenant, fixtures.auctionAId, actor]);
+      await client.query('commit');
+      const response = await requestJson(api.port, 'POST',
+        `/staff/tenants/${tenant}/auctions/${fixtures.auctionAId}/publish`, 'api-staff-lots-publish-route',
+        { authorization: `Bearer ${staffLotToken}` }, { expectedRevision: 1 });
+      assert.equal(response.statusCode, 200);
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-publication-read');
+      const events = await client.query(`select action from audit_events where tenant_id = $1 and auction_id = $2
+        and request_id = 'api-staff-lots-publish-route' order by action`, [tenant, fixtures.auctionAId]);
+      assert.deepEqual(events.rows.map(row => row.action), ['auction.published', 'auction.settlement_configuration_frozen']);
+      await client.query('commit');
+    } finally {
+      api.apiProcess.kill();
+      await client.query('rollback').catch(() => {});
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-publication-cleanup');
+      await client.query('delete from auction_settlement_configurations where tenant_id = $1 and auction_id = $2', [tenant, fixtures.auctionAId]);
+      await client.query('commit');
+      await cleanupStaffLotRows(client);
+    }
+  });
+});

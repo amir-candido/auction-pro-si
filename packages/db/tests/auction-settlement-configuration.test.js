@@ -246,6 +246,26 @@ test('readiness, publication freeze, and cross-tenant isolation are enforced', a
           /incomplete/,
         );
 
+        await assert.rejects(withTransaction(app, {
+          actorType: 'staff_user', actorUserId: userA, requestId: 'settlement-stale', tenantId: tenantA,
+        }, () => app.query('select publish_auction_with_settlement_configuration($1, 2)', [auctionA])), /revision conflict/);
+
+        await app.query('begin');
+        await app.query("select set_config('app.current_tenant_id', $1, true), set_config('app.current_actor_user_id', $2, true), set_config('app.current_actor_type', '', true)", [tenantA, userA]);
+        await assert.rejects(app.query('select publish_auction_with_settlement_configuration($1, 1)', [auctionA]), { code: '42501' });
+        await app.query('rollback');
+
+        await app.query('begin');
+        await setLocalTenantContext(app, { actorType: 'staff_user', actorUserId: userA, requestId: 'settlement-rollback', tenantId: tenantA });
+        await app.query('select publish_auction_with_settlement_configuration($1, 1)', [auctionA]);
+        await app.query('rollback');
+        const before = await withTransaction(migrator, { actorType: 'system', requestId: 'settlement-rollback-read', tenantId: tenantA },
+          () => migrator.query(`select a.status, c.revision, c.frozen_at,
+            (select count(*)::int from audit_events where tenant_id = $1 and request_id = 'settlement-rollback') as audits
+            from auctions a join auction_settlement_configurations c on c.tenant_id = a.tenant_id and c.auction_id = a.id
+            where a.tenant_id = $1 and a.id = $2`, [tenantA, auctionA]));
+        assert.deepEqual(before.rows[0], { status: 'draft', revision: '1', frozen_at: null, audits: 0 });
+
         const published = await withTransaction(
           app,
           {
@@ -260,6 +280,10 @@ test('readiness, publication freeze, and cross-tenant isolation are enforced', a
             ]),
         );
         assert.equal(published.rows[0].result.status, 'published');
+        const audits = await withTransaction(migrator, { actorType: 'system', requestId: 'settlement-audit-read', tenantId: tenantA },
+          () => migrator.query(`select action from audit_events where tenant_id = $1 and auction_id = $2
+            and request_id = 'settlement-publish' order by action`, [tenantA, auctionA]));
+        assert.deepEqual(audits.rows.map(row => row.action), ['auction.published', 'auction.settlement_configuration_frozen']);
 
         await assert.rejects(
           withTransaction(

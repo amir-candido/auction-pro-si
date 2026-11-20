@@ -63,7 +63,7 @@ test('lifecycle paths and publication body accept only the intended operation', 
   assert.throws(() => parseStaffAuctionPublishInput({ expectedRevision: 0 }));
 });
 
-test('publication uses the frozen-configuration function and audits within the same transaction', async () => {
+test('publication delegates to the database publication function exactly once', async () => {
   const calls: { sql: string; values: unknown[] | undefined }[] = [];
   const client = {
     async query(sql: string, values?: unknown[]) {
@@ -76,8 +76,7 @@ test('publication uses the frozen-configuration function and audits within the s
   assert.equal(result.status, 'published');
   assert.match(calls[0].sql, /publish_auction_with_settlement_configuration/);
   assert.deepEqual(calls[0].values, [auctionId, 2]);
-  assert.match(calls[1].sql, /auction\.published/);
-  assert.deepEqual(calls[1].values, [tenantId, auctionId, owner.userId, owner.requestId]);
+  assert.equal(calls.length, 1);
 });
 
 test('finance and support staff cannot invoke lifecycle database functions', async () => {

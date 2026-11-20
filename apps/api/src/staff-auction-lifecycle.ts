@@ -71,14 +71,6 @@ export async function runStaffLifecycle(
       'select publish_auction_with_settlement_configuration($1::uuid, $2::bigint) as result',
       [ids.auctionId, expectedRevision],
     );
-    await client.query(
-      `insert into audit_events
-         (tenant_id, auction_id, actor_type, actor_user_id, action, before_state, after_state, request_id)
-       values ($1, $2::uuid, 'staff_user', $3, 'auction.published',
-               jsonb_build_object('status', 'draft'),
-               jsonb_build_object('status', 'published'), $4)`,
-      [tenant.tenantId, ids.auctionId, tenant.userId, tenant.requestId],
-    );
     return result.rows[0].result;
   }
 
