@@ -1,7 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStaffApiClient, safeApiErrorMessage } from '../src/api-client.ts';
-import { startLotLoad } from '../src/lots-contract.ts';
+import { createStaffApiClient, safeApiErrorMessage, StaffApiError } from '../src/api-client.ts';
+import { createDraftLot, lotCreateFailure, lotDraftPayload, startLotLoad } from '../src/lots-contract.ts';
+
+const draft = { lotNumber: ' 001 ', title: ' Vase ', description: '', category: '', opening: '10.00', increment: '2.50', scheduled: '2027-01-01T18:00', effective: '2027-01-01T18:00' };
+
+test('draft lot request uses selected context, credentials and UTC values', async () => {
+  let request: { url: string; body: unknown; authorization: string } | undefined;
+  const api = createStaffApiClient('', 'token', async (url, init) => {
+    request = { url: String(url), body: JSON.parse(String(init?.body)), authorization: (init?.headers as Record<string, string>).authorization };
+    return new Response(JSON.stringify({ lot: { lotId: 'lot' } }));
+  }, () => 'request');
+  await createDraftLot(api, 'tenant/a', 'auction/b', draft);
+  assert.equal(request?.url, '/staff/tenants/tenant%2Fa/auctions/auction%2Fb/lots');
+  assert.equal(request?.authorization, 'Bearer token');
+  assert.deepEqual(request?.body, { lot_number: '001', title: 'Vase', description: null, category: null, opening_bid_amount: '10.00', minimum_bid_increment: '2.50', scheduled_close_at: '2027-01-01T18:00:00.000Z', effective_close_at: '2027-01-01T18:00:00.000Z' });
+});
+
+test('draft lot validation and failure handling distinguish rejected and uncertain outcomes', () => {
+  for (const invalid of [{ increment: '0' }, { opening: '-1' }, { effective: '2026-01-01T18:00' }, { title: ' ' }]) assert.throws(() => lotDraftPayload({ ...draft, ...invalid }));
+  assert.match(lotCreateFailure(new StaffApiError('duplicate_lot_number', 409)).message, /already exists/);
+  assert.match(lotCreateFailure(new StaffApiError('auction_not_draft', 409)).message, /no longer a draft/);
+  assert.equal(lotCreateFailure(new StaffApiError('staff_lot_create_forbidden', 403)).uncertain, false);
+  assert.equal(lotCreateFailure(new StaffApiError('error', 500)).uncertain, true);
+  assert.equal(lotCreateFailure(new Error('network')).uncertain, true);
+});
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
