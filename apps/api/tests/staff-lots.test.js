@@ -1033,6 +1033,9 @@ test('lot creation and actual publication serialize in both lock orders', async 
       await second.query('rollback');
       await first.query('commit');
 
+      await beginStaff(first);
+      const priorVersion = (await first.query('select edit_version from auctions where id = $1', [fixtures.auctionAId])).rows[0].edit_version;
+      await first.query('rollback');
       await beginStaff(second);
       const publication = await second.query('select publish_auction_with_settlement_configuration($1, 1) as result', [fixtures.auctionAId]);
       assert.equal(publication.rows[0].result.status, 'published');
@@ -1040,7 +1043,14 @@ test('lot creation and actual publication serialize in both lock orders', async 
       await first.query("set local lock_timeout = '200ms'");
       await assert.rejects(first.query('select lock_staff_draft_auction_for_lot_creation($1)', [fixtures.auctionAId]), { code: '55P03' });
       await first.query('rollback');
+      await beginStaff(first);
+      await first.query("set local lock_timeout = '200ms'");
+      await assert.rejects(first.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, priorVersion, { title: 'Changed', currency: 'CAD', bidding_opens_at: '2027-01-01T00:00:00Z', bidding_closes_at: '2027-01-02T00:00:00Z' }]), { code: '55P03' });
+      await first.query('rollback');
       await second.query('commit');
+      await beginStaff(first);
+      await assert.rejects(first.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, priorVersion, {}]), { code: 'P0001' });
+      await first.query('rollback');
       await beginStaff(first);
       const after = await first.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionAId]);
       assert.equal(after.rows[0].result, 'not_draft');
@@ -1191,5 +1201,59 @@ test('draft edits enforce version, role and tenant and roll back audit with chan
       assert.equal(events.rowCount, 0);
       await app.query('rollback');
     } finally { await contender.query('rollback').catch(() => {}); await contender.end(); await app.query('rollback').catch(() => {}); await app.end(); await cleanupStaffLotRows(client); }
+  });
+});
+
+test('draft edits preserve unequal deadlines until the schedule changes and audit both values', async () => {
+  await withMigratorDatabaseClient(async client => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const app = new Client({ connectionString: apiDatabaseUrl });
+    await app.connect();
+    try {
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'deadline-fixture', actor);
+      await client.query("update auctions set bidding_closes_at = bidding_closes_at + interval '0.000123 second', effective_close_at = bidding_closes_at + interval '1 hour 0.000123 second' where id = $1", [fixtures.auctionAId]);
+      await client.query('commit');
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'deadline-test', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      const lot = await createStaffLot(app, { tenantId: tenant, userId: actor, requestId: 'deadline-test' }, fixtures.auctionAId, parseCreateStaffLotInput(lotBody({ scheduled_close_at: '2026-08-02T16:00:00.000123Z', effective_close_at: '2026-08-02T17:00:00.000123Z' })));
+      let auction = (await app.query('select edit_version, title, currency, bidding_opens_at, bidding_closes_at, effective_close_at from auctions where id = $1', [fixtures.auctionAId])).rows[0];
+      const auctionInput = { title: auction.title, description: 'Changed', currency: auction.currency, bidding_opens_at: auction.bidding_opens_at.toISOString(), bidding_closes_at: auction.bidding_closes_at.toISOString() };
+      await app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, auction.edit_version, auctionInput]);
+      let updated = (await app.query('select edit_version, effective_close_at from auctions where id = $1', [fixtures.auctionAId])).rows[0];
+      assert.equal(updated.effective_close_at.toISOString(), auction.effective_close_at.toISOString());
+      assert.equal((await app.query("select extract(microseconds from bidding_closes_at)::int as us from auctions where id = $1", [fixtures.auctionAId])).rows[0].us, 123);
+      const laterAuctionClose = new Date(auction.bidding_closes_at.getTime() + 7200000).toISOString();
+      await app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, updated.edit_version, { ...auctionInput, bidding_closes_at: laterAuctionClose }]);
+      updated = (await app.query('select effective_close_at from auctions where id = $1', [fixtures.auctionAId])).rows[0];
+      assert.equal(updated.effective_close_at.toISOString(), laterAuctionClose);
+      let lotVersion = (await app.query('select edit_version from lots where id = $1', [lot.lotId])).rows[0].edit_version;
+      await app.query('select edit_staff_draft($1, $2, $3, $4)', [fixtures.auctionAId, lot.lotId, lotVersion, lotBody({ title: 'Changed' })]);
+      let savedLot = (await app.query('select edit_version, effective_close_at from lots where id = $1', [lot.lotId])).rows[0];
+      assert.equal(savedLot.effective_close_at.toISOString(), '2026-08-02T17:00:00.000Z');
+      assert.equal((await app.query("select extract(microseconds from scheduled_close_at)::int as us from lots where id = $1", [lot.lotId])).rows[0].us, 123);
+      await app.query('select edit_staff_draft($1, $2, $3, $4)', [fixtures.auctionAId, lot.lotId, savedLot.edit_version, lotBody({ scheduled_close_at: '2026-08-02T18:00:00.000Z' })]);
+      savedLot = (await app.query('select effective_close_at from lots where id = $1', [lot.lotId])).rows[0];
+      assert.equal(savedLot.effective_close_at.toISOString(), '2026-08-02T18:00:00.000Z');
+      const audit = await app.query("select action, before_state, after_state from audit_events where request_id = 'deadline-test' and action in ('auction.updated', 'lot.updated') order by created_at, id");
+      assert.equal(audit.rowCount, 4);
+      for (const event of audit.rows) {
+        assert.ok(Object.hasOwn(event.before_state, 'effectiveCloseAt'));
+        assert.ok(Object.hasOwn(event.after_state, 'effectiveCloseAt'));
+      }
+      const lotEvents = audit.rows.filter(event => event.action === 'lot.updated');
+      assert.equal(lotEvents.filter(event => event.before_state.effectiveCloseAt === event.after_state.effectiveCloseAt).length, 1);
+      assert.equal(lotEvents.filter(event => event.before_state.effectiveCloseAt !== event.after_state.effectiveCloseAt).length, 1);
+      await app.query('rollback');
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'deadline-read', actor);
+      assert.equal((await app.query("select 1 from audit_events where request_id = 'deadline-test'")).rowCount, 0);
+      assert.equal((await app.query('select 1 from lots where id = $1', [lot.lotId])).rowCount, 0);
+      await app.query('rollback');
+    } finally { await app.query('rollback').catch(() => {}); await app.end(); await client.query('rollback').catch(() => {}); await cleanupStaffLotRows(client); }
   });
 });

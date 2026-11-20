@@ -44,7 +44,7 @@ export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId:
 }
 
 function DraftForm({ api, tenantId, auction, onCancel, onCreated }: { api: StaffApiClient; tenantId: string; auction?: StaffAuction; onCancel: () => void; onCreated: (id: string) => void }) {
-  const [input, setInput] = useState<DraftAuctionInput>(auction ? { title: auction.title, description: auction.description || '', currency: auction.currency, opens: auction.biddingOpensAt.slice(0, 19), closes: auction.biddingClosesAt.slice(0, 19) } : { title: '', description: '', currency: '', opens: '', closes: '' });
+  const [input, setInput] = useState<DraftAuctionInput>(auction ? { title: auction.title, description: auction.description || '', currency: auction.currency, opens: auction.biddingOpensAt.slice(0, 23), closes: auction.biddingClosesAt.slice(0, 23) } : { title: '', description: '', currency: '', opens: '', closes: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -71,8 +71,8 @@ function DraftForm({ api, tenantId, auction, onCancel, onCreated }: { api: Staff
     <FormField label="Title"><Input value={input.title} onChange={({ detail }) => field('title', detail.value)} disabled={pending} /></FormField>
     <FormField label="Description (optional)"><Textarea value={input.description} onChange={({ detail }) => field('description', detail.value)} disabled={pending} /></FormField>
     <FormField label="Currency" description="Three uppercase letters, for example CAD."><Input value={input.currency} onChange={({ detail }) => field('currency', detail.value)} disabled={pending} /></FormField>
-    <div><label htmlFor="draft-opens">Bidding opens (UTC)</label><br /><input id="draft-opens" type="datetime-local" step="1" value={input.opens} onChange={event => field('opens', event.target.value)} disabled={pending} /></div>
-    <div><label htmlFor="draft-closes">Bidding closes (UTC)</label><br /><input id="draft-closes" type="datetime-local" step="1" value={input.closes} onChange={event => field('closes', event.target.value)} disabled={pending} /></div>
+    <div><label htmlFor="draft-opens">Bidding opens (UTC)</label><br /><input id="draft-opens" type="datetime-local" step="0.001" value={input.opens} onChange={event => field('opens', event.target.value)} disabled={pending} /></div>
+    <div><label htmlFor="draft-closes">Bidding closes (UTC)</label><br /><input id="draft-closes" type="datetime-local" step="0.001" value={input.closes} onChange={event => field('closes', event.target.value)} disabled={pending} />{auction && <div>Changing this time also sets the auction's effective close to that time. Existing lot schedules stay unchanged.</div>}</div>
     <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Check existing drafts</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>{auction ? 'Save changes' : 'Create draft'}</Button></SpaceBetween>
   </SpaceBetween></Container>;
 }

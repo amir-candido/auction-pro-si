@@ -4,7 +4,7 @@ export interface LotDraft { lotNumber: string; title: string; description: strin
 
 export function lotDraftPayload(input: LotDraft) {
   const money = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
-  const date = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(value) ? Date.parse(`${value}Z`) : NaN;
+  const date = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{3})?)?$/.test(value) ? Date.parse(`${value}Z`) : NaN;
   const scheduled = date(input.scheduled);
   if (!input.lotNumber.trim() || input.lotNumber.trim().length > 50 || !input.title.trim() || input.title.trim().length > 200 || input.description.trim().length > 5000 || input.category.trim().length > 200 || !money.test(input.opening.trim()) || !money.test(input.increment.trim()) || Number(input.increment) <= 0 || !Number.isFinite(scheduled)) throw new Error('Check the lot details, amounts and scheduled close time.');
   const close = new Date(scheduled).toISOString();

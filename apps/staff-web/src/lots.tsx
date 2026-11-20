@@ -48,7 +48,7 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
 }
 
 function LotForm({ api, tenantId, auctionId, lot, onCancel, onFinished }: { lot?: StaffLot; api: StaffApiClient; tenantId: string; auctionId: string; onCancel: () => void; onFinished: (result: { message: string; uncertain: boolean }) => void }) {
-  const [input, setInput] = useState<LotDraft>(lot ? { lotNumber: lot.lotNumber, title: lot.title, description: lot.description || '', category: lot.category || '', opening: lot.openingBidAmount, increment: lot.minimumBidIncrement, scheduled: lot.scheduledCloseAt.slice(0, 19) } : { lotNumber: '', title: '', description: '', category: '', opening: '', increment: '', scheduled: '' });
+  const [input, setInput] = useState<LotDraft>(lot ? { lotNumber: lot.lotNumber, title: lot.title, description: lot.description || '', category: lot.category || '', opening: lot.openingBidAmount, increment: lot.minimumBidIncrement, scheduled: lot.scheduledCloseAt.slice(0, 23) } : { lotNumber: '', title: '', description: '', category: '', opening: '', increment: '', scheduled: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -75,7 +75,7 @@ function LotForm({ api, tenantId, auctionId, lot, onCancel, onFinished }: { lot?
     {error && <Alert type="error">{error}</Alert>}
     {([['lotNumber', 'Lot number'], ['title', 'Title'], ['category', 'Category (optional)'], ['opening', 'Opening bid'], ['increment', 'Minimum bid increment']] as const).map(([name, label]) => <FormField key={name} label={label}><Input value={input[name]} onChange={({ detail }) => field(name, detail.value)} disabled={pending} /></FormField>)}
     <FormField label="Description (optional)"><Textarea value={input.description} onChange={({ detail }) => field('description', detail.value)} disabled={pending} /></FormField>
-    <div><label htmlFor="lot-scheduled">Scheduled close (UTC)</label><br /><input id="lot-scheduled" type="datetime-local" step="1" value={input.scheduled} onChange={event => field('scheduled', event.target.value)} disabled={pending} /></div>
+    <div><label htmlFor="lot-scheduled">Scheduled close (UTC)</label><br /><input id="lot-scheduled" type="datetime-local" step="0.001" value={input.scheduled} onChange={event => field('scheduled', event.target.value)} disabled={pending} />{lot && <div>Changing the scheduled close also sets the effective close to that time.</div>}</div>
     <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Cancel</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>{lot ? 'Save changes' : 'Create draft lot'}</Button></SpaceBetween>
   </SpaceBetween></Container>;
 }

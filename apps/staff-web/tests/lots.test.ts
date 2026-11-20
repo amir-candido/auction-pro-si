@@ -18,6 +18,7 @@ test('draft lot request uses selected context, credentials and UTC values', asyn
 });
 
 test('draft lot validation and failure handling distinguish rejected and uncertain outcomes', () => {
+  assert.equal(lotDraftPayload({ ...draft, scheduled: '2027-01-01T18:00:00.123' }).scheduled_close_at, '2027-01-01T18:00:00.123Z');
   for (const invalid of [{ increment: '0' }, { opening: '-1' }, { scheduled: '' }, { title: ' ' }]) assert.throws(() => lotDraftPayload({ ...draft, ...invalid }));
   assert.match(lotCreateFailure(new StaffApiError('duplicate_lot_number', 409)).message, /already exists/);
   assert.match(lotCreateFailure(new StaffApiError('auction_not_draft', 409)).message, /no longer a draft/);
