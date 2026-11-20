@@ -15,6 +15,7 @@ interface QueryClient {
 }
 
 interface LotRow {
+  edit_version: string;
   auction_id: string;
   category: string | null;
   created_at: Date;
@@ -32,6 +33,7 @@ interface LotRow {
 }
 
 export interface StaffLot {
+  editVersion: string;
   auctionId: string;
   category: string | null;
   createdAt: string;
@@ -233,7 +235,8 @@ export async function createStaffLot(
         effective_close_at,
         status,
         created_at,
-        updated_at
+        updated_at,
+      edit_version::text
       `,
       [
         tenantContext.tenantId,
@@ -331,7 +334,8 @@ export async function listStaffLots(
       effective_close_at,
       status,
       created_at,
-      updated_at
+      updated_at,
+      edit_version::text
     from lots
     where tenant_id = $1
       and auction_id = $2
@@ -397,6 +401,7 @@ export function staffLotJson(lot: StaffLot): JsonObject {
     status: lot.status,
     createdAt: lot.createdAt,
     updatedAt: lot.updatedAt,
+    editVersion: lot.editVersion,
   };
 }
 
@@ -436,6 +441,7 @@ function rowToStaffLot(row: LotRow): StaffLot {
     tenantId: row.tenant_id,
     title: row.title,
     updatedAt: row.updated_at.toISOString(),
+    editVersion: row.edit_version,
   };
 }
 

@@ -479,6 +479,7 @@ test('staff lot API creates, lists, and audits draft lots under a selected-tenan
         'category',
         'createdAt',
         'description',
+        'editVersion',
         'effectiveCloseAt',
         'lotId',
         'lotNumber',
@@ -514,6 +515,16 @@ test('staff lot API creates, lists, and audits draft lots under a selected-tenan
 
       assert.equal(listResponse.statusCode, 200);
       assert.deepEqual(listResponse.body.lots, [createResponse.body.lot]);
+
+      const lotPath = `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}/lots/${createResponse.body.lot.lotId}`;
+      const editResponse = await requestJson(api.port, 'PUT', lotPath, 'api-staff-lots-edit', { authorization: `Bearer ${staffLotToken}` }, lotBody({ title: 'Edited tractor', expectedVersion: createResponse.body.lot.editVersion }));
+      assert.equal(editResponse.statusCode, 200);
+      const staleResponse = await requestJson(api.port, 'PUT', lotPath, 'api-staff-lots-stale', { authorization: `Bearer ${staffLotToken}` }, lotBody({ title: 'Stale change', expectedVersion: createResponse.body.lot.editVersion }));
+      assert.equal(staleResponse.statusCode, 409);
+      const auctionPath = `/staff/tenants/${tenantAId}/auctions/${fixtures.auctionAId}`;
+      const auctionRead = await requestJson(api.port, 'GET', auctionPath, 'api-auction-read', { authorization: `Bearer ${staffLotToken}` });
+      const auctionEdit = await requestJson(api.port, 'PUT', auctionPath, 'api-staff-lots-auction-edit', { authorization: `Bearer ${staffLotToken}` }, { expectedVersion: auctionRead.body.auction.editVersion, title: 'API Staff Lot Auction A', description: 'Edited description', currency: 'CAD', timezone: 'UTC', bidding_opens_at: '2027-01-01T12:00:00Z', bidding_closes_at: '2027-01-02T12:00:00Z' });
+      assert.equal(auctionEdit.statusCode, 200);
 
       await client.query('begin');
 
@@ -1127,5 +1138,58 @@ test('publication API commits exactly one publication audit with the configurati
       await client.query('commit');
       await cleanupStaffLotRows(client);
     }
+  });
+});
+
+test('draft edits enforce version, role and tenant and roll back audit with changes', async () => {
+  await withMigratorDatabaseClient(async client => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const deniedActor = (await client.query('select id from users where email = $1', [staffLotEmails[1]])).rows[0].id;
+    await insertStaffMembership(client, tenant, deniedActor, { role: 'finance_staff', status: 'active' });
+    const app = new Client({ connectionString: apiDatabaseUrl });
+    const contender = new Client({ connectionString: apiDatabaseUrl });
+    await app.connect();
+    await contender.connect();
+    try {
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'edit-test', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      const lot = await createStaffLot(app, { tenantId: tenant, userId: actor, requestId: 'edit-test' }, fixtures.auctionAId, parseCreateStaffLotInput(lotBody()));
+      const auctionVersion = (await app.query('select edit_version from auctions where id = $1', [fixtures.auctionAId])).rows[0].edit_version;
+      const auctionInput = { title: 'Updated auction', description: 'Changed', currency: 'CAD', bidding_opens_at: '2027-01-01T12:00:00Z', bidding_closes_at: '2027-01-02T12:00:00Z' };
+      await app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, auctionVersion, auctionInput]);
+      await contender.query('begin');
+      await setTenantContext(contender, tenant, 'edit-lock', actor);
+      await contender.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      await contender.query("set local lock_timeout = '200ms'");
+      await assert.rejects(contender.query('select publish_auction_with_settlement_configuration($1, 1)', [fixtures.auctionAId]), { code: '55P03' });
+      await contender.query('rollback');
+      const lotVersion = (await app.query('select edit_version from lots where id = $1', [lot.lotId])).rows[0].edit_version;
+      await app.query('select edit_staff_draft($1, $2, $3, $4)', [fixtures.auctionAId, lot.lotId, lotVersion, lotBody({ title: 'Updated lot' })]);
+      const audit = await app.query("select action from audit_events where request_id = 'edit-test' and action in ('auction.updated','lot.updated') order by action");
+      assert.deepEqual(audit.rows.map(row => row.action), ['auction.updated', 'lot.updated']);
+      await app.query('savepoint stale');
+      await assert.rejects(app.query('select edit_staff_draft($1, $2, $3, $4)', [fixtures.auctionAId, lot.lotId, lotVersion, lotBody()]), { code: 'P0001' });
+      await app.query('rollback to stale');
+      await app.query("select set_config('app.current_actor_user_id', $1, true)", [deniedActor]);
+      await assert.rejects(app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, auctionVersion, auctionInput]), { code: '42501' });
+      await app.query('rollback to stale');
+      await app.query("select set_config('app.current_actor_user_id', $1, true)", [actor]);
+      await assert.rejects(app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionBId, auctionVersion, auctionInput]), { code: 'P0002' });
+      await app.query('rollback to stale');
+      await app.query("select set_config('app.current_actor_type', 'system', true)");
+      await assert.rejects(app.query('select edit_staff_draft($1, null, $2, $3)', [fixtures.auctionAId, auctionVersion, auctionInput]), { code: '42501' });
+      await app.query('rollback');
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'edit-read', actor);
+      const after = await app.query('select title from auctions where id = $1', [fixtures.auctionAId]);
+      assert.notEqual(after.rows[0].title, 'Updated auction');
+      const events = await app.query("select 1 from audit_events where request_id = 'edit-test'");
+      assert.equal(events.rowCount, 0);
+      await app.query('rollback');
+    } finally { await contender.query('rollback').catch(() => {}); await contender.end(); await app.query('rollback').catch(() => {}); await app.end(); await cleanupStaffLotRows(client); }
   });
 });

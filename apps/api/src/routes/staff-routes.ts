@@ -291,6 +291,45 @@ import {
 } from '../api-app.ts';
 import type { Route } from '../api-app.ts';
 
+function draftEditHandler(lotEdit: boolean): Route['handler'] {
+  return async (context, response, request) => {
+    let principal;
+    try { principal = await authenticateStaff(context.headers); }
+    catch (error) { const failure = staffAuthErrorResponse(error, context.requestId); writeJson(response, failure.statusCode, failure.body); return; }
+    let staffUser;
+    try { staffUser = await resolveStaffUserContext(principal); }
+    catch (error) { const failure = staffIdentityErrorResponse(error, context.requestId); writeJson(response, failure.statusCode, failure.body); return; }
+    const match = /^\/staff\/tenants\/([0-9a-f-]{36})\/auctions\/([0-9a-f-]{36})(?:\/lots\/([0-9a-f-]{36}))?$/i.exec(context.path);
+    if (!match || Boolean(match[3]) !== lotEdit) { writeJson(response, 404, errorResponse('draft_edit_not_found', context.requestId)); return; }
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(request, () => new StaffAuctionInputError()) as Record<string, unknown>;
+      if (!body || typeof body !== 'object' || typeof body.expectedVersion !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.expectedVersion)) throw new StaffAuctionInputError();
+      if (lotEdit) parseCreateStaffLotInput(body); else parseCreateStaffAuctionInput(body);
+    } catch { writeJson(response, 400, errorResponse('draft_edit_invalid', context.requestId)); return; }
+    const client = await apiDatabaseClient();
+    await client.connect();
+    try {
+      await client.query('begin');
+      try {
+        const tenant = await authorizeStaffTenantContext(staffUser, { client, requestId: context.requestId, selectedTenantId: match[1] });
+        context.tenantId = tenant.tenantId;
+        await client.query('select edit_staff_draft($1::uuid, $2::uuid, $3::uuid, $4::jsonb)', [match[2], match[3] || null, body.expectedVersion, JSON.stringify(body)]);
+        await client.query('commit');
+        writeJson(response, 200, { result: 'updated', requestId: context.requestId });
+      } catch (error) {
+        await client.query('rollback');
+        const tenantFailure = staffTenantContextErrorResponse(error, context.requestId);
+        if (tenantFailure.statusCode !== 500) { writeJson(response, tenantFailure.statusCode, tenantFailure.body); return; }
+        const code = typeof error === 'object' && error !== null && 'code' in error ? (error as {code?: string}).code : undefined;
+        const status = code === '42501' ? 403 : code === 'P0002' ? 404 : code === 'P0001' || code === '23505' ? 409 : code?.startsWith('22') || code === '23514' ? 400 : 500;
+        context.errorCode = 'draft_edit_' + (status === 409 ? 'conflict' : status === 403 ? 'forbidden' : status === 404 ? 'not_found' : status === 400 ? 'invalid' : 'error');
+        writeJson(response, status, errorResponse(context.errorCode, context.requestId));
+      }
+    } finally { await client.end(); }
+  };
+}
+
 function staffLifecycleHandler(action: StaffLifecycleAction): Route['handler'] {
   return async (context, response, request) => {
     let principal;
@@ -1531,6 +1570,8 @@ export const staffRoutes: Route[] = [
       }
     },
   },
+  { method: 'PUT', path: '/staff/tenants/{tenantId}/auctions/{auctionId}', handler: draftEditHandler(false) },
+  { method: 'PUT', path: '/staff/tenants/{tenantId}/auctions/{auctionId}/lots/{lotId}', handler: draftEditHandler(true) },
   {
     method: 'POST',
     path: '/staff/tenants/{tenantId}/auctions',

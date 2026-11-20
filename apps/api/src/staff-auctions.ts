@@ -15,6 +15,7 @@ interface QueryClient {
 }
 
 interface AuctionRow {
+  edit_version: string;
   bidding_closes_at: Date;
   bidding_opens_at: Date;
   created_at: Date;
@@ -34,6 +35,7 @@ interface AuctionRow {
 }
 
 export interface StaffAuction {
+  editVersion: string;
   auctionId: string;
   biddingClosesAt: string;
   biddingOpensAt: string;
@@ -192,7 +194,8 @@ export async function createStaffAuction(
       effective_close_at,
       status,
       created_at,
-      updated_at
+      updated_at,
+      edit_version::text
     `,
     [
       tenantContext.tenantId,
@@ -396,7 +399,8 @@ export async function listStaffAuctions(
       effective_close_at,
       status,
       created_at,
-      updated_at
+      updated_at,
+      edit_version::text
     from auctions
     where tenant_id = $1
     order by created_at desc, id
@@ -430,7 +434,8 @@ export async function getStaffAuction(
       effective_close_at,
       status,
       created_at,
-      updated_at
+      updated_at,
+      edit_version::text
     from auctions
     where tenant_id = $1
       and id = $2
@@ -483,6 +488,7 @@ export function staffAuctionJson(auction: StaffAuction): JsonObject {
     status: auction.status,
     createdAt: auction.createdAt,
     updatedAt: auction.updatedAt,
+    editVersion: auction.editVersion,
   };
 }
 
@@ -506,6 +512,7 @@ function rowToStaffAuction(row: AuctionRow): StaffAuction {
     timezone: row.timezone,
     title: row.title,
     updatedAt: row.updated_at.toISOString(),
+    editVersion: row.edit_version,
   };
 }
 

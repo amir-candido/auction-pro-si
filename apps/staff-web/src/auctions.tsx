@@ -9,6 +9,7 @@ type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string }
 export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId: string }) {
   const cancelLoad = useRef<() => void>(() => {});
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [query, setQuery] = useState('');
   const [retry, setRetry] = useState(0);
@@ -23,9 +24,10 @@ export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId:
   }, [api, tenantId, selected, retry]);
 
   return <SpaceBetween size="l">
+    {editing && state.status === 'ready' && !Array.isArray(state.data) && <DraftForm api={api} tenantId={tenantId} auction={state.data} onCancel={() => setEditing(false)} onCreated={() => { setEditing(false); setRetry(value => value + 1); }} />}
     {creating && <DraftForm api={api} tenantId={tenantId} onCancel={() => { setCreating(false); setRetry(value => value + 1); }} onCreated={id => { setCreating(false); setSelected(id); }} />}
-    {!creating && selected && <Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setSelected(undefined); }}>Back to auctions</Button>}
-    {!creating && (state.status === 'loading' ? <Container><SpaceBetween direction="horizontal" size="s"><Spinner /><span>Loading {selected ? 'auction' : 'auctions'}</span></SpaceBetween></Container> : state.status === 'error' ? <Alert type="error" action={<Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setRetry(value => value + 1); }}>Retry</Button>}>{state.message}</Alert> : Array.isArray(state.data) ? <SpaceBetween size="l">
+    {!creating && !editing && selected && <Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setSelected(undefined); }}>Back to auctions</Button>}
+    {!creating && !editing && (state.status === 'loading' ? <Container><SpaceBetween direction="horizontal" size="s"><Spinner /><span>Loading {selected ? 'auction' : 'auctions'}</span></SpaceBetween></Container> : state.status === 'error' ? <Alert type="error" action={<Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setRetry(value => value + 1); }}>Retry</Button>}>{state.message}</Alert> : Array.isArray(state.data) ? <SpaceBetween size="l">
       <Header variant="h1" actions={<SpaceBetween direction="horizontal" size="xs"><Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setRetry(value => value + 1); }}>Refresh</Button><Button variant="primary" onClick={() => setCreating(true)}>Create draft auction</Button></SpaceBetween>}>Auctions</Header>
       <Table filter={<TextFilter filteringText={query} filteringPlaceholder="Find auctions" onChange={({ detail }) => setQuery(detail.filteringText)} />} items={state.data.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase()))} header={<Header variant="h2" counter={`(${state.data.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())).length})`}>All auctions</Header>} empty={<Box textAlign="center">{query.trim() ? 'No auctions match your search.' : 'No auctions found.'}</Box>} columnDefinitions={[
         { id: 'title', header: 'Auction', isRowHeader: true, cell: item => <Link href="#" onFollow={event => { event.preventDefault(); cancelLoad.current(); setState({ status: 'loading' }); setSelected(item.auctionId); }}>{item.title}</Link> },
@@ -33,7 +35,7 @@ export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId:
         { id: 'opens', header: 'Bidding opens', cell: item => `${auctionTime(item.biddingOpensAt, item.timezone)} (${item.timezone})` },
         { id: 'closes', header: 'Scheduled close', cell: item => `${auctionTime(item.biddingClosesAt, item.timezone)} (${item.timezone})` },
       ]} />
-    </SpaceBetween> : <SpaceBetween size="l"><Header variant="h1" description={state.data.description || undefined} actions={<Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setRetry(value => value + 1); }}>Refresh</Button>}>{state.data.title}</Header><Tabs tabs={[{ id: 'overview', label: 'Overview', content: <Container header={<Header variant="h2">Auction information</Header>}><ColumnLayout columns={2} variant="text-grid">
+    </SpaceBetween> : <SpaceBetween size="l"><Header variant="h1" description={state.data.description || undefined} actions={<SpaceBetween direction="horizontal" size="xs"><Button onClick={() => { cancelLoad.current(); setState({ status: 'loading' }); setRetry(value => value + 1); }}>Refresh</Button>{state.data.status === 'draft' && <Button onClick={() => setEditing(true)}>Edit draft</Button>}</SpaceBetween>}>{state.data.title}</Header><Tabs tabs={[{ id: 'overview', label: 'Overview', content: <Container header={<Header variant="h2">Auction information</Header>}><ColumnLayout columns={2} variant="text-grid">
       <div><Box variant="awsui-key-label">Status</Box>{state.data.status}</div><div><Box variant="awsui-key-label">Currency</Box>{state.data.currency}</div>
       <div><Box variant="awsui-key-label">Bidding opens</Box>{auctionTime(state.data.biddingOpensAt, state.data.timezone)} ({state.data.timezone})</div><div><Box variant="awsui-key-label">Scheduled close</Box>{auctionTime(state.data.biddingClosesAt, state.data.timezone)} ({state.data.timezone})</div>
       <div><Box variant="awsui-key-label">Effective close</Box>{state.data.effectiveCloseAt ? `${auctionTime(state.data.effectiveCloseAt, state.data.timezone)} (${state.data.timezone})` : '—'}</div>
@@ -41,8 +43,8 @@ export function AuctionsPage({ api, tenantId }: { api: StaffApiClient; tenantId:
   </SpaceBetween>;
 }
 
-function DraftForm({ api, tenantId, onCancel, onCreated }: { api: StaffApiClient; tenantId: string; onCancel: () => void; onCreated: (id: string) => void }) {
-  const [input, setInput] = useState<DraftAuctionInput>({ title: '', description: '', currency: '', opens: '', closes: '' });
+function DraftForm({ api, tenantId, auction, onCancel, onCreated }: { api: StaffApiClient; tenantId: string; auction?: StaffAuction; onCancel: () => void; onCreated: (id: string) => void }) {
+  const [input, setInput] = useState<DraftAuctionInput>(auction ? { title: auction.title, description: auction.description || '', currency: auction.currency, opens: auction.biddingOpensAt.slice(0, 19), closes: auction.biddingClosesAt.slice(0, 19) } : { title: '', description: '', currency: '', opens: '', closes: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -54,19 +56,23 @@ function DraftForm({ api, tenantId, onCancel, onCreated }: { api: StaffApiClient
     setPending(true);
     setError('');
     try {
+      if (auction) {
+        await api.put(`/staff/tenants/${encodeURIComponent(tenantId)}/auctions/${encodeURIComponent(auction.auctionId)}`, { ...draftPayload(input), expectedVersion: auction.editVersion });
+        onCreated(auction.auctionId); return;
+      }
       const result = await createDraftAuction(api, tenantId, input);
       if (!result.auction?.auctionId) throw new Error('Invalid response');
       onCreated(result.auction.auctionId);
-    } catch (error) { setError(draftCreateError(error)); }
+    } catch (error) { setError(auction ? 'Save failed or its result is uncertain. Return to the auction and refresh before trying again.' : draftCreateError(error)); }
     finally { submitting.current = false; setPending(false); }
   }
-  return <Container header={<Header variant="h1" description="Create a draft. Times are entered in UTC.">Create draft auction</Header>}><SpaceBetween size="m">
+  return <Container header={<Header variant="h1" description="Times are entered in UTC.">{auction ? 'Edit draft auction' : 'Create draft auction'}</Header>}><SpaceBetween size="m">
     {error && <Alert type="error">{error}</Alert>}
     <FormField label="Title"><Input value={input.title} onChange={({ detail }) => field('title', detail.value)} disabled={pending} /></FormField>
     <FormField label="Description (optional)"><Textarea value={input.description} onChange={({ detail }) => field('description', detail.value)} disabled={pending} /></FormField>
     <FormField label="Currency" description="Three uppercase letters, for example CAD."><Input value={input.currency} onChange={({ detail }) => field('currency', detail.value)} disabled={pending} /></FormField>
-    <div><label htmlFor="draft-opens">Bidding opens (UTC)</label><br /><input id="draft-opens" type="datetime-local" value={input.opens} onChange={event => field('opens', event.target.value)} disabled={pending} /></div>
-    <div><label htmlFor="draft-closes">Bidding closes (UTC)</label><br /><input id="draft-closes" type="datetime-local" value={input.closes} onChange={event => field('closes', event.target.value)} disabled={pending} /></div>
-    <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Check existing drafts</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>Create draft</Button></SpaceBetween>
+    <div><label htmlFor="draft-opens">Bidding opens (UTC)</label><br /><input id="draft-opens" type="datetime-local" step="1" value={input.opens} onChange={event => field('opens', event.target.value)} disabled={pending} /></div>
+    <div><label htmlFor="draft-closes">Bidding closes (UTC)</label><br /><input id="draft-closes" type="datetime-local" step="1" value={input.closes} onChange={event => field('closes', event.target.value)} disabled={pending} /></div>
+    <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Check existing drafts</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>{auction ? 'Save changes' : 'Create draft'}</Button></SpaceBetween>
   </SpaceBetween></Container>;
 }

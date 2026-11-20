@@ -11,6 +11,7 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<StaffLot>();
   const [notice, setNotice] = useState<{ message: string; uncertain: boolean }>();
   const cancel = useRef<() => void>(() => {});
   useEffect(() => {
@@ -27,14 +28,15 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
   const lots = state.lots.filter(lot => `${lot.lotNumber} ${lot.title}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <SpaceBetween size="m">
     {notice && <Alert type={notice.uncertain ? 'warning' : 'success'} dismissible onDismiss={() => setNotice(undefined)}>{notice.message}</Alert>}
-    {creating && <LotForm api={api} tenantId={tenantId} auctionId={auctionId} onCancel={() => setCreating(false)} onFinished={result => { setCreating(false); setQuery(''); setNotice(result); refresh(); }} />}
+    {(creating || editing) && <LotForm lot={editing} api={api} tenantId={tenantId} auctionId={auctionId} onCancel={() => { setCreating(false); setEditing(undefined); }} onFinished={result => { setCreating(false); setEditing(undefined); setQuery(''); setNotice(result); refresh(); }} />}
     <Table
-    header={<Header variant="h2" counter={`(${lots.length})`} actions={<SpaceBetween direction="horizontal" size="xs"><Button onClick={refresh}>Refresh</Button>{auctionStatus === 'draft' && !creating && <Button variant="primary" onClick={() => setCreating(true)}>Create draft lot</Button>}</SpaceBetween>}>Lots</Header>}
+    header={<Header variant="h2" counter={`(${lots.length})`} actions={<SpaceBetween direction="horizontal" size="xs"><Button onClick={refresh}>Refresh</Button>{auctionStatus === 'draft' && !creating && !editing && <Button variant="primary" onClick={() => setCreating(true)}>Create draft lot</Button>}</SpaceBetween>}>Lots</Header>}
     filter={<TextFilter filteringText={query} filteringPlaceholder="Find lots" onChange={({ detail }) => setQuery(detail.filteringText)} />}
     items={lots}
     empty={<Box textAlign="center">{query.trim() ? 'No lots match your search.' : 'No lots found.'}</Box>}
     columnDefinitions={[
       { id: 'number', header: 'Lot', cell: lot => lot.lotNumber },
+      { id: 'actions', header: 'Actions', cell: lot => auctionStatus === 'draft' && lot.status === 'draft' ? <Button disabled={creating || !!editing} onClick={() => setEditing(lot)}>Edit</Button> : null },
       { id: 'title', header: 'Title', isRowHeader: true, cell: lot => lot.title },
       { id: 'status', header: 'Status', cell: lot => <StatusIndicator type={lot.status === 'open' ? 'in-progress' : lot.status === 'draft' ? 'pending' : 'stopped'}>{lot.status}</StatusIndicator> },
       { id: 'opening', header: 'Opening bid', cell: lot => `${lot.openingBidAmount} ${currency}` },
@@ -45,8 +47,8 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
   /></SpaceBetween>;
 }
 
-function LotForm({ api, tenantId, auctionId, onCancel, onFinished }: { api: StaffApiClient; tenantId: string; auctionId: string; onCancel: () => void; onFinished: (result: { message: string; uncertain: boolean }) => void }) {
-  const [input, setInput] = useState<LotDraft>({ lotNumber: '', title: '', description: '', category: '', opening: '', increment: '', scheduled: '', effective: '' });
+function LotForm({ api, tenantId, auctionId, lot, onCancel, onFinished }: { lot?: StaffLot; api: StaffApiClient; tenantId: string; auctionId: string; onCancel: () => void; onFinished: (result: { message: string; uncertain: boolean }) => void }) {
+  const [input, setInput] = useState<LotDraft>(lot ? { lotNumber: lot.lotNumber, title: lot.title, description: lot.description || '', category: lot.category || '', opening: lot.openingBidAmount, increment: lot.minimumBidIncrement, scheduled: lot.scheduledCloseAt.slice(0, 19) } : { lotNumber: '', title: '', description: '', category: '', opening: '', increment: '', scheduled: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -56,19 +58,24 @@ function LotForm({ api, tenantId, auctionId, onCancel, onFinished }: { api: Staf
     try { lotDraftPayload(input); } catch (failure) { setError(failure instanceof Error ? failure.message : 'Check the lot details.'); return; }
     submitting.current = true; setPending(true); setError('');
     try {
+      if (lot) {
+        await api.put(`/staff/tenants/${encodeURIComponent(tenantId)}/auctions/${encodeURIComponent(auctionId)}/lots/${encodeURIComponent(lot.lotId)}`, { ...lotDraftPayload(input), expectedVersion: lot.editVersion });
+        onFinished({ message: 'Draft lot updated.', uncertain: false }); return;
+      }
       const result = await createDraftLot(api, tenantId, auctionId, input);
       if (!result.lot?.lotId) throw new Error('Invalid response');
       onFinished({ message: 'Draft lot created.', uncertain: false });
     } catch (failure) {
+      if (lot) { onFinished({ message: 'Save failed or its result is uncertain. Check the refreshed lot before trying again.', uncertain: true }); return; }
       const result = lotCreateFailure(failure);
       if (result.uncertain) onFinished(result); else setError(result.message);
     } finally { submitting.current = false; setPending(false); }
   }
-  return <Container header={<Header variant="h2" description="Enter close times in UTC.">Create draft lot</Header>}><SpaceBetween size="m">
+  return <Container header={<Header variant="h2" description="Enter close times in UTC.">{lot ? 'Edit draft lot' : 'Create draft lot'}</Header>}><SpaceBetween size="m">
     {error && <Alert type="error">{error}</Alert>}
     {([['lotNumber', 'Lot number'], ['title', 'Title'], ['category', 'Category (optional)'], ['opening', 'Opening bid'], ['increment', 'Minimum bid increment']] as const).map(([name, label]) => <FormField key={name} label={label}><Input value={input[name]} onChange={({ detail }) => field(name, detail.value)} disabled={pending} /></FormField>)}
     <FormField label="Description (optional)"><Textarea value={input.description} onChange={({ detail }) => field('description', detail.value)} disabled={pending} /></FormField>
-    {([['scheduled', 'Scheduled close (UTC)'], ['effective', 'Effective close (UTC)']] as const).map(([name, label]) => <div key={name}><label htmlFor={`lot-${name}`}>{label}</label><br /><input id={`lot-${name}`} type="datetime-local" value={input[name]} onChange={event => field(name, event.target.value)} disabled={pending} /></div>)}
-    <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Cancel</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>Create draft lot</Button></SpaceBetween>
+    <div><label htmlFor="lot-scheduled">Scheduled close (UTC)</label><br /><input id="lot-scheduled" type="datetime-local" step="1" value={input.scheduled} onChange={event => field('scheduled', event.target.value)} disabled={pending} /></div>
+    <SpaceBetween direction="horizontal" size="xs"><Button onClick={onCancel} disabled={pending}>Cancel</Button><Button variant="primary" loading={pending} disabled={pending} onClick={() => void submit()}>{lot ? 'Save changes' : 'Create draft lot'}</Button></SpaceBetween>
   </SpaceBetween></Container>;
 }

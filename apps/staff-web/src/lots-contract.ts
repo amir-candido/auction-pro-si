@@ -1,13 +1,14 @@
 import { StaffApiError, type StaffApiClient } from './api-client.ts';
 
-export interface LotDraft { lotNumber: string; title: string; description: string; category: string; opening: string; increment: string; scheduled: string; effective: string }
+export interface LotDraft { lotNumber: string; title: string; description: string; category: string; opening: string; increment: string; scheduled: string }
 
 export function lotDraftPayload(input: LotDraft) {
   const money = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
   const date = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(value) ? Date.parse(`${value}Z`) : NaN;
-  const scheduled = date(input.scheduled), effective = date(input.effective);
-  if (!input.lotNumber.trim() || input.lotNumber.trim().length > 50 || !input.title.trim() || input.title.trim().length > 200 || input.description.trim().length > 5000 || input.category.trim().length > 200 || !money.test(input.opening.trim()) || !money.test(input.increment.trim()) || Number(input.increment) <= 0 || !Number.isFinite(scheduled) || !Number.isFinite(effective) || effective < scheduled) throw new Error('Check the lot details, amounts and UTC close times. Effective close must not be before scheduled close.');
-  return { lot_number: input.lotNumber.trim(), title: input.title.trim(), description: input.description.trim() || null, category: input.category.trim() || null, opening_bid_amount: input.opening.trim(), minimum_bid_increment: input.increment.trim(), scheduled_close_at: new Date(scheduled).toISOString(), effective_close_at: new Date(effective).toISOString() };
+  const scheduled = date(input.scheduled);
+  if (!input.lotNumber.trim() || input.lotNumber.trim().length > 50 || !input.title.trim() || input.title.trim().length > 200 || input.description.trim().length > 5000 || input.category.trim().length > 200 || !money.test(input.opening.trim()) || !money.test(input.increment.trim()) || Number(input.increment) <= 0 || !Number.isFinite(scheduled)) throw new Error('Check the lot details, amounts and scheduled close time.');
+  const close = new Date(scheduled).toISOString();
+  return { lot_number: input.lotNumber.trim(), title: input.title.trim(), description: input.description.trim() || null, category: input.category.trim() || null, opening_bid_amount: input.opening.trim(), minimum_bid_increment: input.increment.trim(), scheduled_close_at: close, effective_close_at: close };
 }
 
 export function lotCreateFailure(error: unknown): { message: string; uncertain: boolean } {
@@ -26,6 +27,9 @@ export async function createDraftLot(api: StaffApiClient, tenantId: string, auct
 
 export interface StaffLot {
   lotId: string;
+  editVersion: string;
+  description: string | null;
+  category: string | null;
   lotNumber: string;
   title: string;
   status: string;

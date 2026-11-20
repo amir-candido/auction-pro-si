@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createStaffApiClient, safeApiErrorMessage, StaffApiError } from '../src/api-client.ts';
 import { createDraftLot, lotCreateFailure, lotDraftPayload, startLotLoad } from '../src/lots-contract.ts';
 
-const draft = { lotNumber: ' 001 ', title: ' Vase ', description: '', category: '', opening: '10.00', increment: '2.50', scheduled: '2027-01-01T18:00', effective: '2027-01-01T18:00' };
+const draft = { lotNumber: ' 001 ', title: ' Vase ', description: '', category: '', opening: '10.00', increment: '2.50', scheduled: '2027-01-01T18:00' };
 
 test('draft lot request uses selected context, credentials and UTC values', async () => {
   let request: { url: string; body: unknown; authorization: string } | undefined;
@@ -18,7 +18,7 @@ test('draft lot request uses selected context, credentials and UTC values', asyn
 });
 
 test('draft lot validation and failure handling distinguish rejected and uncertain outcomes', () => {
-  for (const invalid of [{ increment: '0' }, { opening: '-1' }, { effective: '2026-01-01T18:00' }, { title: ' ' }]) assert.throws(() => lotDraftPayload({ ...draft, ...invalid }));
+  for (const invalid of [{ increment: '0' }, { opening: '-1' }, { scheduled: '' }, { title: ' ' }]) assert.throws(() => lotDraftPayload({ ...draft, ...invalid }));
   assert.match(lotCreateFailure(new StaffApiError('duplicate_lot_number', 409)).message, /already exists/);
   assert.match(lotCreateFailure(new StaffApiError('auction_not_draft', 409)).message, /no longer a draft/);
   assert.equal(lotCreateFailure(new StaffApiError('staff_lot_create_forbidden', 403)).uncertain, false);

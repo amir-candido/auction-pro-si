@@ -2,6 +2,7 @@ import { StaffApiError, type StaffApiClient } from './api-client.ts';
 
 export interface StaffAuction {
   auctionId: string;
+  editVersion: string;
   title: string;
   description: string | null;
   status: string;
@@ -46,9 +47,9 @@ export interface DraftAuctionInput {
 
 // The form explicitly uses UTC, so no local daylight-saving gap or fold can be assumed.
 export function utcInstant(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) throw new Error('Enter a valid date and time in UTC.');
-  const date = new Date(`${value}:00Z`);
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 16) !== value) throw new Error('Enter a valid date and time in UTC.');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) throw new Error('Enter a valid date and time in UTC.');
+  const date = new Date(`${value.length === 16 ? value + ":00" : value}Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, value.length) !== value) throw new Error('Enter a valid date and time in UTC.');
   return date.toISOString();
 }
 

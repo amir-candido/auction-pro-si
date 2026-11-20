@@ -20,7 +20,7 @@ The bidder sample UI and staff prototype can run without PostgreSQL or the API. 
 | PostgreSQL | Holds synthetic tenant, staff and any separately created catalogue records. |
 | API | Reads and writes PostgreSQL through application authorization and database roles. |
 | Staff prototype | Illustrative in-memory screens; no API or saved changes. |
-| Connected staff app | Local synthetic sign-in and connected auction list, details and read-only lot list; other screens and actions remain incomplete. |
+| Connected staff app | Local synthetic sign-in, auction and lot lists, and draft creation and editing; other screens and actions remain incomplete. |
 | Bidder sample mode | Illustrative catalogue and simulated registration and bidding. Demo accounts are stored in browser local storage. |
 | Bidder API mode | Reads the public catalogue from the API. Synthetic profile sign-in needs an additional fixture; registration and bidding are not connected in the newer UI. |
 
