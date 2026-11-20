@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
+import { createStaffLot, parseCreateStaffLotInput } from '../src/staff-lots.ts';
 
 const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
@@ -864,6 +865,123 @@ test('staff bulk lot import validates and atomically creates selected-tenant dra
       }
     } finally {
       api.apiProcess.kill();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('lot creation and bulk import enforce role and auction state without denied writes', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const path = `/staff/tenants/${tenant}/auctions/${fixtures.auctionAId}/lots`;
+    const headers = { authorization: `Bearer ${staffLotToken}` };
+    const csv = bulkLotCsv(['200,Test,100,5,2026-08-02T16:00:00Z,2026-08-02T16:00:00Z,,']);
+    const api = await startApi(staffLotApiEnv('api-staff-lots-active-a-sub'));
+    try {
+      for (const role of ['finance_staff', 'support_operator', 'account_owner', 'auction_manager']) {
+        await client.query('begin');
+        await setTenantContext(client, tenant, 'api-staff-lots-role-update');
+        await client.query(`update staff_memberships set role = $1 where tenant_id = $2 and user_id =
+          (select id from users where email = $3)`, [role, tenant, staffLotEmails[0]]);
+        await client.query('commit');
+        const allowed = role === 'account_owner' || role === 'auction_manager';
+        const one = await requestJson(api.port, 'POST', path, `api-staff-lots-role-${role}`,
+          headers, lotBody({ lot_number: `single-${role}` }));
+        assert.equal(one.statusCode, allowed ? 201 : 403);
+        const bulk = await requestJson(api.port, 'POST', `${path}/bulk-import`,
+          `api-staff-lots-import-role-${role}`, headers,
+          { mode: 'import', csv: csv.replace('200,', `bulk-${role},`) });
+        assert.equal(bulk.statusCode, allowed ? 201 : 403);
+      }
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-status-update');
+      await client.query("update auctions set status = 'published' where id = $1", [fixtures.auctionAId]);
+      await client.query('commit');
+      for (const [suffix, body] of [['', lotBody({ lot_number: 'not-draft' })],
+        ['/bulk-import', { mode: 'import', csv }]]) {
+        const response = await requestJson(api.port, 'POST', `${path}${suffix}`,
+          `api-staff-lots-not-draft${suffix ? '-bulk' : ''}`, headers, body);
+        assert.equal(response.statusCode, 409);
+        assert.equal(response.body.error, 'auction_not_draft');
+      }
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-denied-read');
+      const denied = await client.query(`select count(*)::int as count from audit_events
+        where tenant_id = $1 and (request_id like 'api-staff-lots-role-finance%'
+          or request_id like 'api-staff-lots-role-support%'
+          or request_id like 'api-staff-lots-import-role-finance%'
+          or request_id like 'api-staff-lots-import-role-support%'
+          or request_id like 'api-staff-lots-not-draft%')`, [tenant]);
+      assert.equal(denied.rows[0].count, 0);
+      await client.query('commit');
+    } finally {
+      api.apiProcess.kill();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('lot creation serializes with auction state changes in both lock orders', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const app = new Client({ connectionString: apiDatabaseUrl });
+    await app.connect();
+    try {
+      const privileges = await client.query(`select
+        has_function_privilege('auctionpro_app', 'lock_staff_draft_auction_for_lot_creation(uuid)', 'execute') as app,
+        has_function_privilege('auctionpro_worker', 'lock_staff_draft_auction_for_lot_creation(uuid)', 'execute') as worker,
+        has_table_privilege('auctionpro_app', 'auctions', 'update') as auction_update`);
+      assert.deepEqual(privileges.rows[0], { app: true, worker: false, auction_update: false });
+      const missing = await app.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionAId]);
+      assert.equal(missing.rows[0].result, 'forbidden');
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'api-staff-lots-lock-test', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      const otherTenant = await app.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionBId]);
+      assert.equal(otherTenant.rows[0].result, 'not_found');
+      const result = await app.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionAId]);
+      assert.equal(result.rows[0].result, 'ready');
+      await createStaffLot(app, { tenantId: tenant, userId: actor, requestId: 'api-staff-lots-rollback' },
+        fixtures.auctionAId, parseCreateStaffLotInput(lotBody({ lot_number: 'rollback-check' })));
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-lock-update');
+      await client.query("set local lock_timeout = '200ms'");
+      await assert.rejects(client.query("update auctions set status = 'published' where id = $1", [fixtures.auctionAId]), { code: '55P03' });
+      await client.query('rollback');
+      await app.query('rollback');
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-rollback-check');
+      const rollback = await client.query(`select
+        (select count(*)::int from lots where tenant_id = $1 and lot_number = 'rollback-check') as lots,
+        (select count(*)::int from audit_events where tenant_id = $1 and request_id = 'api-staff-lots-rollback') as audits`, [tenant]);
+      assert.deepEqual(rollback.rows[0], { lots: 0, audits: 0 });
+      await client.query('commit');
+
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-lock-update');
+      await client.query("update auctions set status = 'published' where id = $1", [fixtures.auctionAId]);
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'api-staff-lots-lock-test', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      await app.query("set local lock_timeout = '200ms'");
+      await assert.rejects(app.query('select lock_staff_draft_auction_for_lot_creation($1)', [fixtures.auctionAId]), { code: '55P03' });
+      await app.query('rollback');
+      await client.query('commit');
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'api-staff-lots-lock-test', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      const after = await app.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionAId]);
+      assert.equal(after.rows[0].result, 'not_draft');
+      await app.query('rollback');
+    } finally {
+      await app.query('rollback').catch(() => {});
+      await client.query('rollback').catch(() => {});
+      await app.end();
       await cleanupStaffLotRows(client);
     }
   });

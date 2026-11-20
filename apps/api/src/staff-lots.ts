@@ -93,6 +93,31 @@ export class StaffLotAuctionNotFoundError extends Error {
   }
 }
 
+export class StaffLotCreationForbiddenError extends Error {
+  readonly code = 'staff_lot_create_forbidden';
+  readonly statusCode = 403;
+}
+
+export class StaffLotAuctionNotDraftError extends Error {
+  readonly code = 'auction_not_draft';
+  readonly statusCode = 409;
+}
+
+export async function lockStaffDraftAuctionForLotCreation(
+  client: QueryClient, auctionId: string,
+): Promise<void> {
+  const result = await client.query<{ result: string }>(
+    'select lock_staff_draft_auction_for_lot_creation($1::uuid) as result', [auctionId],
+  );
+  switch (result.rows[0]?.result) {
+    case 'ready': return;
+    case 'forbidden': throw new StaffLotCreationForbiddenError();
+    case 'not_found': throw new StaffLotAuctionNotFoundError();
+    case 'not_draft': throw new StaffLotAuctionNotDraftError();
+    default: throw new Error('Unexpected lot creation authorization result');
+  }
+}
+
 const moneyPattern = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
 const amountSchema = z.string().trim().regex(moneyPattern);
 
@@ -172,7 +197,7 @@ export async function createStaffLot(
   auctionId: string,
   input: CreateStaffLotInput,
 ): Promise<StaffLot> {
-  await assertTenantAuctionExists(client, tenantContext, auctionId);
+  await lockStaffDraftAuctionForLotCreation(client, auctionId);
 
   let result;
 
@@ -340,6 +365,8 @@ export function staffLotErrorResponse(
   if (
     error instanceof StaffLotInputError ||
     error instanceof StaffLotDuplicateError ||
+    error instanceof StaffLotCreationForbiddenError ||
+    error instanceof StaffLotAuctionNotDraftError ||
     error instanceof StaffLotAuctionNotFoundError
   ) {
     return {

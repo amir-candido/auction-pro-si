@@ -8,7 +8,7 @@ import {
 import type { StaffTenantContext } from './staff-tenant-context.ts';
 import {
   createStaffLot,
-  StaffLotAuctionNotFoundError,
+  lockStaffDraftAuctionForLotCreation,
   StaffLotDuplicateError,
   type StaffLot,
 } from './staff-lots.ts';
@@ -97,7 +97,7 @@ export async function prepareStaffBulkLotImport(
   auctionId: string,
   request: BulkLotImportRequest,
 ): Promise<BulkLotImportResult> {
-  await assertTenantAuctionExists(client, tenantContext, auctionId);
+  await lockStaffDraftAuctionForLotCreation(client, auctionId);
 
   const validation = validateBulkLotImportCsv(request.csv);
   const errors = await withExistingLotNumberErrors(client, tenantContext, auctionId, validation);
@@ -232,21 +232,6 @@ export function bulkLotImportErrorCodeCounts(
     counts[error.code] = (counts[error.code] || 0) + 1;
     return counts;
   }, {});
-}
-
-async function assertTenantAuctionExists(
-  client: QueryClient,
-  tenantContext: StaffTenantContext,
-  auctionId: string,
-): Promise<void> {
-  const result = await client.query('select 1 from auctions where tenant_id = $1 and id = $2', [
-    tenantContext.tenantId,
-    auctionId,
-  ]);
-
-  if (result.rowCount !== 1) {
-    throw new StaffLotAuctionNotFoundError();
-  }
 }
 
 async function withExistingLotNumberErrors(
