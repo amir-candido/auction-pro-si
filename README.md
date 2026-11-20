@@ -7,4 +7,4 @@ database for each client. The planned client instance runs PostgreSQL and applic
 
 The migration chain, API, staff/bidder sources and critical tests are preserved. Worker scheduling, frontend integration, secure deployment, recovery and real-client verification remain open. See [product vision](docs/AuctionPro_Product_Vision.md) and [architecture](docs/Architecture.md).
 
-Install dependencies with `npm ci`. The existing Docker Compose file currently starts only local PostgreSQL; it is not the complete container setup or a production topology. Do not use real customer data.
+See the [local development guide](docs/local-development.md) for the API, web apps and a disposable synthetic PostgreSQL setup. The existing Docker Compose file currently starts only local PostgreSQL; it is not the complete container setup or a production topology. Do not use real customer data.

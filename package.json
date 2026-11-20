@@ -28,7 +28,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1081.0",
     "@cloudscape-design/components": "^3.0.1377",
     "@cloudscape-design/global-styles": "^1.0.69",
-    "aws-cdk-lib": "^2.204.0",
+    "aws-cdk-lib": "^2.277.0",
     "constructs": "^10.4.2",
     "csv-parse": "^7.0.1",
     "pg": "^8.22.0",
