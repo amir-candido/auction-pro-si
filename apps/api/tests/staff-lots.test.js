@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 import { createStaffLot, parseCreateStaffLotInput } from '../src/staff-lots.ts';
+import { importStaffBulkLots } from '../src/staff-lot-import.ts';
 
 const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
@@ -982,6 +983,110 @@ test('lot creation serializes with auction state changes in both lock orders', a
       await app.query('rollback').catch(() => {});
       await client.query('rollback').catch(() => {});
       await app.end();
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('lot creation and actual publication serialize in both lock orders', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const first = new Client({ connectionString: apiDatabaseUrl });
+    const second = new Client({ connectionString: apiDatabaseUrl });
+    await first.connect();
+    await second.connect();
+    async function beginStaff(db) {
+      await db.query('begin');
+      await setTenantContext(db, tenant, 'api-staff-lots-publication-race', actor);
+      await db.query("select set_config('app.current_actor_type', 'staff_user', true)");
+    }
+    try {
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-config', actor);
+      await client.query(`insert into auction_settlement_configurations
+        (tenant_id, auction_id, buyer_premium_rate, tax_rate, tax_base, invoice_approval_mode,
+         payment_terms, created_by_user_id, updated_by_user_id)
+        values ($1, $2, 15, 5, 'hammer_plus_premium', 'approval_required', 'Pay within 14 days', $3, $3)`,
+        [tenant, fixtures.auctionAId, actor]);
+      await client.query('commit');
+
+      await beginStaff(first);
+      await createStaffLot(first, { tenantId: tenant, userId: actor, requestId: 'api-staff-lots-publish-race' },
+        fixtures.auctionAId, parseCreateStaffLotInput(lotBody()));
+      await beginStaff(second);
+      await second.query("set local lock_timeout = '200ms'");
+      await assert.rejects(second.query('select publish_auction_with_settlement_configuration($1, 1)', [fixtures.auctionAId]), { code: '55P03' });
+      await second.query('rollback');
+      await first.query('commit');
+
+      await beginStaff(second);
+      const publication = await second.query('select publish_auction_with_settlement_configuration($1, 1) as result', [fixtures.auctionAId]);
+      assert.equal(publication.rows[0].result.status, 'published');
+      await beginStaff(first);
+      await first.query("set local lock_timeout = '200ms'");
+      await assert.rejects(first.query('select lock_staff_draft_auction_for_lot_creation($1)', [fixtures.auctionAId]), { code: '55P03' });
+      await first.query('rollback');
+      await second.query('commit');
+      await beginStaff(first);
+      const after = await first.query('select lock_staff_draft_auction_for_lot_creation($1) as result', [fixtures.auctionAId]);
+      assert.equal(after.rows[0].result, 'not_draft');
+      await first.query('rollback');
+    } finally {
+      await first.query('rollback').catch(() => {});
+      await second.query('rollback').catch(() => {});
+      await first.end();
+      await second.end();
+      await client.query('rollback').catch(() => {});
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-config-cleanup');
+      await client.query('delete from auction_settlement_configurations where tenant_id = $1 and auction_id = $2', [tenant, fixtures.auctionAId]);
+      await client.query('commit');
+      await cleanupStaffLotRows(client);
+    }
+  });
+});
+
+test('bulk import failure after the first lot rolls back all lots and audit events', async () => {
+  await withMigratorDatabaseClient(async (client) => {
+    await cleanupStaffLotRows(client);
+    const fixtures = await seedStaffLotRows(client);
+    const tenant = fixtures.tenants.get('tenant-a');
+    const actor = (await client.query('select id from users where email = $1', [staffLotEmails[0]])).rows[0].id;
+    const app = new Client({ connectionString: apiDatabaseUrl });
+    await app.connect();
+    try {
+      await app.query('begin');
+      await setTenantContext(app, tenant, 'api-staff-lots-injected-failure', actor);
+      await app.query("select set_config('app.current_actor_type', 'staff_user', true)");
+      let inserts = 0;
+      const injectingClient = { query(sql, values) {
+        if (/insert\s+into\s+lots\s*\(/i.test(sql) && ++inserts === 2) throw new Error('injected second lot failure');
+        return app.query(sql, values);
+      } };
+      const csv = bulkLotCsv([
+        '301,First,100,5,2026-08-02T16:00:00Z,2026-08-02T16:00:00Z,,',
+        '302,Second,100,5,2026-08-02T16:00:00Z,2026-08-02T16:00:00Z,,',
+      ]);
+      await assert.rejects(importStaffBulkLots(injectingClient,
+        { tenantId: tenant, userId: actor, requestId: 'api-staff-lots-injected-failure' },
+        fixtures.auctionAId, { mode: 'import', csv }), /injected second lot failure/);
+      assert.equal(inserts, 2);
+      await app.query('rollback');
+      await client.query('begin');
+      await setTenantContext(client, tenant, 'api-staff-lots-failure-read');
+      const rows = await client.query(`select
+        (select count(*)::int from lots where tenant_id = $1 and auction_id = $2) as lots,
+        (select count(*)::int from audit_events where tenant_id = $1 and request_id = 'api-staff-lots-injected-failure') as audits`,
+        [tenant, fixtures.auctionAId]);
+      assert.deepEqual(rows.rows[0], { lots: 0, audits: 0 });
+      await client.query('commit');
+    } finally {
+      await app.query('rollback').catch(() => {});
+      await app.end();
+      await client.query('rollback').catch(() => {});
       await cleanupStaffLotRows(client);
     }
   });
