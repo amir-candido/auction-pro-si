@@ -49,7 +49,7 @@ interface Auction {
   status: string;
   currency: string;
 }
-interface FormState extends SettlementFields {
+export interface FormState extends SettlementFields {
   expectedRevision: number;
 }
 
@@ -61,7 +61,7 @@ const emptyFields: SettlementFields = {
   paymentTerms: null,
   invoiceFooter: null,
 };
-function formFrom(value: SettlementDefaults): FormState {
+export function formFrom(value: SettlementDefaults): FormState {
   return editableSettlementForm(value);
 }
 function responseData<T>(body: { settlementDefaults?: T; settlementConfiguration?: T }): T {
@@ -289,18 +289,20 @@ function AuctionConfiguration({
   );
 }
 
-function SettlementForm({
+export function SettlementForm({
   title,
   value,
   editable,
   saving,
   onSave,
+  onDirtyChange,
 }: {
   title: string;
   value: FormState;
   editable: boolean;
   saving: boolean;
   onSave: (value: FormState) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useState(value);
   useEffect(
@@ -309,12 +311,17 @@ function SettlementForm({
       value.expectedRevision,
       value.buyerPremiumRate,
       value.taxRate,
+      value.taxBase,
+      value.invoiceApprovalMode,
       value.paymentTerms,
       value.invoiceFooter,
     ],
   );
-  const update = <K extends keyof FormState>(key: K, next: FormState[K]) =>
-    setForm((current) => ({ ...current, [key]: next }));
+  const update = <K extends keyof FormState>(key: K, next: FormState[K]) => {
+    const updated = { ...form, [key]: next };
+    setForm(updated);
+    onDirtyChange?.(JSON.stringify(updated) !== JSON.stringify(value));
+  };
   const invalid = form.paymentTerms !== null && form.paymentTerms.trim() === '';
   return (
     <Form

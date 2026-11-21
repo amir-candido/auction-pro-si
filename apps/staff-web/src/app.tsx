@@ -288,7 +288,7 @@ function PageContent({
       </Container>
     );
   if (path === '/settlement') return <SettlementPage api={api} tenant={selectedTenant} />;
-  if (path === '/auctions') return <AuctionsPage key={selectedTenant.tenantId} api={api} tenantId={selectedTenant.tenantId} />;
+  if (path === '/auctions') return <AuctionsPage key={selectedTenant.tenantId} api={api} tenantId={selectedTenant.tenantId} role={selectedTenant.role} />;
   return (
     <Container header={<Header variant="h1">{pageTitle(path)}</Header>}>
       <p>Selected tenant: {selectedTenant.companyName}</p>

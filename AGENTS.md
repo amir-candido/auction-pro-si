@@ -822,6 +822,10 @@ If the task is ambiguous, ask for clarification before coding.
 - Add tests alongside implementation.
 - Update docs when behavior or commands change.
 
+Use judgment about edge cases: weigh a scenario's likelihood, practical impact and existing safeguards against the time needed to address it. Do not expand the task or elevate unlikely, low-impact scenarios into blockers merely because they are possible. Defer or omit them when appropriate, and focus checks on realistic failures and the requested outcome. This prioritization does not waive the critical correctness, isolation, audit, testing or human-review requirements in this file; a low-frequency scenario with serious consequences can still require attention.
+
+Record deferred scenarios worth revisiting concisely in `roadmap/deferred-edge-cases.md`; do not turn the list into a prerequisite for current work.
+
 ## 18.3 Deployed AWS verification guardrail
 
 To conserve context and keep billable operations under direct human control, AI agents must not run

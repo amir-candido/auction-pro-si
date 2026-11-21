@@ -3,10 +3,11 @@ import { Alert, Box, Button, Container, FormField, Header, Input, SpaceBetween, 
 import { safeApiErrorMessage, type StaffApiClient } from './api-client.ts';
 import { auctionTime } from './auctions-contract.ts';
 import { createDraftLot, lotCreateFailure, lotDraftPayload, startLotLoad, type LotDraft, type StaffLot } from './lots-contract.ts';
+import { publishLot as requestLotPublication } from './publication-contract.ts';
 
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; lots: StaffLot[] };
 
-export function LotsPage({ api, tenantId, auctionId, timezone, currency, auctionStatus }: { api: StaffApiClient; tenantId: string; auctionId: string; timezone: string; currency: string; auctionStatus: string }) {
+export function LotsPage({ api, tenantId, auctionId, timezone, currency, auctionStatus, canPublish }: { api: StaffApiClient; tenantId: string; auctionId: string; timezone: string; currency: string; auctionStatus: string; canPublish: boolean }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState('');
@@ -14,6 +15,8 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
   const [editing, setEditing] = useState<StaffLot>();
   const [notice, setNotice] = useState<{ message: string; uncertain: boolean }>();
   const cancel = useRef<() => void>(() => {});
+  const publicationPending = useRef(false);
+  const [publishing, setPublishing] = useState(false);
   useEffect(() => {
     setState({ status: 'loading' });
     const stop = startLotLoad(api, tenantId, auctionId,
@@ -23,6 +26,21 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
     return stop;
   }, [api, tenantId, auctionId, revision]);
   const refresh = () => { cancel.current(); setState({ status: 'loading' }); setRevision(value => value + 1); };
+  async function publishLot(lot: StaffLot) {
+    if (publicationPending.current) return;
+    publicationPending.current = true;
+    setPublishing(true);
+    try {
+      await requestLotPublication(api, tenantId, auctionId, lot.lotId);
+      setNotice({ message: 'Lot published.', uncertain: false });
+    } catch {
+      setNotice({ message: 'Publication failed or its result is uncertain. Check the refreshed lot status before trying again.', uncertain: true });
+    } finally {
+      publicationPending.current = false;
+      setPublishing(false);
+      refresh();
+    }
+  }
   if (state.status === 'loading') return <Container><SpaceBetween direction="horizontal" size="s"><Spinner /><span>Loading lots</span></SpaceBetween></Container>;
   if (state.status === 'error') return <Alert type="error" action={<Button onClick={refresh}>Retry</Button>}>{state.message}</Alert>;
   const lots = state.lots.filter(lot => `${lot.lotNumber} ${lot.title}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -30,13 +48,13 @@ export function LotsPage({ api, tenantId, auctionId, timezone, currency, auction
     {notice && <Alert type={notice.uncertain ? 'warning' : 'success'} dismissible onDismiss={() => setNotice(undefined)}>{notice.message}</Alert>}
     {(creating || editing) && <LotForm lot={editing} api={api} tenantId={tenantId} auctionId={auctionId} onCancel={() => { setCreating(false); setEditing(undefined); }} onFinished={result => { setCreating(false); setEditing(undefined); setQuery(''); setNotice(result); refresh(); }} />}
     <Table
-    header={<Header variant="h2" counter={`(${lots.length})`} actions={<SpaceBetween direction="horizontal" size="xs"><Button onClick={refresh}>Refresh</Button>{auctionStatus === 'draft' && !creating && !editing && <Button variant="primary" onClick={() => setCreating(true)}>Create draft lot</Button>}</SpaceBetween>}>Lots</Header>}
+    header={<Header variant="h2" counter={`(${lots.length})`} actions={<SpaceBetween direction="horizontal" size="xs"><Button disabled={publishing} onClick={refresh}>Refresh</Button>{auctionStatus === 'draft' && !creating && !editing && <Button variant="primary" onClick={() => setCreating(true)}>Create draft lot</Button>}</SpaceBetween>}>Lots</Header>}
     filter={<TextFilter filteringText={query} filteringPlaceholder="Find lots" onChange={({ detail }) => setQuery(detail.filteringText)} />}
     items={lots}
     empty={<Box textAlign="center">{query.trim() ? 'No lots match your search.' : 'No lots found.'}</Box>}
     columnDefinitions={[
       { id: 'number', header: 'Lot', cell: lot => lot.lotNumber },
-      { id: 'actions', header: 'Actions', cell: lot => auctionStatus === 'draft' && lot.status === 'draft' ? <Button disabled={creating || !!editing} onClick={() => setEditing(lot)}>Edit</Button> : null },
+      { id: 'actions', header: 'Actions', cell: lot => auctionStatus === 'draft' && lot.status === 'draft' ? <Button disabled={creating || !!editing} onClick={() => setEditing(lot)}>Edit</Button> : canPublish && auctionStatus === 'published' && lot.status === 'draft' ? <Button disabled={publishing} onClick={() => void publishLot(lot)}>Publish lot</Button> : null },
       { id: 'title', header: 'Title', isRowHeader: true, cell: lot => lot.title },
       { id: 'status', header: 'Status', cell: lot => <StatusIndicator type={lot.status === 'open' ? 'in-progress' : lot.status === 'draft' ? 'pending' : 'stopped'}>{lot.status}</StatusIndicator> },
       { id: 'opening', header: 'Opening bid', cell: lot => `${lot.openingBidAmount} ${currency}` },
