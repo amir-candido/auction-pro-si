@@ -316,6 +316,125 @@ transaction rollback, bid concurrency and deadline, close retry and notification
 Re-run the complete catalog/privilege matrix and role verifier after cutover and restore. These are
 proposed controls, not implemented fixes or evidence that the tenant-free design is complete.
 
+
+#### Effective application grants and target operation contracts
+
+A follow-up catalog read on the same synthetic schema inspected effective table grants and the
+application policies. Table-level checks must be supplemented with column grants: the app also has
+column-limited `UPDATE` on registrations (including approval, deposit, limit and readiness fields)
+and `INSERT` on bids, although it lacks those table-wide privileges. The worker has no table-level
+CRUD on the 28 public tables. The following contracts are design requirements for the transition,
+not implemented policies. Unmentioned operations default to denial; independently review required
+existing callers before removing a grant.
+
+| Surface | Observed app access and policy | Tenant-free replacement contract |
+| --- | --- | --- |
+| Users, identities, staff access | App can select `users` and `auth_identities`, neither currently protected by RLS; staff membership select is tenant-only. | Limit identity bootstrap to the verified issuer/pool/subject and return only required fields; resolve active user and active installation access with the required role on each private operation. No caller-provided user or role is proof. Avoid recursive policies through a narrowly scoped, reviewed lookup. |
+| Auction, lot, increment tiers | App selects and inserts auctions/lots, selects tiers; policies are tenant-only. | Anonymous reads expose only approved public fields on published catalogue resources. Staff draft reads and writes require active access and operation permission, lifecycle and audit checks. Keep mutations behind reviewed transactional interfaces and prevent public reads from exposing draft/private fields. |
+| Bidder profile and registration | App selects/inserts both and has the registration column updates above; policy is tenant-only. | Bidder may read and create only their own profile and registration and accept applicable terms on their own registration. Staff reads and decisions require active permission. Bidder must not directly set approval, proof, deposit, block, limits or readiness fields; protect old and new rows and require audited decision paths. Retain identity and auction/profile consistency. |
+| Proof intents, uploads, reviews | App has select/insert/update on intents and uploads, select/insert on reviews. Intent update checks old ownership but its new-row policy only checks tenant and actor; upload update checks ownership or active staff on both sides; review access is staff membership based. | Bidder intent creation, read and completion require ownership and unchanged identity/relationship fields; completion must reference a matching upload. Restrict upload changes to permitted state transitions and staff review to the required permission, with audit. Authorize storage operations separately. Test raw app-role updates including forged completion and cross-registration links, not only API paths. |
+| Bids, attempts, idempotency, proxy maxima | App selects these under bidder-own or active staff membership policies and has a column-level bid insert. | Bid history is owner-private or permission-scoped staff access. The only accepted-bid write entry point is the reviewed transactional bid function; evaluate removal of direct insert after tracing its actual invoker and triggers, preserving all existing behavior until replacement passes. Verify that no direct insert can forge accepted history or bypass state, audit and outbox. |
+| Audit, email outbox | App selects/inserts audit and selects email outbox under tenant-only policies. | Restrict sensitive audit and operational reads by active staff permission and expose only necessary fields. Couple consequential writes to audited transactions; limit audit insertion so request actors cannot spoof attribution. Email queue, delivery and state changes use reviewed narrow functions; do not expose payloads to public or unrelated bidders. |
+| Settlement configuration, invoices, invoice lines, jobs | App can select/insert/update configuration, and select invoices, lines and jobs; policies are tenant-only. | Require operation-specific active staff permissions; provide bidder invoice access only through an ownership-checked interface if supported. Keep financial snapshots immutable, state changes audited and jobs behind narrow lease-aware functions. Preserve paused settlement records and tests. |
+| Installation defaults, domains, test rows | Defaults have app select/insert/update under tenant-only policy; domains have an app deny policy and no app table grant; the tenant test table grants app CRUD. | Replace defaults with installation configuration and permission-scoped changes; ingress validates trusted hosts independently of business selection. Replace synthetic tenant test rows with tests of real protected resources. Do not broaden domain or configuration access during cutover. |
+
+The effective function bodies identify `place_bid_decide` (migrator-owned definer) as the bid
+inserter. `close_lot_without_broadcast` and `recalculate_registration_readiness` are
+migrator-owned invoker functions that update registrations, so their effective rights depend on
+their caller; ownership transfer or revoking app columns without tracing each call can break a
+nested path. API sources also directly insert registrations and update them for terms, proof,
+staff decisions and limits. Inventory and replace those callers by operation, not by one blanket
+revoke. A first catalog query using `pg_get_functiondef` encountered an aggregate and failed; a
+filtered `prokind = 'f'` search of `prosrc` returned these results. Dynamic SQL and indirect
+calls still require separate review.
+
+All observed app policies are permissive; applicable policies combine with OR, while grants and
+RLS both apply. A policy named `ALL` does not itself grant an operation. Conversely, column grants
+can permit an operation without a table-wide grant. Build an explicit catalog-backed matrix of
+per-table, per-column, sequence, function and schema privileges and effective policies for every
+runtime and definer role, including `PUBLIC` and memberships. Verify each intended caller, function
+nested identity and statement under the replacement, including worker claim/return policies and
+settlement retry state. The current shared app database role can set custom settings itself: these
+settings constrain application-originated operations only when a trusted server authenticates and
+sets context transaction-locally; they are not a security boundary against arbitrary SQL as that
+role. Review SQL injection prevention, role credential isolation and any stronger database principal
+boundary before relying on context. No direct-operation exploit or target policy test is claimed by
+this catalog inspection.
+
+
+#### Worker and context transition contracts
+
+The synthetic catalog confirms worker execution of close, email, broadcast and settlement worker
+entry points and no app execution of those entry points. The worker has no table-level CRUD on the
+public tables, while `auctionpro_system_functions` has the operation-specific table grants listed
+by the catalog. This is not proof of absence of column privileges, indirect execution, or unsafe
+behavior. App execution includes `queue_email_outbox(...)`, staff lifecycle and invoice functions;
+the generic email queue accepts recipient, template and payload and checks tenant context. Trace
+all app callers and require a purpose-specific authorized queue path before removing direct access;
+test that arbitrary recipient, payload and notification creation cannot be reached through an
+untrusted request. The PUBLIC extension functions in the catalog are distinct from application
+security-definer functions and should be inventoried separately, not blanket-revoked without
+checking extension dependencies.
+
+| Path | Effective policy and function observations | Replacement and checks |
+| --- | --- | --- |
+| Close | Worker executes `close_due_lots` and `close_lot`; app cannot execute either. The outer close wrapper runs as the migrator and invokes the invoker-security inner close function, which therefore uses its caller's effective identity. | Preserve a narrow worker-only selector and one-lot transaction contract, decision-time deadline, lock ordering, audit and outboxes. Review the existing batch contract against the separately agreed one-lot design before changing it. Test late bids, concurrent close/bid, retries, independent commits and direct role denials. |
+| Email | System-role SELECT policies include due pending/retrying, processing rows with a start time, stale rows, operational rows and tenant-context rows. UPDATE policies separately cover claim, stale recovery, processing transitions and invoice-void cancellation. Worker invokes claim, transition, recovery, count and invoice snapshot functions; app cannot execute those worker functions. | Limit returned records to a bounded claim and require the current claim identity for transitions and snapshot access. Preserve retry/backoff, stale recovery, cancellation, dedupe, audit and failure visibility. Verify stale or wrong claims, duplicate workers, rollback and invoice cancellation. Do not infer row privacy from an individual SELECT policy. |
+| Broadcast | SELECT policies include due pending **or any processing** rows, operational/stale rows and tenant-context rows; UPDATE policies cover claim, stale recovery and tenant-scoped processing transitions. Worker invokes claim, transition, recovery, counts and purge. | Preserve bounded claim and delivery state, retry and retention with no app access to worker interfaces. The older interface and context handling must be reconciled with the agreed SSE design; verify stale or duplicate completion and disclosure of claim results before replacement. |
+| Settlement | SELECT policies include due jobs, all processing jobs, terminal jobs and a retry target; UPDATE covers claim and processing transitions; DELETE covers old terminal jobs. Worker executes claim, assert, complete, retry, fail, recover, process, counts and purge. | Keep token/lease validation, bounded claims, state transitions, immutable invoice generation and audit, including paused historical records. Exercise wrong/expired claims, recovery, retention and retries. Do not allow the request role worker functions or direct table rights. |
+
+**Follow-up on queue and claims.** The effective `queue_email_outbox` body checks a matching
+transaction tenant setting and nonempty recipient and template; it does not itself authenticate the
+actor or authorize the supplied recipient, template or payload. A source search found no direct
+production API invocation; the database callers found in effective function bodies include the close
+inner function, outbid trigger, settlement processing and invoice-winner queue. Tests explicitly
+exercise app-role queue access. This search cannot exclude dynamic SQL or external clients. Design
+the target so only reviewed transactional business paths can enqueue their allowed notification,
+and derive recipient, template and payload from authoritative records. Preserve nested definer
+access and dedupe, and update tests after caller inventory; do not claim the legacy grant is safe or
+revoke it without completing that review.
+
+The existing email and broadcast claim functions return no per-claim token; their examined
+completion functions identify the row by tenant and ID and require `processing`, not the specific
+claim. If a claim is recovered and subsequently claimed again, an earlier worker can potentially
+complete the later claim. This is a source-level race assessment, not an executed reproduction.
+Replace these interfaces with a unique claim identity or equivalent fencing validated atomically
+on each completion, retry and failure; coordinate the worker adapters, recovery and state migration.
+Email delivery is an external side effect: fencing database completion alone cannot prevent a duplicate
+message after an uncertain send, so preserve dedupe and explicitly test and document at-least-once
+delivery and provider behavior. Bounce and complaint handling needs its own authenticated provider
+event contract rather than being treated as a claim completion. For broadcast, reconcile fencing
+with the separately reviewed SSE/checkpoint design. Test a paused old worker, recovery, re-claim,
+late completion, concurrent claim, rollback and worker restart before relying on the new contract.
+
+The `public` schema denies CREATE to PUBLIC, app and worker in this synthetic database; the
+no-login system-functions owner can create there. Worker column-level SELECT, INSERT and UPDATE
+checks returned no granted columns on public tables. These observations do not cover other schemas,
+sequence privileges, future default grants or all indirect execution.
+
+All these policies are permissive. For a given command PostgreSQL ORs applicable `USING`
+expressions and separately ORs applicable `WITH CHECK` expressions: an old row selected by one
+policy can satisfy a new-row check from another. Consequently state-pair, token and target
+restrictions must be enforced in reviewed function statements or a redesigned policy boundary;
+policy labels do not establish paired transitions. Test the actual effective roles and direct and
+nested calls, including unexpected old/new combinations. A shared no-login definer role with
+multiple policies can have the union of their privileges; consider distinct narrowly privileged
+no-login owners where that materially enforces separation, without granting runtime membership.
+
+Current API transaction setup uses transaction-local tenant, actor and request settings. Public
+reads use actor `system`; this must become a publication-limited path, not private-data authority.
+For authenticated requests the server verifies identity and supplies actor/user and request context
+inside a transaction; database checks resolve active user, staff permissions or resource ownership.
+Bidder, staff, public and worker entry points must be distinguishable without trusting a client
+claim or a mutable custom setting as independent identity proof. Worker functions set transaction-local
+worker and request context; some broadcast transition functions set values without restoring the
+previous values in the function body. Settlement retry and recovery save and restore selected
+settings on the normal path. Before replacing context, inspect nested calls and exceptions and test
+commit, rollback, caught exceptions, same-transaction follow-on operations and pooled connection
+reuse. Preserve request correlation and safe audit attribution; eliminate tenant settings only after
+all callers, triggers, policies and results are switched together. A claim token or job ID must be
+validated against its stored row, not trusted because it was placed in a setting.
+
 ---
 
 ### 2. Design Principles

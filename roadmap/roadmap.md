@@ -168,6 +168,32 @@ policy, grant, function dependency and replacement matrix, exact context contrac
 synthetic cutover/restore remain open; do not treat this design as authorization to remove controls
 or as release acceptance. Deployed AWS verification remains user-operated.
 
+**Task 3 policy follow-up:** Effective application policies and table/column grants were inspected
+on the running synthetic database. The [operation contracts](../docs/architecture/database-and-rls.md#effective-application-grants-and-target-operation-contracts)
+record tenant-only private surfaces, bidder/staff proof and bid policies, and two column grants that
+table-level checks miss: registration decision-field updates and bid inserts. The design requires
+owner- or permission-scoped replacements and a reviewed transactional bid-only write boundary;
+actual callers, nested roles, worker policies and bypass attempts remain to be tested. Shared-role
+custom settings are not independent authentication. This catalog review makes no implementation or
+security-test claim. Task 3 remains active until its dependency matrix and cutover design are complete.
+
+**Task 3 worker follow-up:** The [worker and context contracts](../docs/architecture/database-and-rls.md#worker-and-context-transition-contracts)
+record effective email, broadcast and settlement policy unions, worker entry-point separation,
+context restoration concerns and replacement checks. App execution of the generic email queue also
+requires caller and authorization review. Existing focused tests do not prove these target contracts;
+column-level and indirect privileges, dynamic function dependencies and synthetic cutover/restore
+remain open. No database change was made. Task 3 remains active.
+
+**Task 3 claim and queue follow-up:** Effective queue code accepts caller-supplied recipient,
+template and payload after a tenant-context match; no direct production API caller was found by
+source search, while database functions and tests use it. Email and broadcast claims and examined
+completion functions lack per-claim fencing, leaving a possible stale-worker completion after
+recovery and re-claim. The [design](../docs/architecture/database-and-rls.md#worker-and-context-transition-contracts)
+now specifies bounded business enqueue and fenced replacement interfaces, with explicit external
+email-delivery limits. This race has not been reproduced. Synthetic catalog checks found no worker
+column SELECT/INSERT/UPDATE on public tables and no CREATE on public schema for app, worker or
+PUBLIC. Task 3 remains active; no migration or target behavior has been implemented.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
