@@ -621,6 +621,158 @@ from rejected forged HTTP claims; credential isolation and SQL-injection prevent
 assumptions unless a stronger principal mechanism is adopted. No replacement mechanism has yet
 been demonstrated or approved as a defense against arbitrary SQL under the shared role.
 
+#### Operation-level access mapping for implementation
+
+The following source observations identify the current API checks to carry into detailed design;
+they do not establish that a database policy independently enforces each role, or approve every
+existing route as a target policy. All staff entries also require a verified identity, active user
+and active installation-wide access. Abbreviations: O = account owner, M = auction manager,
+F = finance staff, S = support operator.
+
+| Operation | Current source boundary | Replacement verification |
+| --- | --- | --- |
+| Create draft auction; publish/open auction and publish lot | O/M route or lifecycle check; lifecycle database functions also check staff role. Draft creation's O/M rule was separately approved and locally tested. | Retain O/M, state and audit checks at the applicable transaction boundary; test all four roles, revoked users, direct function calls, races and rollback. |
+| Draft auction/lot edit and lot creation | Draft edit calls `edit_staff_draft`; lot creation calls `lock_staff_draft_auction_for_lot_creation`. Review migrations 071–074 and the API together for current checks. | Carry the approved O/M draft-only policy, version/parent locks and audit together; test direct entry calls and publication contention. Do not infer access from an old route or UI control. |
+| Proof list, detail, signed view and deposit review | `staff-proof-review.ts` checks O/M/F, including the shared detail lookup used for view URLs. | Test each operation for all roles, inactive/revoked access, cross-registration links, signed URL expiry and required view/review audit; never expose object keys or URL in logs. |
+| Registration decision and winning-lot limit | O/M/F service checks; both call the app-executable readiness recalculation helper. | Restrict decisions and limit fields to authorized staff, preserve decision plus readiness/audit in one transaction, and deny direct helper use that changes another registration outside a permitted operation. Test O/M/F and denied S. |
+| Settlement defaults and auction configuration | O/M/F can read; only O can change defaults; O/M can change auction configuration. | Test each read/write role separately, frozen configuration and revisions, publication readiness and audit. The database readiness helper needs the separate caller restriction described above. |
+| Invoice reads and approval/void | O/M/F service checks for reads and mutations; approval/void use database functions. | Preserve financial snapshots, state checks, audit and atomic email queue/cancellation; deny S and direct unauthorized function calls. Settlement remains paused. |
+| Bid attempts, auction dashboard and email failure oversight | O/M/S service checks for the respective attempt, dashboard and outbox operations. | Preserve bounded, appropriately redacted views; deny F unless a reviewed policy changes it. Worker claims and payload access are separate privileges. |
+| Audit-event list | All four staff roles pass the current service role check. | Preserve safe redaction and role-appropriate fields; review actual event payload exposure rather than equating list permission with unrestricted private data. |
+| CSV exports | O/M service check. | Preserve scoped rows, safe fields, authorization and export audit; test F/S denial and rollback. |
+| Staff auction/lot and registration-readiness reads | Some current services rely on active tenant membership rather than a separate role check. | Inventory each route and returned field, particularly bidder readiness and private data; decide explicit read permission before replacing tenant-only RLS. Existing membership-only behavior is an observation, not a blanket authorization for all target data. |
+| Public catalogue | Public routes set `system` actor context and query catalogue records. | Use a publication-limited read boundary and validate the trusted host independently; `system` must not imply staff, bidder or worker access. Test draft and private-data denial. |
+| Bidder profile, registration, terms, proof and bidding | Authenticated bidder routes use a server-derived user and transaction context; proof and bid paths add resource-specific checks. | Bind each operation to that user's active profile and registration; test another bidder, mismatched auction/registration, stale terms, proof ownership and direct SQL allowed by the actual replacement policy. Accepted bids remain inside the database transaction. |
+| Close, email, broadcast and settlement workers | Worker executes narrow entry functions; function owners have separate table privileges. | No worker direct table access; test each function's row scope and nested grants, claim fencing, retry, audit and transaction rollback. Provider bounce/complaint events require their own authenticated source and idempotency contract. |
+
+For implementation, construct a test table from these operations with one allowed and one denied
+case for every listed role, plus missing/inactive/revoked users. Assert denied mutations leave the
+business row, audit and outbox unchanged. Where API and database both enforce a boundary, exercise
+both; where the shared-role context is forgeable, test trusted request identity separately from
+database row scoping and document that credential compromise remains outside that latter guarantee.
+Test public and worker callers against staff/bidder entry points. The remaining route-by-route review
+must account for dynamically built SQL, direct clients, stream and storage access, effective grants,
+definer owners and permissive policy combinations before declaring the matrix complete.
+
+#### Staff read-path review and proposed permissions
+
+Source tracing of the current staff routes and services narrows the membership-only read gap in the
+operation table. These observations concern application and migration source; effective RLS can
+filter rows, and no cross-role request was executed in this review.
+
+| Read path | Current returned data and checks | Proposed target and required checks |
+| --- | --- | --- |
+| Auction list/detail and lot list | After active tenant membership, services return draft and published auction/lot descriptions, schedules, amounts, status and edit versions; no additional service role check was found. | Give active O/M/F/S staff a read-only preparation view, preserving their current access; never expose drafts through the public view. All mutations retain their narrower checks. Verify inactive and revoked access, public draft denial and no private registration data in these responses. |
+| Auction summary | Membership-only service returns live bid/close information and final winner registration and profile IDs as well as sale amounts. | Keep an operational summary for active staff, but treat winner identifiers as private outcome data: return them only to staff with a reviewed outcome-detail permission. Preserve finalizing and overdue signals in the non-private view. Test that identifiers do not leak through alternate JSON fields, direct table access or caches. Exact role assignment and any client impact need review. |
+| Registration readiness list/detail | Membership-only service returns bidder name/email, deposit amount and currency, latest proof filename/type/size/status, manual block reason, staff notes and review details, as well as readiness and limits. Migration 010's staff proof/review SELECT policies check active membership, not a specific role. | Design full review detail for O/M/F, consistent with the existing proof and registration decision checks. For S, use a separate minimal operational projection only if needed for the existing dashboard; do not return proof metadata, deposit amounts, staff notes or private review reasons through it. Verify O/M/F allowed, S denied full detail, absent/revoked users denied, and bidder/public denied all staff projections. Test API responses and actual database policies/views separately, including all joins and direct app-role reads. |
+| Dashboard summary | O/M/S service role check. Its operational queues nevertheless include bidder name/email, readiness blockers and manual block reason; recent bids and rejections include bidder labels. | Preserve the operational function while defining a bounded support projection with only fields needed for triage. Compare it with the full readiness projection and audit/outbox screens so a role denied a sensitive field cannot retrieve the same field through another route. O/M retain their reviewed access; F remains denied this dashboard under the current service rule unless separately changed. |
+
+The proposed split is a design choice to implement and test, not an existing protection or an
+approval to expose a new route. Before selecting exact projections and winner-detail roles, trace the
+staff UI's consumers and current authorized use; document any compatibility changes. Because
+row-level policies do not hide individual columns by themselves, use reviewed column privileges,
+views or narrow functions as appropriate, and confirm their owner and RLS behavior. Do not add a
+restrictive-looking policy beside a permissive policy and assume it narrows access. Test missing,
+inactive and revoked users and all four roles against each endpoint and the underlying effective
+database access; compare serialized fields, query alternatives and same-connection context reuse.
+
+The existing `apps/staff-web/src/index.ts` calls all three summary/readiness paths and renders
+winner IDs, manual block reasons and staff notes. Its response validators expect the relevant
+properties, including nullable winner and readiness fields; simply omitting those properties can
+make the client reject the response. Coordinate any split or redaction with the staff UI and tests,
+make a withheld value distinguishable from an actual absent value where that distinction matters,
+and verify role changes on refresh and while a view is open. Source inspection alone does not show
+which fields each role needs in practice; the final field/role contract remains open.
+
+Further UI tracing shows that the dashboard queues link to full readiness detail and proof review
+and render bidder email, blockers and manual-block reason. The readiness list and detail render
+deposit amount and staff notes; the auction summary renders winner identifiers. Any reduced
+projection must update these links and renderers as well as their validators, rather than relying
+on a later detail request to protect data already returned in a dashboard response.
+
+The current auction and dashboard summary loaders treat **any** subsequent error as a retry when a
+prior summary exists. The retry state retains that summary and the renderer displays it as stale;
+source inspection therefore indicates a 401/403 following a successful load can leave previously
+authorized data visible. This is not a reproduced browser result, and revocation cannot erase data
+already received by a browser. The replacement must nevertheless clear protected in-memory view
+state upon a recognized authorization failure, sign-out, identity change or scope change, and ignore
+late responses from the previous identity or scope. Keep transient connectivity failures distinct:
+show a stale state only where the current authorization and product policy allow it. Do not introduce
+periodic client polling as a replacement for the agreed SSE design.
+
+For Task 4, implement and test these dependencies in order while the legacy database controls stay
+effective:
+
+1. Define response shapes and permissions for full readiness detail, support operations and winner
+   detail, including explicit unavailable/withheld representations; decide the roles and fields using
+   the existing needs above. Update the staff UI contracts and navigation with the same release, so
+   denial never appears as an empty or absent bidder/winner.
+2. Add server-derived identity and active installation access checks on each protected request,
+   then operation-specific authorization and scoped database access. Ensure new policies are not
+   made ineffective by old permissive policies; isolate the paths until effective checks pass.
+3. Verify each allowed and denied role against endpoint and database paths, including proof links,
+   registration ownership, direct helper calls and audited state changes. Test identical sensitive
+   fields across readiness, dashboard, summary and exports, and confirm denied actions leave state
+   and audit/outbox unchanged.
+4. In the actual staff application, load an authorized view, revoke access, return 401/403, and
+   assert the old fields and actions disappear; repeat for identity or auction change and an
+   out-of-order earlier response. Verify permitted network-failure recovery separately, along with
+   support-user navigation and a full-detail user. Capture these as future acceptance evidence, not
+   results of this review.
+
+#### Identity mapping and revocation timing
+
+The existing staff and bidder identity resolvers look up the verified subject using the configured
+pool and provider, then check `identity_kind` and active `users.status`. Staff accepts `staff` or
+`platform_admin` identity kinds, but the ordinary staff context still requires an active membership;
+the identity kind alone does not grant a staff role. Bidder accepts only the `bidder` kind. The
+schema has one case-insensitive `users.email`, while identities are unique by provider, pool and
+subject; a user can have more than one identity. Neither an email match nor a token role claim is
+an authorization or safe identity-merge rule.
+
+For the reviewed single-client dataset, retain each user and identity ID, provider/pool/subject,
+identity kind and status; map the one selected tenant's staff membership and bidder profile to
+installation-wide records without changing their user links, roles, status or timestamps. Retain
+invitations and attribution, including disabled and removed memberships. Preserve the existing
+user email uniqueness and identity uniqueness unless separately reviewed; do not create a new user
+or merge identities by email during the transition. Check duplicate target IDs and target
+one-per-user staff/profile keys before adding constraints. Multiple tenant memberships or profiles
+for the same user require a dataset-specific disposition, not an automatic choice or merge. A user
+with both staff and bidder identities retains both, with each flow requiring its own verified pool,
+kind and applicable access checks. A `platform_admin` identity must not acquire client staff access
+without an explicit active staff record and required permission. Preserve referenced inactive users
+for audit and historical records.
+
+The routes examined resolve staff or bidder identity before the business transaction starts. The
+staff context function checks the already-returned user status and then reads membership in the
+transaction; several bidder routes similarly resolve user first, then set bidder context. A user
+could therefore be suspended between the initial read and a later operation unless that operation
+performs an effective fresh check. The bid decision function in migration 039 does read user and
+bidder profile status again, but does so before later advisory and row locks; dynamic historical
+rewrites and the final effective function must be examined before concluding what happens if a bid
+waits while status changes. These are source-level timing observations, not reproduced races.
+
+The target contract must establish a decision point for revocation and concurrent work. For each
+mutating operation, check the active user and applicable membership/profile and role inside the
+transaction at a point coordinated with the business decision; use an appropriate lock or other
+reviewed serialization with the status-change path if a revocation that commits first must prevent
+the operation. A revocation that waits behind an already-authorized transaction cannot retroactively
+undo it. Read-only requests must check current access on each request; explicitly define the behavior
+for an already-running read. Do not add locks mechanically to the bid path: reconcile their ordering
+with registration, lot and advisory locks and the existing deadline/decision-time review to avoid
+deadlock or stale eligibility. Proof URLs already issued have their own expiry and storage boundary;
+database revocation alone cannot retract a URL already delivered.
+
+Use two database connections and barriers in synthetic tests: pause after initial identity lookup,
+commit user suspension or staff disable/role change on the other connection, then resume the request
+and assert the chosen rule and unchanged state on denial. Repeat with the action holding its decision
+lock first and verify the revocation waits or follows the specified ordering. Cover registration,
+terms, proof intent/completion, staff decision and publication; separately test a bid waiting for its
+existing locks across suspension, deadline and retry, plus a revoked read and pooled connection reuse.
+Verify audit actor, outcome and outbox atomicity. Review signed-upload and signed-view behavior
+across revocation and expiry without disclosing object keys or URLs. These are implementation tests,
+not completed results.
+
 #### Cutover and recovery execution design
 
 The following gates define the intended execution order for a future implementation. They do not

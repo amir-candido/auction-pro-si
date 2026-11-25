@@ -230,6 +230,37 @@ replacement control was changed. Task 3 remains active: complete the remaining o
 indirect-caller matrix, exact replacement policies and context mechanism, and synthetic cutover and
 restore rehearsal. Deployed AWS verification remains user-operated.
 
+**Task 3 operation mapping:** The [access mapping](../docs/architecture/database-and-rls.md#operation-level-access-mapping-for-implementation)
+now connects the existing role checks for auction preparation, proof, registration decisions,
+settlement, oversight and exports to specific replacement tests, alongside bidder, public and worker
+boundaries. It distinguishes observed API checks from database enforcement and identifies reads
+that still need an explicit permission decision. This is source review, not proof of the target
+controls. Task 3 remains active; complete route and indirect-caller review, select and test the
+replacement boundaries, and rehearse the synthetic transition and recovery in the appropriate build
+work. No database or application code was changed in this increment.
+
+**Task 3 staff read follow-up:** The [read-path review](../docs/architecture/database-and-rls.md#staff-read-path-review-and-proposed-permissions)
+identifies sensitive proof, deposit and staff-note fields in membership-only readiness responses,
+winner identifiers in auction summaries, and overlapping dashboard data. It proposes separate
+permissions and projections with role, direct-database and UI compatibility checks. Existing staff
+UI validators and renderers consume these responses, so the final field/role contract remains open;
+the proposal is not implemented or tested. Task 3 remains active. No database or application code
+was changed in this increment.
+
+**Task 3 UI and revocation follow-up:** The same review traces the dashboard's links and the staff
+UI's detailed fields. Source inspection shows both summary loaders retain a prior snapshot on any
+later error, potentially including authorization denial; this has not been reproduced in a browser.
+The proposed Task 4 sequence now includes coordinated response and UI changes, scoped authorization,
+role and database tests, and clearing protected views on denial or identity change. Exact field and
+role assignments remain open. Task 3 remains active; no application code or database was changed.
+
+**Task 3 identity timing follow-up:** The [identity mapping](../docs/architecture/database-and-rls.md#identity-mapping-and-revocation-timing)
+now covers separate staff/bidder pool identities, shared users and preservation of inactive history.
+It identifies status reads before business transactions and specifies concurrent revocation tests,
+including the bid engine's lock order and proof URL limits. These are source observations and a
+proposed contract, not a reproduced race or implemented replacement. Task 3 remains active; no
+application code or database was changed.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
