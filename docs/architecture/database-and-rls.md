@@ -215,6 +215,72 @@ migration logs. The migration chain also includes function-definition rewriting 
 so fresh-build verification must execute the historical chain rather than assume that creating the
 final schema alone proves the runner succeeds.
 
+#### Proposed key and data mapping for implementation review
+
+This inventory describes the intended outcome for a reviewed one-client source dataset. Names and
+constraints must be checked against the effective catalog, including all later migrations, before a
+migration is authored. A mismatch or duplicate is a stop for that dataset, not an instruction to
+repair or delete data automatically.
+
+| Existing data | Proposed target mapping and validation |
+| --- | --- |
+| `tenants`, `tenant_domains`, `tenant_settlement_defaults` | Preserve the selected company's name, public display name and colors, settlement defaults, revision and attribution in installation configuration. Carry only approved active hostnames to ingress configuration; preserve disabled host status in the owner's migration record rather than enabling it. Resolve suspended/closed status before serving traffic. Keep any historical tenant identifier needed to interpret retained audit or existing dedupe/object keys as historical metadata, not a selector or authorization claim. |
+| `users`, `auth_identities`, `staff_memberships`, `bidder_profiles` | Retain IDs and statuses. Preserve identity `(provider, pool, subject)` uniqueness, one staff access record per user and one bidder profile per user. Retain invitation, role and status history; verify profile ownership and active user state. Account for users and identities referenced by retained audit, reviews and invitations even when no longer active. |
+| `auctions`, `lots`, `auction_increment_tiers` | Retain IDs, dates, lifecycle and audit fields. Enforce lot-to-auction integrity and unique `(auction_id, lot_number)`; retain tier-to-auction integrity and unique `(auction_id, starts_at_amount)`. Preserve the lot's auction-scoped leader references and closing state. |
+| `auction_registrations` | Retain IDs, readiness, terms, counts and decisions. Enforce one `(auction_id, bidder_profile_id)` registration and bind its user to the profile's user; retain an `(auction_id, id)` referenced key where needed for same-auction foreign keys. Reconcile stored winning counts with authoritative lot outcomes under the existing invariant rather than silently recomputing historical facts. |
+| `bids`, `bid_attempts`, `bid_idempotency_keys`, `proxy_bid_maximums` | Retain IDs, amounts, decisions, response payloads and expiry. Retain auction/lot/registration relationships and check redundant bidder profile/user against the registration. Preserve uniqueness of `(auction_id, lot_id, auction_registration_id, idempotency_key)` for both accepted bids and retained idempotency claims and `(auction_id, lot_id, auction_registration_id)` for proxy maximums. Preserve prior/resulting leader relationships to that auction and verify replay before and after cutover. Do not collapse historical rejected attempts. |
+| `proof_uploads`, `proof_upload_intents`, `deposit_reviews` | Retain IDs, status, object references and review history; preserve unique proof reference and match each row's registration and profile. Bind a completed intent, linked review and supersession to the appropriate registration as well as auction. Check existing records before enforcing stronger constraints; investigate discrepancies with the owner. Preserve private object keys and coordinate outstanding signed uploads/views at cutover. |
+| `audit_events`, `email_outbox`, `broadcast_outbox` | Retain event IDs, attribution, request IDs, payloads, timestamps, states and applicable resource relationships. Keep unique non-null dedupe keys and replay compatibility with existing key generation, including tenant-bearing historical keys; nullable keys remain nullable unless deliberately reviewed. Do not rewrite payloads or erase historical context without a preservation decision. Inspect and reconcile pending and processing work before resuming workers. |
+| Settlement configuration, invoices, lines, counters and jobs | Although settlement is paused, preserve records, snapshots, approvals, immutability, job lease/state and relationships. Retain unique invoice number, one invoice per registration, line number and lot uniqueness per invoice, and one counter per invoice year. Validate the next counter against issued numbers without reassigning them; reconcile queued invoice mail and retry state. |
+| `tenant_test_records`, `schema_migrations` | Replace the tenant-only test fixture with tests of actual target protections; do not treat test data as client data or merge it. Preserve applied migration versions and checksums, including the runner's explicitly enumerated correction handling, and test the existing history before applying appended migrations. |
+
+These mappings require more than removing `tenant_id` from keys. For example, migration 010's
+proof-to-registration and proof-to-profile foreign keys independently establish membership in a
+tenant, but do not themselves prove that the profile is the registration's profile; migration 041's
+proof link is auction-scoped, not registration-scoped. Any stronger target constraint requires a
+preflight consistency check and a deliberate disposition for historical exceptions. Similarly,
+the old composite primary keys do not establish globally unique IDs across multiple tenants. Check
+for duplicates before creating target unique keys even though UUID generation makes collisions
+unlikely. No cross-client consolidation is authorized by these checks.
+
+For a synthetic migration rehearsal, capture a pre-cutover manifest containing table counts,
+stable identifiers and relationship checks, migration checksums, active grants and function
+signatures, plus outbox and job state counts. Compare it to the post-cutover database without
+printing personal data, proof keys, sensitive payloads or credentials. Check configured host and
+private storage access separately. In addition to negative authorization and integrity tests,
+replay retained accepted and rejected bid requests, exercise close and retry behavior, and prove
+that a failed migration leaves its transaction and migration metadata unchanged. Restore the backup
+to a separate synthetic environment with the compatible code, verify roles, policies and object
+references, and record the restore and forward-fix exercise. These are acceptance checks for a
+future implementation, not results of this source review.
+
+#### Synthetic catalog observation, 2026-11-25
+
+An isolated PostgreSQL 16 container applied migrations 001–074 and passed the existing role
+verification. Catalog inspection found that all 28 public tables were owned by the migrator;
+the worker had no effective SELECT, INSERT, UPDATE or DELETE on those tables. The 23 tables with
+forced RLS included the tenant-scoped business and test tables; `tenant_domains` had RLS enabled
+but not forced, and `users`, `auth_identities`, `tenants` and `schema_migrations` had no RLS.
+The only observed membership involving an AuctionPro role was the system-function role granted
+to the migrator. These are observations of this fresh legacy schema, not proof that all grants or
+operations satisfy the target.
+
+The catalog showed 53 public-schema security-definer functions: 46 owned by the no-login
+`auctionpro_system_functions` role and seven by the login-capable `auctionpro_migrator` role,
+including `place_bid`, its inner functions and the `close_lot` wrapper. All 53 recorded
+`search_path=public, pg_temp`. This ownership does not meet the project's no-login owner rule for
+security-definer functions; changing owners requires reviewing the functions' effective privileges,
+RLS behavior, call chains and transaction tests, not a mechanical ownership change. The catalog also
+showed `PUBLIC` execute on `queue_outbid_email_from_bid()` (a trigger function) and
+`auction_increment_for_amount(uuid,numeric,numeric)`, despite revokes appearing in the migration
+source. Review why the effective ACL differs and the practical exposure; preserve necessary internal
+calls while removing unintended execution. These findings are not evidence of exploitation.
+
+The effective policies confirmed migration 008's tenant-only app rules for profiles and registrations,
+and the proof-intent update `WITH CHECK` did not repeat old-row ownership. Existing focused legacy
+tests covered bids, outbox, closing and proof, but do not establish the tenant-free replacement.
+The exact replacement privileges and the complete policy/function catalog comparison remain open.
+
 ---
 
 ### 2. Design Principles

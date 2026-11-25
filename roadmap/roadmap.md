@@ -138,6 +138,25 @@ inspection criteria, wrapper and worker contracts, and existing proof object-key
 is not a live catalog audit: exact replacement rules and effective privileges still need verification
 on a synthetic database, and Task 3 remains active.
 
+**Further Task 3 mapping:** The transition design now maps each existing data group to proposed
+tenant-free keys and preservation checks, including composite identity consistency, historical
+outbox deduplication, proof object references, invoice counters and migration metadata. It records
+a synthetic reconciliation and restore rehearsal; these are planned checks, not completed results.
+Local catalog inspection could not run: the default PostgreSQL socket had no server, Docker socket
+access was denied, and the installed PostgreSQL package lacked server binaries. No existing database
+was changed. Effective catalog inspection and exact policy/grant design remain open.
+
+**Synthetic catalog review, 2026-11-25:** With user authorization, a new disposable PostgreSQL 16
+container applied migrations 001–074 and passed `db:verify:roles`. The [database design](../docs/architecture/database-and-rls.md#synthetic-catalog-observation-2026-11-25)
+records observed ownership, RLS and execute grants. Seven security-definer functions, including bid
+and close wrappers, are owned by the login-capable migrator, and two functions retain `PUBLIC`
+execute despite source revokes. Review and correct these against the no-login-owner and least-privilege
+requirements during the transition; function behavior and safe ownership changes are not yet verified.
+Focused legacy bid, outbox and closing checks passed; proof tests initially had four setup failures
+because `API_DATABASE_URL` was missing, then all eight proof tests passed when it was set. These
+checks do not verify the tenant-free target. Complete the effective privilege review, replacement
+design and recovery plan before advancing Task 3.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
