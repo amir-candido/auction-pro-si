@@ -470,6 +470,96 @@ dropping tenant-bearing constraints. Inspect expression indexes, deferred/nullab
 triggers and conflict targets alongside function bodies and API callers. No trigger behavior or
 replacement constraint was exercised by this catalog inventory.
 
+#### Relationship and caller review, 2026-11-25
+
+This is a source-level review of the named migrations, not a complete effective-catalog inventory.
+For each relationship, compare the final catalog definition, validation state, delete/update action,
+nullability and dependent indexes with the intended replacement before authoring a migration.
+
+| Source relationship | Meaning to preserve and specific gap to check |
+| --- | --- |
+| Lots → auction (005); lot current/final registration → same auction, current/final profile → profile (008) | Retain auction-scoped registration references. The independent profile references do not prove the profile belongs to the associated registration. Check leader and winner pairs, including legitimately null values and lifecycle states, before deciding how to enforce consistency. |
+| Registration → auction and profile; registration → user (008) | Both referenced records must exist, but the separate keys do not establish that the registration user owns that profile. Preflight this equality and enforce the reviewed identity relationship. |
+| Bids → lot and registration in auction; previous/resulting leader → registration in auction; bid → profile and user (015) | Preserve each auction relationship and optional previous leader. Independent profile/user references do not tie the submitting identity to its registration. Test cross-auction and mismatched-identity writes; retain historical leader semantics. |
+| Attempts → lot and optionally registration/profile/user (015) | Failed attempts can lack an identity or registration. Preserve legitimate partial evidence; validate consistency when related identifiers are present without requiring every rejected attempt to resolve a bidder. |
+| Idempotency → lot and registration in auction, bid and attempt by tenant and ID (015) | Existing bid/attempt links do not themselves bind the linked row to the same lot and registration. Check linked result, key and identity consistency before selecting a constraint or transactional enforcement; preserve valid nullable links and replay payloads. |
+| Proxy maximum → auction, lot, registration, profile and user (038) | Preserve lot/registration uniqueness and same-auction links; independently validate profile/user match registration and preserve the priority index and conflict target. |
+| Proof upload, intent and review → registration in auction and separate profile; supersession, intent completion and review → proof in auction (010, 041) | Same auction is weaker than same registration/profile. Check each linked proof and supersession against the registration, including pending and expired intents, before enforcing stronger relationships. Preserve legitimate null links and the completion-state check. |
+| Email outbox → auction, lot, profile and registration (022); broadcast → auction and lot (054); audit → auction and lot (005) | Retain permitted nullable references and same-auction lot links. For email check whether independently referenced registration and profile describe the same recipient when present; do not infer that arbitrary historical payloads are safe to rewrite. Audit may legitimately omit resource identifiers. |
+| Invoice → auction and registration; line → invoice and lot in auction; email → invoice by tenant and ID (061) | Same-auction line links do not prove that the lot belongs to the invoice's winner; check against retained outcomes and settlement rules before stronger enforcement. Check email/invoice and auction consistency when linked. Preserve financial snapshots, per-invoice line/lot uniqueness and counter continuity. |
+| Settlement configuration, job and increment tier → auction (047, 060, 062) | Preserve their auction references and respective unique keys, including the settlement job enqueue conflict target; preserve lifecycle and terminal records. |
+
+PostgreSQL's default `MATCH SIMPLE` permits a composite foreign key to be skipped when any
+component is null; a new composite key, `MATCH FULL`, or `NOT NULL` can change valid historical
+cases. Test null and partial-null cases per relationship and inspect effective catalog flags rather
+than assuming every source definition survived unchanged. Preflight discrepancies are stops for
+the affected dataset, not permission to silently repair history. Inventory all remaining constraints,
+expression/partial indexes, conflict targets, triggers and dynamic SQL on the actual source version;
+verify uniqueness and lookup/claim performance after removing the tenant prefix.
+
+The following caller chains add concrete dependencies to the earlier function inventory:
+
+| Entry and chain | Privilege and behavior to verify |
+| --- | --- |
+| API `bid-placement.ts` → `place_bid` → `place_bid_without_broadcast` → `place_bid_decide` → readiness and increment helpers; bid insert → outbid trigger → increment and email queue | Record effective user and RLS at every definer/invoker transition; app gets only the reviewed outer entry, each nested owner needs precisely its required execute/table rights, and audit, email and broadcast must roll back with the bid. Migration 048 rewrites both decision and trigger helper calls. |
+| Worker → `close_lot` → `close_lot_without_broadcast` → readiness and email queue, plus broadcast enqueue | Reassigning wrapper ownership changes the invoker inner function's rights. Verify worker denial on inner functions and tables, nested owner rights, transactional outcomes and independent lot commits. |
+| Staff registration decision and limit APIs → `recalculate_registration_readiness` | This is also directly app-executable, not just an internal bid/close helper. Trace its row updates and all authorized staff paths before restricting it; deny arbitrary bidder or unrelated-registration recalculation and preserve the enclosing transaction and audit. |
+| Staff invoice API → `approve_invoice` / `approve_invoices_for_auction` → `queue_invoice_winner_email` → generic email queue; `void_invoice` → cancellation | Preserve permission checks and atomic invoice/outbox behavior while narrowing generic enqueue. Settlement processing also calls the generic queue (069); test worker and staff paths, dedupe and void races, including nested execute rights. |
+
+These named chains do not prove absence of other callers: enumerate runtime SQL, triggers, extension
+and dynamic calls, external clients and tests; compare effective function signatures, ownership,
+membership and `has_function_privilege` for PUBLIC, app, worker and each definer owner. Exercise
+actual nested execution, not only ACL inspection. Treat direct shared-role SQL and forged custom
+settings as within the verification threat model; no setting authenticates its own value.
+
+#### Implementation verification plan
+
+These are future gates, not results. Record migration and application versions, exact fixtures,
+commands, role, expected and observed results, failures and redacted evidence for each run. A missing
+test or unexamined effective grant is a gap, not a pass.
+
+1. **Inventory and verifier.** On a fresh PostgreSQL 16 synthetic installation and each supported
+   source version, snapshot `pg_constraint`, `pg_index`, `pg_trigger`, `pg_proc`, `pg_policy`,
+   table and column ACLs, schema and sequence ACLs, default ACLs and role memberships. Include
+   referenced column order, expressions, validation/deferral and function owner/security/search
+   path. Compare against an explicit expected object and permission manifest. Seed a deliberately
+   missing object, unintended PUBLIC/column grant and login-capable definer owner in disposable
+   negative fixtures; the replacement verifier must fail for each and must not discover protected
+   objects solely by `tenant_id`.
+2. **Identity and transaction context.** With distinct synthetic users, active/revoked staff roles
+   and bidder profiles, test public, bidder, staff and worker operations separately. Deny absent,
+   malformed, forged and wrong-actor context, inactive users and insufficient/revoked permission;
+   test another bidder's registration and proof. Verify trusted server identity mapping and credential
+   isolation, and separately show the limits of an arbitrary SQL client using the shared role.
+   On a reused physical connection test commit, rollback, an exception caught by an outer transaction,
+   nested worker calls and a second transaction: no prior actor, user, request or worker context may
+   confer authority or wrong audit attribution. Check old/new row ownership on updates.
+3. **Relationship and privileges.** For every row in the relationship review create valid, wrong
+   auction, wrong registration/profile/user, missing target and relevant nullable fixtures; assert
+   the intended database constraint or transaction rejects inconsistent writes and accepts legitimate
+   historical cases. Test app/worker/PUBLIC direct table, column and function access, including
+   generic enqueue, inner bid/close functions and trigger creation; test intended nested chains as
+   their real roles. Confirm each no-login owner, safe search path and no runtime role membership.
+4. **Critical transactions and workers.** Run accepted/rejected bid, different-amount idempotency
+   replay, concurrent same-lot and same-bidder limit tests, deadline/soft-close races and close retry;
+   inspect persisted state, audit and outboxes after commit and injected rollback. Exercise proof
+   ownership, completion and review, settlement immutability and invoice queue/void. Pause an old
+   claim, recover and re-claim, then prove its late completion fails; exercise retries, restarts,
+   bounded claims and at-least-once external delivery separately for email and broadcast.
+5. **Migration and recovery.** Run the complete historical chain plus appended migrations and a
+   new single-installation seed; compare a redacted pre/post manifest, replay retained requests and
+   dedupe keys, verify proof-object access and inject a migration failure to check transaction and
+   metadata rollback. Restore a pre-cutover synthetic backup with matching old code and roles; run
+   authorization and critical transaction checks. Separately rehearse the selected forward fix after
+   simulated post-cutover writes and external effects. Record unreconciled discrepancies and signed
+   access/worker disposition before release. Existing databases and deployed AWS are outside this
+   review's authorization.
+
+Completion requires the remaining catalog and indirect-caller inventory and a concrete mapping of
+each operation to its intended entry point, principal, effective owner, privileges, row checks and
+test. Select exact replacement policies and context mechanism after these checks; the contracts above
+are not implemented controls, and a synthetic cutover/restore has not been rehearsed.
+
 #### Cutover and recovery execution design
 
 The following gates define the intended execution order for a future implementation. They do not

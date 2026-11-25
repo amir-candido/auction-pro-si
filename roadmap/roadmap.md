@@ -209,6 +209,17 @@ full chain remains a fresh-build requirement. Composite keys and indirect caller
 individual implementation review and tests. Task 3 remains active; this was catalog inspection,
 not target verification.
 
+**Task 3 relationship and verification follow-up:** The [source review and verification plan](../docs/architecture/database-and-rls.md#relationship-and-caller-review-2026-11-25)
+identify individual auction, registration, bidder, bid, proof, outbox and invoice relationships,
+including existing same-auction links that do not establish same-registration consistency. Named
+bid, close, readiness and invoice caller chains now have role and transaction checks, and the plan
+specifies negative verifier, context reuse, relationship, privilege, transaction and recovery tests.
+These are design requirements, not implemented or passed replacement tests. Docker socket access was
+denied in this session, so the previously running container's status could not be determined; no
+database was used or changed. Task 3 remains active: complete the effective per-operation and indirect
+caller matrix, exact replacement policies and context mechanism, and synthetic cutover/restore
+rehearsal before considering its outcome complete. Deployed AWS verification remains user-operated.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
