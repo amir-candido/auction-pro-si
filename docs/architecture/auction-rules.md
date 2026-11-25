@@ -2,6 +2,11 @@
 
 # AuctionPro Native Auction Engine Rules
 
+**Transition:** References to tenant entities, identifiers, context, authorization and isolation in
+this document describe the legacy model, not the approved tenant-free target. Auction rules remain
+subject to review without those assumptions; preserve existing controls until verified replacements
+are in place. See the [architecture overview](../Architecture.md#proposed-application-boundaries).
+
 ### Timed Online Auction Rules for the product
 
 **Product Name:** AuctionPro  

@@ -1,6 +1,11 @@
 # AuctionPro Architecture
 
-This overview links the deployment direction, proposed SSE design, database and isolation design, auction engine rules, and bid and close transaction specifications. The detailed sections are the reference points for their respective subjects: database and isolation, product behavior, and bid and close transactions. The roadmap owns current work and verification status. Implementation, approvals and reconciliation remain tracked separately.
+This overview links the deployment direction, proposed SSE design, database and isolation design, auction engine rules, and bid and close transaction specifications. The roadmap owns current work and verification status. Implementation, approvals and reconciliation remain tracked separately.
+
+**Transition in progress:** The target is one installation and database per client without a tenant
+model. The implementation and detailed specifications still contain tenant assumptions and have not
+yet been reconciled with that target. Existing controls remain in force until reviewed replacements
+are designed and implemented. Follow the [roadmap](../roadmap/roadmap.md) for this work.
 
 ## How to use this document
 
@@ -18,7 +23,7 @@ same review as other design details.
 | Material | How to use it |
 | --- | --- |
 | Agreed deployment direction | The single-instance direction records the user’s agreement to the high-level topology; its detailed design and production use still require review. |
-| Detailed database, engine and transaction sections | Reference specifications for their named subjects; unresolved differences and detailed decisions require human review. |
+| Detailed database, engine and transaction sections | Reference specifications for their named subjects; tenant-specific material describes the legacy model and is being reconciled. Other unresolved differences and detailed decisions require human review. |
 | SSE live-update direction | SSE hints, HTTP snapshots and ordered delivery checkpoints are agreed directions; the detailed protocol, implementation and verification require review. Other explicitly identified proposals remain candidates for review. |
 | SQL, queries, pseudocode and examples | Illustrations of the accompanying design, subject to correctness, implementation and deployment review. |
 | Roadmap and linked evidence | Source for task order, observed implementation and verification status, and release checks; release acceptance is recorded separately. |
@@ -108,13 +113,12 @@ proposal remains separate from this design.
 
 ### Decision and historical context
 
-AuctionPro is a single-tenant auction web app. The user agreed on a provider-operated EC2 instance
-and separate PostgreSQL database per client, with one tenant provisioned in each installation.
+AuctionPro is an auction web app with a provider-operated installation and separate PostgreSQL
+database per client. Each installation serves one auction business without a tenant model.
 This replaces the former ADR-001 deployment topology (CloudFront/S3, API Gateway, Lambda, RDS,
 RDS Proxy and EventBridge scheduling) for these installations only, including its prohibition on
-separate client databases. Tenant isolation remains required. The former ADR's
-product, authentication, transaction, RLS, audit, privacy, observability and scope requirements
-remain applicable in AGENTS.md and the relevant canonical specifications. A deployment plan for this
+separate client databases. Product, authentication, transaction, audit, privacy, observability and
+scope requirements remain applicable subject to the ongoing design reconciliation. A deployment plan for this
 repository still requires approval. The production WAF and edge-security posture remains
 unresolved; it must be addressed in infrastructure and security review.
 
@@ -131,12 +135,32 @@ and client-owned domains. The exact domain onboarding, DNS, certificate and trus
 arrangements remain open for review. The provider will personally provide support. Clients should
 be able to export their data, but the export design and subsequent retention are deferred.
 
-The single-customer deployment retains the existing database model. Keep
-tenant IDs, RLS, tenant-aware keys, application authorization, audit and the existing transaction
-boundaries. Provision one tenant per installation and simplify tenant selection only after its
-identity, membership and host-resolution design is reviewed. Isolation between customers must also
-be enforced through separately scoped infrastructure, credentials, access and data storage; a
-separate EC2 instance alone is not a complete isolation boundary.
+The target database and application have no tenant IDs, tenant selection or tenant resolution.
+Replacement staff authorization, bidder ownership, privacy, audit, worker privileges and transaction
+boundaries need design and review before the existing controls are removed. Isolation between
+customers must be enforced through separately scoped infrastructure, credentials, access and data
+storage; a separate EC2 instance alone is not a complete isolation boundary.
+
+### Proposed application boundaries
+
+Each installation has its own configuration for branding, trusted hosts and operational settings.
+Trusted-host validation remains a security requirement, but the host does not select an auction
+business. Staff authenticate as individual users; an active installation-wide staff role determines
+their permissions. Bidder identity resolves to that bidder's profile and registrations. Every
+private registration or proof operation must verify ownership or the staff permission needed for
+that operation. Public catalogue access exposes only public auction and lot data.
+
+PostgreSQL remains authoritative for auction state and audit. Application, migration and worker
+roles remain separate; workers receive only the access necessary for their functions. Bid placement
+and closing remain transactional database operations with their existing concurrency, idempotency,
+deadline and audit guarantees. Removing a tenant identifier does not by itself decide whether a
+particular table needs another database policy; review the data and access path before changing its
+protection. Development setup must support building a database from scratch. No existing database
+is authorized for deletion by this direction.
+
+This is a target for review, not evidence that the current implementation enforces it. Detailed
+identity, sessions, authorization, schema, migration, proof access, worker privileges and transaction
+designs must be reconciled before protected behavior changes.
 
 ### Deployment topology
 
@@ -157,7 +181,7 @@ an instance role is not a per-container security boundary. Supply credentials se
 embed them in images, logs, repositories or public configuration.
 
 The proposed network does not assume a NAT gateway, interface endpoints, RDS Proxy or API Gateway.
-Verify outbound service access, DNS, tenant host trust, TLS, Cognito callbacks, CORS, S3 presigning
+Verify outbound service access, DNS, trusted hosts, TLS, Cognito callbacks, CORS, S3 presigning
 and SES for the actual design. SSE is the selected live-update transport, with HTTP snapshots on
 initial load, hints, reconnect and explicit recovery; periodic client polling and WebSockets are not
 part of the target design. Scheduled server-side workers remain necessary. Review and verify authorization, disconnect behavior, delivery health and
@@ -225,7 +249,7 @@ and independent of moving the database to RDS. Do not treat either as an automat
 
 Before any client or real data: approve architecture and account/region, isolation, domains,
 credentials, recovery targets and support ownership; review infrastructure, auth, role and worker
-changes; complete tenant-sensitive and auction-critical tests; demonstrate clean installation,
+changes; complete authorization-sensitive and auction-critical tests; demonstrate clean installation,
 backup/restore and upgrade; verify staff and bidder journeys and SES delivery; load-test the chosen
 size; and complete the existing database migration review and production sign-off gates. All AWS
 commands remain user-operated unless explicitly authorized in the current session under AGENTS.md.

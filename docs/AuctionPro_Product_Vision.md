@@ -42,9 +42,9 @@ and lot outcomes. When a bid cannot safely be accepted, the reason should be und
 ## Operating model
 
 Each client has a separate provider-operated installation and database for its own staff, bidders,
-auctions and data. Existing tenant-aware authorization, database isolation and audit controls remain
-important safeguards within each installation. Provider access to client data must be controlled
-and auditable.
+auctions and data. Each installation serves one auction business without a tenant model. Staff and
+bidder authorization, private data protection and auditability remain essential. Provider access to
+client data must be controlled and auditable.
 
 The architecture direction and its outstanding decisions are recorded in [Architecture.md](Architecture.md). This vision does not
 approve infrastructure, establish service guarantees or imply readiness for real client data.

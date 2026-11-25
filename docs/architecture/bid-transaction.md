@@ -2,6 +2,12 @@
 
 # AuctionPro `place_bid(...)` Transaction Specification
 
+**Transition:** Tenant identifiers and context in this specification and its examples describe the
+legacy implementation, including its existing idempotency boundary. They are not requirements of
+the tenant-free target. Review the replacement boundary and transaction design before changing
+implementation; retain bid correctness, authorization, audit and concurrency guarantees. See the
+[architecture overview](../Architecture.md#proposed-application-boundaries).
+
 **Status:** Proposed detailed transaction design; reconciliation and review remain open.  
 **Original document:** AuctionPro `place_bid(...)` Transaction Specification  
 **Rewritten date:** July 1, 2026  

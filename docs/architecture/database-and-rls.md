@@ -2,6 +2,12 @@
 
 # AuctionPro Database Schema and RLS Design
 
+**Transition:** Tenant tables, identifiers, policies, keys and context in this document describe the
+legacy implementation and are not requirements of the tenant-free target. Do not apply these
+examples to a new design without the reviewed replacement described in the
+[architecture overview](../Architecture.md#proposed-application-boundaries). Existing controls
+remain in force until their replacements are implemented and verified.
+
 **Status:** Proposed detailed schema and isolation design; reconciliation and review remain open.  
 **Original document:** Database Schema and RLS Design  
 **Rewritten date:** July 1, 2026  
@@ -16,9 +22,9 @@
 
 ### 1. Executive Decision
 
-Each single-tenant AuctionPro installation has its own PostgreSQL database and provisions one
-tenant. The existing schema retains tenant-aware keys, RLS and worker controls; the separate-client
-deployment does not authorize removing them.
+Each client installation has its own PostgreSQL database. The existing implementation provisions
+one tenant and retains tenant-aware keys, RLS and worker controls during the transition. The target
+removes the tenant model after replacement boundaries are reviewed and verified.
 
 Tenant isolation will be enforced with:
 

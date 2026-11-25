@@ -6,6 +6,11 @@ truth for current delivery status, completed prompts, deployed resources, or the
 
 Before work, read `roadmap/roadmap.md`. It is the single ordered plan for milestones, tasks, current work, and known gaps. Read supporting specifications and evidence selectively when relevant.
 
+The approved target removes the tenant model. Tenant-specific requirements and examples in the
+detailed specifications describe the legacy implementation until reconciled; they do not override
+the target direction. Existing controls must remain effective until reviewed replacements are in
+place. Other auction correctness, privacy, audit and transaction requirements continue to apply.
+
 Read large canonical documents surgically: search for relevant sections and avoid broad dumps unless the task requires them. Review-only work should be especially conservative with context.
 
 Use one primary mode for each task: **Understand** (inspect and explain), **Build** (add a bounded capability), **Improve** (preserve behavior while improving structure), or **Sweep** (resolve a defined group of gaps). State the outcome, limits and checks in the roadmap for current work. Necessary small fixes may accompany the task; record unrelated work for later. Demonstrate user-visible behavior where possible and distinguish implemented, verified and accepted work. Keep the roadmap concise; link durable evidence rather than duplicating it. Do not create separate task or workflow documents by default.
@@ -21,13 +26,13 @@ Use one primary mode for each task: **Understand** (inspect and explain), **Buil
 
 AI coding agents may help implement AuctionPro, but they must work within the project’s product, architecture, database, security, and delivery constraints.
 
-AuctionPro is a single-tenant web application for timed online auctions. Each client has a
-provider-operated installation with its own instance and database. The existing data model retains
-tenant identifiers and isolation controls; one tenant is provisioned per installation. AuctionPro
+AuctionPro is a web application for timed online auctions. Each client has a separate
+provider-operated installation and database. The target has no tenant model; the existing
+implementation retains tenant controls during the reviewed transition in the roadmap. AuctionPro
 prioritizes:
 
 - auction correctness;
-- tenant isolation;
+- client data protection and authorization;
 - bidder readiness;
 - proof/deposit review;
 - winning-lot limits;
@@ -56,7 +61,7 @@ These rules apply to every AI-generated change.
 2. **Do not move beyond the requested task without explicit instruction.**
 3. **Do not change architecture decisions without approval.**
 4. **Do not bypass PostgreSQL Row-Level Security.**
-5. **Do not trust `tenant_id` from untrusted client input.**
+5. **Do not trust client-supplied identity or authorization claims.**
 6. **Do not add out-of-scope features.**
 7. **Do not move bid-engine rules into API handlers.**
 8. **Do not send email inside bid or close transactions.**
@@ -64,7 +69,7 @@ These rules apply to every AI-generated change.
 10. **Do not create broad system-worker permissions.**
 11. **Do not weaken auditability.**
 12. **Do not invent tables or concepts that contradict the canonical specification.**
-13. **Add or update tests for every tenant-sensitive or auction-critical change.**
+13. **Add or update tests for every authorization-sensitive or auction-critical change.**
 14. **Stop and ask for review when touching high-risk areas.**
 15. **Deployed AWS verification is user-operated by default.**
 
@@ -137,7 +142,6 @@ approved architecture choices without explicit approval.
 
 PostgreSQL owns durable auction state, including:
 
-- tenants;
 - auctions;
 - lots;
 - accepted bids;
@@ -212,79 +216,18 @@ When creating files, place them in the appropriate app/package/infra/docs area.
 
 ---
 
-# 8. Tenant Isolation Rules
+# 8. Installation and data protection rules
 
-Each installation serves one client. Existing tenant isolation remains a required defense: retain
-tenant context, authorization, RLS and tenant-aware data boundaries unless separately reviewed.
+Each installation serves one client; the target has no tenant model. Keep client infrastructure,
+credentials, access and storage appropriately separated. Validate trusted hosts without using the
+host to select a business. Authenticate each user and authorize every private operation against
+active staff permissions or bidder ownership as appropriate. Never trust client-supplied identity
+or authorization claims.
 
-Every tenant-owned table must include:
-
-```sql
-tenant_id uuid not null
-```
-
-Tenant-owned business data must be protected by:
-
-1. application authorization; and
-2. PostgreSQL Row-Level Security.
-
-## 8.1 Never trust tenant IDs from the client
-
-Do not trust `tenant_id` from:
-
-- bidder request body;
-- public frontend state;
-- hidden form fields;
-- query strings;
-- local storage;
-- unverified client input.
-
-## 8.2 Public bidder/catalogue tenant resolution
-
-The existing public tenant resolution uses the host/subdomain, for example:
-
-```text
-{tenantSlug}.auction-pro.io -> tenant_id
-```
-
-## 8.3 Staff tenant resolution
-
-The existing staff flow uses explicit selected tenant context and validates it against active staff
-membership. Single-client domain and selection changes require identity and authorization review.
-
-Valid pattern:
-
-```text
-JWT staff identity
-+
-selected tenant context
-+
-Postgres active staff_membership
-=
-authorized tenant action
-```
-
-Invalid pattern:
-
-```text
-Trust tenant_id from request body without membership verification.
-```
-
-## 8.4 RLS context
-
-Tenant-scoped transactions must use `SET LOCAL`:
-
-```sql
-begin;
-set local app.current_tenant_id = '<tenant-id>';
-set local app.current_actor_user_id = '<user-id>';
-set local app.current_actor_type = '<bidder|staff_user|support_operator|system>';
-set local app.current_request_id = '<request-id>';
--- tenant-scoped work
-commit;
-```
-
-Use `SET LOCAL`, not `SET`, because pooled connections may be reused.
+The existing application still relies on tenant context and database policies. Do not bypass or
+remove those controls until their replacements are reviewed, implemented and tested. Review any
+resource-level database policies and preserve narrow worker privileges. Where transaction context
+is required, use `SET LOCAL` so pooled connections cannot retain it after the transaction.
 
 ---
 
@@ -294,7 +237,7 @@ Cognito proves identity only.
 
 Cognito does not prove:
 
-- tenant access;
+- installation access;
 - staff role;
 - bidder auction registration;
 - deposit approval;
@@ -328,8 +271,7 @@ Staff actions require:
 ```text
 authenticated staff identity
 active user
-selected tenant
-active staff_membership
+active installation-wide staff access
 required role/permission
 ```
 
@@ -340,7 +282,7 @@ Bidder actions require:
 ```text
 authenticated bidder identity
 active user
-tenant-specific bidder profile
+bidder profile owned by the authenticated user
 auction-specific registration
 registration/readiness/deposit/proof/limit checks where relevant
 ```
@@ -355,7 +297,7 @@ A bidder profile alone does not grant permission to bid.
 
 Runtime application roles must not:
 
-- own tenant tables;
+- own protected application tables;
 - bypass RLS;
 - use table-owner privileges;
 - have broad direct access to worker-only functions.
@@ -376,7 +318,7 @@ All schema changes must be migrations.
 Migrations must be reviewed carefully when they affect:
 
 - RLS policies;
-- tenant-owned tables;
+- protected application tables;
 - bid placement;
 - lot closing;
 - idempotency;
@@ -385,16 +327,10 @@ Migrations must be reviewed carefully when they affect:
 - audit events;
 - worker permissions.
 
-## 10.3 Tenant-aware keys
+## 10.3 Referential integrity
 
-Prefer tenant-aware keys and foreign keys for tenant-owned data.
-
-Example:
-
-```sql
-foreign key (tenant_id, auction_id)
-references auctions (tenant_id, id)
-```
+Use explicit primary, unique and foreign keys to enforce resource relationships and ownership.
+Review changes to existing keys together with authorization and transaction boundaries.
 
 ## 10.4 Naming clarity
 
@@ -432,12 +368,11 @@ POST /auctions/{auctionId}/lots/{lotId}/bids
 The API handler may:
 
 - authenticate;
-- resolve tenant;
 - authorize;
 - validate request shape;
 - assign request ID;
 - open database transaction;
-- set RLS context;
+- set any required transaction-local authorization context;
 - call `place_bid(...)`;
 - commit or roll back;
 - return response JSON.
@@ -480,10 +415,10 @@ The database function `place_bid(...)` owns:
 
 Every bid request must include an idempotency key.
 
-Canonical idempotency boundary:
+Target idempotency boundary after the reviewed tenant removal:
 
 ```text
-tenant_id + auction_id + lot_id + auction_registration_id + idempotency_key
+auction_id + lot_id + auction_registration_id + idempotency_key
 ```
 
 Duplicate request must not:
@@ -558,7 +493,7 @@ During finalizing:
 
 ## 12.3 Worker permissions
 
-Workers must not receive broad tenant table access.
+Workers must not receive broad application table access.
 
 Use narrow approved functions such as:
 
@@ -573,7 +508,7 @@ If implementing `SECURITY DEFINER` functions:
 - owner must be no-login;
 - function must be narrow;
 - search path must be safe;
-- function must not expose arbitrary tenant rows;
+- function must not expose arbitrary private rows;
 - request API roles must not execute worker-only functions.
 
 ---
@@ -626,7 +561,7 @@ CloudWatch logs are not a substitute for audit history.
 
 Important actions must write audit events, including:
 
-- tenant creation/status change;
+- installation configuration changes where consequential;
 - staff invitation/role change/removal;
 - auction creation/publication/status change;
 - lot creation/edit/publication/withdrawal;
@@ -651,7 +586,6 @@ Important actions must write audit events, including:
 Audit records should include:
 
 ```text
-tenant_id
 auction_id where applicable
 lot_id where applicable
 bidder_profile_id where applicable
@@ -696,13 +630,14 @@ Private proof documents must use:
 - presigned staff-view URLs;
 - file size limits;
 - allowed MIME types;
-- tenant/auction/registration key prefixing;
+- installation-scoped storage and auction/registration key prefixing;
 - metadata stored in Postgres;
 - audit events where required.
 
 Bidders must not read other bidders’ proof documents.
 
-Tenant staff must not read other tenants’ proof documents.
+Staff must have the required permission to view proof documents. Separate installations must not
+have access to one another's proof documents.
 
 ---
 
@@ -727,11 +662,10 @@ Use the applicable categories:
 
 Maintain tests proving:
 
-- cross-tenant reads fail;
-- cross-tenant writes fail;
-- missing tenant context fails safely;
-- `SET LOCAL` context resets;
-- staff cannot access another tenant;
+- client installation resources are appropriately isolated;
+- absent or invalid authorization fails safely;
+- any transaction-local context resets;
+- inactive or insufficiently privileged staff are denied;
 - bidder cannot access another bidder registration;
 - bidder cannot upload/read proof for another registration;
 - valid bid is accepted;
@@ -748,7 +682,7 @@ Maintain tests proving:
 - close worker retries safely;
 - stuck finalizing lot is visible;
 - email failure does not change auction outcome;
-- proof document access is tenant-safe.
+- proof document access respects ownership and staff permissions.
 
 ---
 
@@ -762,7 +696,6 @@ Recommended fields:
 request_id
 process_invocation_id
 environment
-tenant_id where safe
 auction_id where relevant
 lot_id where relevant
 user_id where safe
@@ -805,7 +738,7 @@ Identify:
 Which vertical slice does this support?
 Which files should change?
 Which database tables/functions are affected?
-Which tenant/RLS rules apply?
+Which authorization, data-protection and RLS rules apply?
 Which tests are required?
 Which stop conditions could be triggered?
 ```
@@ -903,13 +836,13 @@ Rule numbers (§2) are cross-referenced where applicable.
 | High-risk area | Stop condition (stop if...) | Golden Rule |
 |---|---|---|
 | RLS policies | RLS bypass for convenience | #4 |
-| Tenant context | tenant context trusted from untrusted client input | #5 |
+| Authorization | client-supplied identity or permissions trusted without verification | #5 |
 | `place_bid(...)` / bid engine | bid engine rules moved into API handlers; accepted bid state updated outside the transaction boundary | #7 |
 | Bid idempotency logic | duplicate idempotency key can create duplicate accepted bid | #7 |
 | Winning-lot count logic | winning-lot counts updated outside the transaction boundary | #7 |
 | Winning-lot limit enforcement | same bidder can exceed winning-lot limit through concurrency | #7 |
 | `close_lot(...)` / `close_due_lots(...)` | lot appears bid-accepting after effective close time; close worker can close the same lot twice | — |
-| Worker permissions / `SECURITY DEFINER` functions | broad worker access to tenant tables | #10 |
+| Worker permissions / `SECURITY DEFINER` functions | broad worker access to application tables | #10 |
 | Proof document access | proof documents publicly accessible | #9 |
 | Proof/payment logging | sensitive proof/payment data logged | #9 |
 | Email outbox | email sending inside bid/close transaction | #8 |
@@ -940,7 +873,7 @@ AuctionPro should be optimized for:
 
 ```text
 correctness
-tenant isolation
+client data protection
 auditability
 operational visibility
 scope discipline

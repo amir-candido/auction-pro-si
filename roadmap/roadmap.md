@@ -2,13 +2,97 @@
 
 ## Current work
 
+**Paused — connected auction journey.** Pause outcome 3 and all other delivery work while the
+tenant model removal below is planned and completed. Existing journey status and evidence remain
+recorded below; they do not establish the new model's acceptance.
+
+**Active task 2 · Understand.** Reconcile the governing vision, architecture and rules with the
+removal of the tenant model. Each client retains a separate provider-operated installation and
+database; development databases must build from scratch. Preserve staff and bidder authorization,
+privacy, audit, narrow worker access and auction correctness in the replacement design. Review
+the security and data boundaries before protected implementation changes; verify documentation
+consistency and record unresolved detailed designs. Existing implementation and older specifications
+still use tenant controls until the reviewed transition is implemented.
+
+## Tenant model removal — ordered tasks
+
+Complete these tasks in order before resuming the connected auction journey. Detail each task when
+it becomes current, record observed checks and unresolved gaps, and retain applicable human review
+and deployed-AWS guardrails. Removal of tenant isolation does not remove the need for staff and
+bidder authorization, private evidence, auditability or auction correctness.
+
+1. **Done · Understand — Set the destination and inventory dependencies.** Define the
+   installation and data-preservation decisions; inventory tenant concepts across product,
+   architecture, code, database, tests and operations. Classify each dependency for removal or
+   replacement. Check that the destination and open decisions are understood before proceeding.
+2. **Active · Understand — Rewrite governing vision, architecture and rules.** Reconcile the
+   product vision, architecture, detailed specifications and project instructions with the chosen
+   model. Specify staff access, bidder ownership, private proof, audit and narrow worker access
+   without tenant context. Keep historical evidence recognizable as historical. Review the new
+   security and data boundaries and search for conflicting current requirements.
+3. **Planned · Understand — Design the data transition.** Specify removal of tenant records,
+   identifiers, keys, policies and context, and replacements for configuration and authorization.
+   Decide how staff and bidder records map to the new model, how fresh installations are built,
+   and, if existing data must survive, the migration and rollback or forward-fix strategy. Review
+   migration ordering, runtime grants and restore approach before implementation.
+4. **Planned · Build — Replace identity and authorization boundaries.** Remove tenant resolution,
+   selection and membership dependencies in favor of reviewed installation-wide staff roles and
+   resource-specific bidder authorization. Test authentication, inactive and insufficiently
+   privileged staff, revocation, cross-user access, connection reuse and private proof access.
+5. **Planned · Build — Remove database and auction-operation dependencies.** Apply the reviewed
+   schema transition and adapt database functions, audit, outbox and narrow worker interfaces.
+   Preserve bid and close transaction boundaries, idempotency, locking, deadlines, winning limits
+   and audit. Review protected changes; test fresh setup, any required upgrade, privileges,
+   concurrency, rollback and outcomes.
+6. **Planned · Build — Remove application and operations dependencies.** Update API contracts,
+   staff and bidder interfaces, configuration, seeds, scripts and local and operational guidance.
+   Remove tenant selection and setup after replacement access paths work. Build and test the apps
+   and API and exercise the available connected journeys with synthetic data.
+7. **Planned · Sweep — Verify the new baseline and resume delivery.** Run applicable local suites,
+   demonstrate a clean synthetic installation and the connected staff-to-catalogue journey, and
+   review backup, restore, private storage and deployment boundaries. Reconcile release acceptance
+   criteria, record human reviews and remaining gaps, and select where to resume the paused journey.
+
+**Task 2 progress:** The user approved the proposed installation-level boundaries. The product
+vision, architecture overview and project rules now describe the tenant-free target; the detailed
+specifications identify their tenant-specific material as legacy pending reconciliation. Those
+specifications and learning and operational documentation still require detailed revision, and
+protected implementation changes remain subject to their applicable review. The existing
+implementation has not changed or been verified against the target.
+
+### Task 1 inventory and decisions
+
+- **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
+  [architecture](../docs/Architecture.md), the database, auction, bid, close and live-update
+  specifications under `docs/architecture`, and [project rules](../AGENTS.md) contain tenant
+  assumptions. Reconcile current guidance; preserve dated evidence as history. The learning guide
+  under `docs-site` and local development instructions also need review.
+- **Identity and requests:** [public host resolution](../apps/api/src/public-tenant.ts) resolves a
+  tenant; [staff context](../apps/api/src/staff-tenant-context.ts) checks a selected tenant and
+  membership and sets transaction context. Public and staff routes, bidder and staff services,
+  and streaming paths carry tenant context. Remove tenant selection and resolution while replacing
+  their staff authorization, user ownership and trusted-host protections deliberately.
+- **Database and workers:** 58 migration files reference tenant concepts. Tenant identifiers,
+  keys, RLS policies and transaction context extend into auction data, audit, outbox, bidding,
+  closing and workers. Design and review the replacement privileges and integrity boundaries before
+  changing these; preserve the existing transaction and narrow-worker guarantees.
+- **Interfaces and operations:** Staff shell and API contracts carry selected tenants; bidder
+  UI, seeds, role checks, local fixtures, tests and documentation also reference tenants. Remove
+  obsolete controls and fixtures after their replacement flows are specified and verified.
+- **Decisions:** The user confirmed separate provider-operated installations and databases per
+  client, and that development databases must be buildable from scratch. This does not authorize
+  destroying existing databases or establish a migration requirement for real data; decide that
+  separately if an environment requiring preservation is identified.
+
+### Previously current journey work — paused
+
 **Today.** In the connected local staff app, a manager can create a draft auction and lot, edit both, reload and see the saved changes. The user demonstrated this with synthetic data. Database inspection matched the edits and staff audit, including preserved and deliberately changed lot deadlines. Staff can also reconcile a lost create response. The user reported successfully publishing an auction in the connected staff app and viewing the result in the API-backed bidder UI.
 
 **Next.** Review identity and authenticated route wiring, then connect durable bidder registration and terms. The user deferred connected-browser publication role-denial and recovery checks for now.
 
 **How we will know.** In bidder API mode, sign in, register for the published auction, accept the applicable terms, then reload and see the same registration and outstanding requirements. Verify the applicable tenant, user and authorization boundaries.
 
-**Active outcome 3 · Build.** Connect the first durable bidder registration read/write and terms acceptance in API mode after reviewing identity and authenticated route wiring. The finish line is registration and applicable terms surviving reload, with outstanding requirements visible. Preserve tenant isolation and authorization; add applicable tests. The user deferred outcome 2's connected-browser role-denial and recovery checks, which remain open for release. Settlement operations and invoicing remain paused.
+**Paused outcome 3 · Build.** Connect the first durable bidder registration read/write and terms acceptance in API mode after reviewing identity and authenticated route wiring. The finish line is registration and applicable terms surviving reload, with outstanding requirements visible. Reconcile its authorization boundaries with the tenant removal before resuming. The user deferred outcome 2's connected-browser role-denial and recovery checks, which remain open for release. Settlement operations and invoicing remain paused.
 
 ## Status guide
 

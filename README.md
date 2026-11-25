@@ -2,8 +2,10 @@
 
 This is an initial source extraction, not a deployable or production-ready single-server release. Read `AGENTS.md` and `roadmap/roadmap.md` first.
 
-AuctionPro is a single-tenant auction web app, with a separate provider-operated installation and
-database for each client. The planned client instance runs PostgreSQL and application components in Docker containers. The existing tenant-aware schema and isolation controls remain in place.
+AuctionPro is an auction web app, with a separate provider-operated installation and database for
+each client. The planned client instance runs PostgreSQL and application components in Docker
+containers. The target has no tenant model; the existing implementation retains tenant-aware
+controls until their reviewed replacements are in place. See the [roadmap](roadmap/roadmap.md).
 
 The migration chain, API, staff/bidder sources and critical tests are preserved. Worker scheduling, frontend integration, secure deployment, recovery and real-client verification remain open. See [product vision](docs/AuctionPro_Product_Vision.md) and [architecture](docs/Architecture.md).
 

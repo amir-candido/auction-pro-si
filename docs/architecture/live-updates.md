@@ -2,6 +2,10 @@
 
 # Architecture: SSE live-update design for review
 
+**Transition:** Tenant-scoped references describe the legacy model. The target uses installation
+and resource authorization without tenant selection; the detailed live-update protocol still needs
+review and verification.
+
 The user selected SSE and removed periodic polling as a fallback. Existing polling and WebSocket
 code is legacy and awaits replacement. Use synthetic data and obtain the required authorization
 before deployment or real client data use.

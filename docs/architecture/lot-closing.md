@@ -2,6 +2,11 @@
 
 # AuctionPro Lot Closing Transaction Specification
 
+**Transition:** Tenant identifiers, context and policies in this specification and its examples
+describe the legacy implementation, not the tenant-free target. Review replacement authorization,
+worker access and transaction boundaries before changing implementation; preserve close correctness
+and audit. See the [architecture overview](../Architecture.md#proposed-application-boundaries).
+
 **Status:** Proposed detailed transaction design; reconciliation and review remain open.  
 **Original document:** AuctionPro Lot Closing Transaction Specification  
 **Rewritten date:** July 1, 2026  
