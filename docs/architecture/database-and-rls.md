@@ -281,6 +281,41 @@ and the proof-intent update `WITH CHECK` did not repeat old-row ownership. Exist
 tests covered bids, outbox, closing and proof, but do not establish the tenant-free replacement.
 The exact replacement privileges and the complete policy/function catalog comparison remain open.
 
+
+#### Function privilege follow-up and replacement design
+
+The same synthetic PostgreSQL 16 catalog shows the migrator and both runtime roles are
+`NOINHERIT`, not superusers and do not have `BYPASSRLS`. Effective `EXECUTE` checks, including
+`PUBLIC`, show:
+
+| Function | Effective scope and proposed transition |
+| --- | --- |
+| `resolve_public_tenant_by_host(text)` | App-executable definer lookup returns active tenant/domain and public branding for a supplied host. Replace business selection with trusted ingress host validation and installation public configuration; do not grant a generic tenant or private-data lookup. Verify proxy trust and disabled hosts separately. |
+| `place_bid`, `place_bid_without_broadcast`, `place_bid_decide` | Only the outer wrapper is app-executable; the two inner functions are not directly executable by app or worker. The wrapper queues broadcast events in the same transaction as the decision. Replace the complete chain together with a no-login owner and explicit per-function table, sequence, function and RLS privileges. Preserve server-derived bidder identity, decision, locks, idempotency, audit and transactional outbox; do not grant callers inner entry points. |
+| `close_lot` | Worker and system-function role can execute the wrapper; app cannot. It locks/reads auction state, calls the separately owned inner close function and queues broadcasts transactionally. Use a no-login owner with only the required rights and compatible RLS policies; retain the narrow worker interface and deny direct worker table and inner-function access. Test nested close paths and atomic rollback. |
+| `prevent_invoice_immutable_mutation()`, `prevent_invoice_line_mutation()` | Trigger-only functions reject invoice financial/history changes and line mutation; app and worker have no direct execute. They do not query tables. Prefer invoker-security triggers if verified sufficient, or a narrowly privileged no-login owner; retain the immutable fields, status transitions and trigger attachments when removing tenant fields. Test settlement history and all permitted and rejected transitions even though settlement is paused. |
+| `queue_outbid_email_from_bid()` | Owned by the no-login system role but executable by `PUBLIC`, hence app and worker. It is a trigger function using `NEW`, reads prior registration, profile, lot and auction and queues an outbid email. A normal direct SQL call cannot supply trigger context; trigger creation also requires relevant table and schema privileges. This does not make the grant acceptable. Revoke as the actual owner, retain the existing trigger and test notification dedupe, rollback and unauthorized trigger creation. |
+| `auction_increment_for_amount(uuid,numeric,numeric)` | `PUBLIC` makes it callable by both runtime roles. It validates inputs and the increment schedule, reads tiers under its definer's RLS context and returns an increment or caller-supplied fallback. Tenant context is a caller-settable setting, so do not treat it as authentication; assess the helper and validator together for disclosure or error side channels. Revoke `PUBLIC` as owner and grant only the reviewed definer roles needing it, including the bid chain and outbid trigger; verify effective nested calls after owner changes. |
+
+A rolled-back catalog experiment established the immediate ACL cause for the increment helper:
+`REVOKE` issued as the `NOINHERIT` migrator warned that no privileges could be revoked and app
+execution remained; after `SET LOCAL ROLE auctionpro_system_functions`, the owner revoke removed
+app execution. Migrations 040 and 048 reset role before their revokes, consistent with the same
+problem for both functions; the trigger's cause has not been separately experimentally verified.
+Do not edit historical migrations. Append an owner-executed revoke and verify the resulting effective
+ACL, including `PUBLIC`, rather than treating a successful migration command as proof.
+
+A no-login owner alone is not sufficient: the migrator owns tables and its functions may rely on
+owner-specific privileges or RLS behavior. Inventory each statement, nested callee, trigger and
+sequence against effective RLS and grants before selecting narrowly privileged owner roles; do not
+transfer table ownership or grant `BYPASSRLS`. Revoke default/public execute at creation as the
+actual owner, schema-qualify references and prevent untrusted schema creation on each definer search
+path. Check effective schema privileges, overloads and inherited membership. Verify both runtime
+roles with negative direct calls, crafted context, missing and malformed context, trigger paths,
+transaction rollback, bid concurrency and deadline, close retry and notification deduplication.
+Re-run the complete catalog/privilege matrix and role verifier after cutover and restore. These are
+proposed controls, not implemented fixes or evidence that the tenant-free design is complete.
+
 ---
 
 ### 2. Design Principles

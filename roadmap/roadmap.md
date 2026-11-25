@@ -157,6 +157,17 @@ because `API_DATABASE_URL` was missing, then all eight proof tests passed when i
 checks do not verify the tenant-free target. Complete the effective privilege review, replacement
 design and recovery plan before advancing Task 3.
 
+**Task 3 function follow-up:** The disposable container was still running. Effective ACL checks
+identified the seven login-owned functions and confirmed both runtime roles inherit `PUBLIC` execute
+on the increment helper and outbid trigger. A rolled-back experiment showed the migrator's revoke
+on the helper is ineffective under `NOINHERIT`, while an owner-role revoke works. The
+[function review](../docs/architecture/database-and-rls.md#function-privilege-follow-up-and-replacement-design)
+records practical scope, replacement contracts and required negative and transaction tests. No
+persistent database change was made. Task 3 remains active: a complete per-operation effective
+policy, grant, function dependency and replacement matrix, exact context contracts, and a rehearsed
+synthetic cutover/restore remain open; do not treat this design as authorization to remove controls
+or as release acceptance. Deployed AWS verification remains user-operated.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
