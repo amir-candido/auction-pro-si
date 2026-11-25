@@ -528,7 +528,8 @@ test or unexamined effective grant is a gap, not a pass.
    objects solely by `tenant_id`.
 2. **Identity and transaction context.** With distinct synthetic users, active/revoked staff roles
    and bidder profiles, test public, bidder, staff and worker operations separately. Deny absent,
-   malformed, forged and wrong-actor context, inactive users and insufficient/revoked permission;
+   malformed and wrong-actor context, forged identity at the authenticated request boundary,
+   inactive users and insufficient/revoked permission;
    test another bidder's registration and proof. Verify trusted server identity mapping and credential
    isolation, and separately show the limits of an arbitrary SQL client using the shared role.
    On a reused physical connection test commit, rollback, an exception caught by an outer transaction,
@@ -559,6 +560,66 @@ Completion requires the remaining catalog and indirect-caller inventory and a co
 each operation to its intended entry point, principal, effective owner, privileges, row checks and
 test. Select exact replacement policies and context mechanism after these checks; the contracts above
 are not implemented controls, and a synthetic cutover/restore has not been rehearsed.
+
+#### Effective catalog and context follow-up, 2026-11-25
+
+The previously authorized disposable PostgreSQL 16 container was running; read-only catalog
+queries used its local administrator after the sandbox denied Docker socket access. Its public
+schema has 84 foreign keys: all validated, none deferrable, all `MATCH SIMPLE`, and all use
+`NO ACTION` on update and delete. The effective definitions corroborate the specific source
+relationships above, including the tenant-and-ID-only bid/attempt and invoice links. This is an
+inventory of the synthetic 001–074 schema, not a check of historical row consistency or of another
+installation. Nine partial indexes cover optional leader, attempt, proof and invoice references,
+open lots, and worker claim, processing and retention paths. Their predicates and access paths must
+be preserved or intentionally redesigned and tested, not dropped with tenant-prefixed keys.
+
+The catalog lists 59 non-extension public functions. Effective execution, including PUBLIC,
+confirms app access to `recalculate_registration_readiness`,
+`validate_auction_increment_schedule`, `settlement_configuration_readiness`, publication,
+lot/draft lifecycle and invoice approval/void entry points; worker access to close, email,
+broadcast and settlement operations; and the previously recorded two PUBLIC-executable definer
+functions. Both runtime roles also have effective execution of the invoker trigger function
+`refresh_edit_version()`; app can execute the settlement configuration lifecycle trigger function.
+Trigger functions require trigger context, and this observation alone does not establish a direct
+call exploit. Inspect actual owners and creation grants before changing these ACLs, and test the
+attached triggers after doing so. The system-functions role can execute internal entries such as
+`queue_broadcast_outbox` and `queue_invoice_winner_email`; runtime denial does not prove a nested
+chain has the rights it needs after an owner change.
+
+Two worker-executable invoice snapshot interfaces coexist: the current email adapter calls
+`load_claimed_invoice_email_snapshot(outbox_id)`, while the older
+`load_invoice_email_snapshot(tenant_id, invoice_id)` compatibility wrapper searches for a
+processing winner-email row and calls the newer function (070). Neither signature supplies a
+claim token. Thus a fencing design must cover **both** interfaces and their permitted callers;
+keeping the wrapper callable without equivalent fencing would leave a path around the new contract.
+Retire it only after checking old deployed adapters and coordinating the release, or provide a
+reviewed fenced compatibility mechanism. The snapshot setter also changes tenant context within
+the transaction; test follow-on work and exception paths. The existing settlement
+`assert_claimed_settlement_job` checks token, processing status and lease while locking the row;
+worker-executable completion calls it. Verify the effective replacement chain, especially expiry
+and recovery, rather than assuming its design is equivalent to the unfenced email interface.
+
+`settlement_configuration_readiness` is app-executable and its definition checks tenant context,
+then returns configuration readiness and missing fields; it does not independently establish staff
+authorization. The staff configuration service calls it, and publication calls it within its own
+chain. Require staff permission for the direct request path and explicitly grant any internal
+publication owner the needed nested access. Test bidder/public direct calls, missing and revoked
+staff, and an authorized publication. Likewise, the app-executable invoker readiness recalculation
+is called by staff decision and limit services as well as bid/close chains. A replacement must
+protect the entry and preserve every legitimate caller under its effective execution identity.
+These are source and privilege observations, not a demonstrated unauthorized request.
+
+The proposed context contract has two separate boundaries. At ingress, the trusted server verifies
+identity and sets transaction-local actor, user and request values from that verified identity;
+clients do not choose them. Database entry points resolve current active user, staff permission or
+bidder ownership from records, limit public reads to published data, and use a distinct worker-only
+interface with stored claim validation. Reset transaction context through commit or rollback and
+verify nested calls and same-connection reuse. A custom setting remains writable by an arbitrary SQL
+client with the shared app credential, so RLS based on it **cannot** independently reject an
+attacker who forges another valid actor and user. Tests must demonstrate that limitation separately
+from rejected forged HTTP claims; credential isolation and SQL-injection prevention are necessary
+assumptions unless a stronger principal mechanism is adopted. No replacement mechanism has yet
+been demonstrated or approved as a defense against arbitrary SQL under the shared role.
 
 #### Cutover and recovery execution design
 

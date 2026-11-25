@@ -220,6 +220,16 @@ database was used or changed. Task 3 remains active: complete the effective per-
 caller matrix, exact replacement policies and context mechanism, and synthetic cutover/restore
 rehearsal before considering its outcome complete. Deployed AWS verification remains user-operated.
 
+**Task 3 catalog and context follow-up:** The previously authorized disposable container was
+running and was queried read-only. Its 84 foreign keys are validated, non-deferrable, `MATCH SIMPLE`
+and `NO ACTION`; partial indexes and 59 non-extension function privileges were also reviewed. The
+[follow-up](../docs/architecture/database-and-rls.md#effective-catalog-and-context-follow-up-2026-11-25)
+records both worker-executable invoice snapshot signatures, the compatibility wrapper's fencing
+dependency, direct readiness helpers and the shared-role context trust boundary. No database or
+replacement control was changed. Task 3 remains active: complete the remaining operation and
+indirect-caller matrix, exact replacement policies and context mechanism, and synthetic cutover and
+restore rehearsal. Deployed AWS verification remains user-operated.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
