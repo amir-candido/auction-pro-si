@@ -8,8 +8,9 @@ Before work, read `roadmap/roadmap.md`. It is the single ordered plan for milest
 
 The approved target removes the tenant model. Tenant-specific requirements and examples in the
 detailed specifications describe the legacy implementation until reconciled; they do not override
-the target direction. Existing controls must remain effective until reviewed replacements are in
-place. Other auction correctness, privacy, audit and transaction requirements continue to apply.
+the target direction. Existing controls must remain effective until replacements have been
+examined against the required safeguards, implemented and tested. Unless a stop condition applies,
+the agent may perform that review and make bounded design decisions autonomously. Other auction correctness, privacy, audit and transaction requirements continue to apply.
 
 Read large canonical documents surgically: search for relevant sections and avoid broad dumps unless the task requires them. Review-only work should be especially conservative with context.
 
@@ -70,7 +71,7 @@ These rules apply to every AI-generated change.
 11. **Do not weaken auditability.**
 12. **Do not invent tables or concepts that contradict the canonical specification.**
 13. **Add or update tests for every authorization-sensitive or auction-critical change.**
-14. **Stop and ask for review when touching high-risk areas.**
+14. **Stop and ask for review when an explicit stop condition applies.**
 15. **Deployed AWS verification is user-operated by default.**
 
 ---
@@ -755,7 +756,7 @@ If the task is ambiguous, ask for clarification before coding.
 - Add tests alongside implementation.
 - Update docs when behavior or commands change.
 
-Use judgment about edge cases: weigh a scenario's likelihood, practical impact and existing safeguards against the time needed to address it. Do not expand the task or elevate unlikely, low-impact scenarios into blockers merely because they are possible. Defer or omit them when appropriate, and focus checks on realistic failures and the requested outcome. This prioritization does not waive the critical correctness, isolation, audit, testing or human-review requirements in this file; a low-frequency scenario with serious consequences can still require attention.
+Use judgment about edge cases: weigh a scenario's likelihood, practical impact and existing safeguards against the time needed to address it. Do not expand the task or elevate unlikely, low-impact scenarios into blockers merely because they are possible. Defer or omit them when appropriate, and focus checks on realistic failures and the requested outcome. This prioritization does not waive the critical correctness, isolation, audit, testing or explicit human-review requirements in this file; a low-frequency scenario with serious consequences can still require attention.
 
 Record deferred scenarios worth revisiting concisely in `roadmap/deferred-edge-cases.md`; do not turn the list into a prerequisite for current work.
 
@@ -829,8 +830,11 @@ not create a new knowledge store or persist a solution without the user's agreem
 
 # 19. High-Risk Areas and Stop Conditions
 
-Stop and request human review before implementing or changing any of the following
-areas. Stop immediately if a change would trigger the associated condition. Golden
+Work in these areas may proceed within the approved direction when the safeguards can be preserved
+and verified. Examine the relevant design and implementation, add focused tests, and explain the
+result and remaining risks. Stop and request human review if an explicit condition below would be
+triggered or a critical safeguard cannot be preserved or verified. Before requesting review,
+complete independent work and present the specific decision, proposal and consequences. Golden
 Rule numbers (§2) are cross-referenced where applicable.
 
 | High-risk area | Stop condition (stop if...) | Golden Rule |
@@ -847,15 +851,13 @@ Rule numbers (§2) are cross-referenced where applicable.
 | Proof/payment logging | sensitive proof/payment data logged | #9 |
 | Email outbox | email sending inside bid/close transaction | #8 |
 | Audit events / audit event schema | audit event omitted for an important state change | #11 |
-| database role privileges | — | #4 |
-| readiness recalculation logic | — | — |
-| soft-close logic | — | — |
-| staff/support access | — | #14 |
-| production infrastructure | — | #3 |
-| authentication/authorization middleware | — | #14 |
 | product scope | out-of-scope feature added without approval | #6 |
 
-Do not make large changes in these areas without explicit approval. Request review before changes to API route exposure, existing audit/lot/registration schema, or auction schema and status transitions.
+Stop for a change to an approved architecture decision or product scope, destructive action or
+existing data whose preservation is unresolved, production infrastructure, or use of real client
+data. Release acceptance and deployed AWS operations remain separate user decisions. Changes to
+route exposure, schema, status transitions, privileges and authorization require appropriate design
+checks and tests, but do not themselves require advance approval.
 
 ---
 

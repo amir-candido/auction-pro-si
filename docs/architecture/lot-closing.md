@@ -55,7 +55,7 @@ Winning-lot counts live on auction_registrations.
 Sold lots remain counted toward winning-lot limits.
 Passed and withdrawn lots do not count toward winning-lot limits.
 Close-worker mutations must be RLS-safe and auditable.
-The worker role must not receive casual cross-tenant table access.
+The worker role must not receive broad direct access to application tables.
 Notification failure must not change lot outcome.
 ```
 
@@ -375,7 +375,10 @@ cannot independently commit each lot. Discovery and per-lot interfaces, their ow
 must be reviewed together with the [operating model](#6-worker-architecture); no replacement
 signature is approved here.
 
-#### 8.2 Tenant-scoped close helper
+#### 8.2 Tenant-scoped close helper (legacy)
+
+This helper and its tenant context describe the existing model. The target interface must preserve
+narrow worker access, authorization, close correctness and audit without tenant selection.
 
 Illustrative tenant-scoped helper; its signature and grants require review:
 

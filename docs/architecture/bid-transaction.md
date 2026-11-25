@@ -24,10 +24,10 @@ implementation; retain bid correctness, authorization, audit and concurrency gua
 
 `place_bid(...)` is the most important correctness boundary in AuctionPro.
 
-Each client installation is single-tenant. Tenant context and RLS in this specification describe
-the existing data and authorization boundaries, which remain required.
+Each client has a separate installation and database. Tenant context and RLS in the legacy
+implementation remain required until reviewed replacements are implemented and verified.
 
-For the product, bid placement must be implemented as a single PostgreSQL transaction called by the API layer. The API handler authenticates the caller, resolves tenant context, validates the request shape, opens a transaction, sets RLS context with `SET LOCAL`, calls `place_bid(...)`, commits or rolls back, and returns the resulting JSON response.
+For the product, bid placement must be implemented as a single PostgreSQL transaction called by the API layer. The API handler authenticates the caller, validates the request shape, opens a transaction, establishes any required transaction-local authorization context, calls `place_bid(...)`, commits or rolls back, and returns the resulting JSON response. The existing implementation also resolves and sets tenant context; retain it until its replacement is reviewed and verified.
 
 The database function owns the auction-engine work:
 
@@ -60,7 +60,8 @@ This rewrite intentionally resolves ambiguity from the broader spec set.
 The bids table stores accepted bids only.
 Retained business rejections, duplicates and invalid attempts live in `bid_attempts`. A separate
 durable path for unexpected errors after rollback remains under review.
-Bid idempotency is scoped to tenant + auction + lot + auction_registration + idempotency key.
+The target bid idempotency boundary is auction + lot + auction_registration + idempotency key.
+The existing boundary also includes tenant until the reviewed transition.
 The API supplies bidder_user_id, but the function resolves auction_registration_id.
 Winning-lot counts live on auction_registrations, not in a separate winning_lot_counts table.
 Same-bidder self-raise is allowed when the registration remains otherwise eligible.
@@ -102,7 +103,11 @@ A bid is accepted or rejected inside one database transaction.
 
 A successful accepted bid transaction must leave the database internally consistent. A failed transaction must not leave a partial accepted bid.
 
-#### 3.4 Tenant isolation is mandatory
+#### 3.4 Legacy transaction context and RLS
+
+The following context is required by the existing implementation. The target removes tenant
+context; its replacement must preserve bidder authorization and database protections and be
+tested before the existing controls are removed.
 
 `place_bid(...)` runs under PostgreSQL Row-Level Security.
 
@@ -533,7 +538,9 @@ deadline, next-required-bid and winning-limit validation must not use stale pre-
 
 ### 11. Step-by-Step Rules
 
-#### Step 1: Resolve tenant context
+#### Step 1: Resolve tenant context (legacy)
+
+This step describes the current tenant-dependent transaction, not the target contract.
 
 Inside the function:
 

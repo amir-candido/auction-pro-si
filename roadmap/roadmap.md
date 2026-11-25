@@ -9,15 +9,15 @@ recorded below; they do not establish the new model's acceptance.
 **Active task 2 · Understand.** Reconcile the governing vision, architecture and rules with the
 removal of the tenant model. Each client retains a separate provider-operated installation and
 database; development databases must build from scratch. Preserve staff and bidder authorization,
-privacy, audit, narrow worker access and auction correctness in the replacement design. Review
-the security and data boundaries before protected implementation changes; verify documentation
+privacy, audit, narrow worker access and auction correctness in the replacement design. Examine
+the security and data boundaries and verify replacement safeguards; verify documentation
 consistency and record unresolved detailed designs. Existing implementation and older specifications
 still use tenant controls until the reviewed transition is implemented.
 
 ## Tenant model removal — ordered tasks
 
 Complete these tasks in order before resuming the connected auction journey. Detail each task when
-it becomes current, record observed checks and unresolved gaps, and retain applicable human review
+it becomes current, record observed checks and unresolved gaps, and retain explicit stop conditions
 and deployed-AWS guardrails. Removal of tenant isolation does not remove the need for staff and
 bidder authorization, private evidence, auditability or auction correctness.
 
@@ -57,8 +57,22 @@ bidder authorization, private evidence, auditability or auction correctness.
 vision, architecture overview and project rules now describe the tenant-free target; the detailed
 specifications identify their tenant-specific material as legacy pending reconciliation. Those
 specifications and learning and operational documentation still require detailed revision, and
-protected implementation changes remain subject to their applicable review. The existing
-implementation has not changed or been verified against the target.
+protected implementation changes remain subject to the explicit stop conditions in project rules. The existing
+implementation has not changed or been verified against the target. The transaction and database
+summaries now distinguish legacy context from the target idempotency boundary; the live-update
+proposal no longer selects a tenant. The database learning lesson and local setup explicitly identify
+their current tenant fixtures as legacy. The main legacy tenant sections in the detailed specifications are also labeled at the point of use,
+and the auction-rule idempotency examples use the target boundary. These are documentation changes,
+not implementation verification or release acceptance.
+
+**Remaining task 2 checks:** Review the detailed tenant-dependent schema, transaction, auction and
+learning material at its point of use, including examples and operational instructions; distinguish
+legacy recipes from target requirements. Resolve the target resource-level database policies and
+transaction context, staff and bidder authorization, proof access, audit attribution and narrow worker
+interfaces through design, implementation and focused verification before removing existing controls. Review host validation and stream audience
+and revocation behavior. The exact schema, grants, migration and any preservation strategy belong to
+task 3 and remain undecided. Search for conflicting current guidance and run the documentation
+status check before treating this task as complete.
 
 ### Task 1 inventory and decisions
 

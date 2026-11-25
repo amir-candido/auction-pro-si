@@ -26,7 +26,7 @@ Each client installation has its own PostgreSQL database. The existing implement
 one tenant and retains tenant-aware keys, RLS and worker controls during the transition. The target
 removes the tenant model after replacement boundaries are reviewed and verified.
 
-Tenant isolation will be enforced with:
+The existing implementation enforces its tenant boundary with:
 
 ```text
 application-level authorization
@@ -54,7 +54,7 @@ exports
 final lot outcomes
 ```
 
-AuctionPro database must support correctness, auditability, tenant isolation, and deterministic bid behavior before convenience or advanced feature breadth.
+The target database must support correctness, auditability, client data protection, and deterministic bid behavior before convenience or advanced feature breadth.
 
 This document intentionally resolves schema-level ambiguity from the broader spec set. The canonical product choices are:
 
@@ -65,7 +65,8 @@ No separate winning_lot_counts table in product.
 No separate support_access_logs table in product.
 Support access is controlled by support grants and audited in audit_events.
 Winning-lot counts are stored on auction_registrations.
-Bid idempotency boundary is tenant + auction + lot + auction_registration + idempotency key.
+The legacy bid idempotency boundary includes tenant; the target boundary is auction + lot +
+auction_registration + idempotency key, subject to transition and transaction review.
 The bids table stores accepted bids only.
 Retained business rejections and duplicate attempts may live in `bid_attempts`; durable reporting
 of unexpected errors after rollback requires a separately reviewed path.
@@ -83,7 +84,7 @@ The application may cache, project, export, or broadcast auction state. Those ar
 
 The bid engine and lot close engine must be recoverable from stored records, not from worker or API process memory, browser state, CloudWatch logs, SQS messages, Redis, or SSE events.
 
-#### 2.2 Tenant isolation is part of the product
+#### 2.2 Legacy tenant isolation during transition
 
 AuctionPro is a single-tenant web app with separate client installations. The existing tenant
 boundary remains a required defense, including for tests and any unexpected extra tenant records;
@@ -423,7 +424,10 @@ support_grant_status:
 
 Platform and identity tables are not ordinary tenant-owned business tables. Access to them should be tightly controlled through application authorization and helper functions.
 
-#### 7.1 `tenants`
+#### 7.1 `tenants` (legacy)
+
+This table and the following tenant-domain and membership structures describe the current model,
+not the target. Configuration and access replacements require design and verification before removal.
 
 Represents one auctioneer business using AuctionPro.
 
@@ -1441,7 +1445,10 @@ users
 auth_identities
 ```
 
-#### 17.2 Tenant isolation policy pattern
+#### 17.2 Tenant isolation policy pattern (legacy)
+
+This pattern protects the current implementation. Target resource-level policies and grants must
+protect staff and bidder access without tenant context before these controls are removed.
 
 For each tenant-owned table:
 

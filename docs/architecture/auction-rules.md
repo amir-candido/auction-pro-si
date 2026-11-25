@@ -47,8 +47,8 @@ This section defines the product and domain behavior that the architecture, sche
 
 The applicable authority boundaries are:
 
-1. The single-instance deployment section of this document for the current client deployment direction.
-2. Database Schema and RLS Design for schema and tenant isolation.
+1. The architecture overview for the current client deployment direction.
+2. Database Schema and RLS Design for schema and data protection, subject to transition review.
 3. `place_bid(...)` Transaction Specification for bid-placement implementation details.
 4. Lot Closing Transaction Specification for close-worker and final-outcome details.
 5. The native auction engine rules section for product/domain behavior.
@@ -124,13 +124,16 @@ PostgreSQL owns durable auction-engine state, including:
 
 The target design uses SSE refresh hints and authoritative HTTP snapshots for live updates; this design remains subject to review and verification. Durable auction state must be recoverable from PostgreSQL.
 
-#### 3.4 Tenant isolation is mandatory
+#### 3.4 Client data protection and authorization
 
-Every tenant-owned engine decision is scoped by `tenant_id`.
+Each client has a separate installation and database. Validate trusted hosts without using them to
+select a business. Authenticate users and authorize staff actions against active permissions and
+bidder actions against ownership and auction-specific eligibility. Protect private documents and
+keep installation resources and credentials separated.
 
-The engine must never allow one tenant's staff, bidders, lots, bids, registrations, documents, audit events, or reports to leak into another tenant's context.
-
-Application code must not trust user-supplied tenant identifiers. Tenant context is resolved from the host/subdomain and authorized through Postgres membership or registration records.
+The existing implementation also resolves tenant context and enforces tenant-scoped controls.
+Keep those controls effective until replacement authorization and database protections have been
+examined, implemented and tested.
 
 #### 3.5 Clear rejection reasons
 
@@ -247,7 +250,10 @@ These features may be considered after the timed-auction product is proven.
 
 ### 5. Core Entities
 
-#### 5.1 Tenant
+#### 5.1 Tenant (legacy model)
+
+This entity and its tenant-scoped relationships describe the existing implementation, not the
+target. Retain the existing controls until their replacements are implemented and tested.
 
 A tenant represents one auctioneer or auction business using AuctionPro.
 Each client installation is intended to provision one tenant; the existing tenant-scoped model
@@ -442,8 +448,10 @@ A bid idempotency record supports deduplication and result replay; its retention
 Canonical bid idempotency boundary:
 
 ```text
-tenant_id + auction_id + lot_id + auction_registration_id + idempotency_key
+auction_id + lot_id + auction_registration_id + idempotency_key
 ```
+
+The legacy implementation also includes `tenant_id` until the transition is complete.
 
 Rules:
 
@@ -1181,8 +1189,10 @@ Missing or invalid keys must be rejected before accepted bid state is created.
 The canonical idempotency boundary is:
 
 ```text
-tenant_id + auction_id + lot_id + auction_registration_id + idempotency_key
+auction_id + lot_id + auction_registration_id + idempotency_key
 ```
+
+The legacy implementation also includes `tenant_id` until the transition is complete.
 
 Do not implement idempotency only by `user_id`, `bidder_profile_id`, or raw `idempotency_key`.
 

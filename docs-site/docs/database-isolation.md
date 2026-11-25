@@ -4,6 +4,10 @@ sidebar_position: 7
 
 # The database and tenant isolation
 
+This lesson describes the current legacy implementation. The approved target removes the tenant
+model; replacement authorization and database boundaries remain under review. Existing controls
+must remain effective until their replacements are implemented and verified. See `roadmap/roadmap.md`.
+
 **After this lesson:** you can explain the main record relationships and why application checks and PostgreSQL row-level security (RLS) both matter.
 
 ## Map the records

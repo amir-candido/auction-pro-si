@@ -45,7 +45,7 @@ Review and test the complete protocol before implementation, including a maximum
 failure and a safe response if any bound cannot be maintained.
 
 - Add authorized SSE streams to the local Node API for the actual bidder and staff journeys. Use
-  one multiplexed stream per view where practical. Resolve tenant and audience on the server; public
+  one multiplexed stream per view where practical. Validate the trusted host and resolve the audience on the server without selecting a tenant; public
   hints contain no private bidder, proof or payment information. Review session expiration,
   revocation, origin, credentials and connection limits. Native EventSource cannot send arbitrary
   authorization headers; select a reviewed credential mechanism or fetch streaming.
@@ -65,7 +65,7 @@ failure and a safe response if any bound cannot be maintained.
   delayed hints, failed reads, suspended tabs and authorization expiry. Document what users can do
   while the stream is unavailable; no periodic polling fallback.
 - Configure the reviewed proxy for streaming, no buffering, timeouts and heartbeats. Test connection
-  limits, slow clients, reconnect storms, cross-tenant and private-data isolation, committed bid and
+  limits, slow clients, reconnect storms, installation separation and private-data authorization, committed bid and
   close delivery, rollback, snapshot races, dispatcher and API restart, and stale-state behavior.
   Verify actual authenticated browser wiring, not only helper tests. Load-test representative traffic.
 - Remove legacy polling and WebSocket paths only as the corresponding working SSE paths are verified;

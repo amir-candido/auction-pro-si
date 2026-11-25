@@ -2,6 +2,9 @@
 
 This guide runs PostgreSQL in a disposable Docker container and the API and web apps as local Node processes. Use fictional data only. This is a development setup, not the planned deployment topology or evidence of production readiness. The [roadmap](../roadmap/roadmap.md) records which product journeys and browser checks remain open.
 
+The commands and tenant fixtures below describe the current legacy implementation, not the
+tenant-free target. Keep its authorization and database controls in place during the transition.
+
 Commands assume Bash, a checkout at `~/Work/auction-pro-si`, Docker running, and a recent Node.js and npm installation. The recorded baseline used Node 24, npm 11 and PostgreSQL 16. Run commands from the repository root unless stated otherwise:
 
 ```bash
