@@ -878,6 +878,87 @@ design and review before cutover. Lock ordering for bid revocation, exact staff 
 the source-version catalog/caller manifest remain unresolved implementation inputs; do not infer
 that this proposal has passed authorization or transition tests.
 
+#### Proposed staff projections and revocation decision points
+
+For implementation planning, use the following minimum projections. O, M, F and S denote the
+four staff roles above. All require current active staff access; identifiers in these projections
+are still private and must not be available to public or bidder roles. These are bounded design
+choices, subject to the checks below, not a claim about current enforcement.
+
+| Projection | Roles and fields | Exclusions and UI behavior |
+| --- | --- | --- |
+| Auction operations | O/M/S: auction and lot identifiers, titles, status, close time, current amount, final outcome and operational overdue/finalizing indicators. | No winner registration/profile identifiers in this projection. A separately authorized outcome detail for O/M/F may include them. F receives only the auction/lot context necessary for its authorized finance views. |
+| Full registration readiness | O/M/F: registration and bidder identifiers, name and email, readiness and blockers, limits, deposit and proof metadata, review details and notes as required for review. | S has no full detail, proof URL or review action. Authorization must also cover equivalent fields in exports and action responses. |
+| Support triage | O/M/S: auction and registration identifiers, bidder display name, readiness status and coarse blocker category sufficient to route a case. | Exclude email, deposit amount, proof metadata, manual-block reason and staff notes. S sees no link to full detail or proof review; a withheld field is represented as unavailable, not as an asserted empty value. If support cannot perform a necessary task with these fields, review a specific addition before exposing it. |
+| Audit and operational failures | O/M/F/S audit list with a reviewed safe event projection; O/M/S failure oversight with bounded diagnostic fields. | Neither list gives unrestricted audit metadata, notification payloads, recipients or proof information. Define allowed action-specific fields, and do not return arbitrary JSON metadata to a less privileged role. |
+
+These projections change existing response and UI expectations; implement validators, links and
+rendering in the same release. Test exact serialized fields, including list, detail, export, audit,
+action responses and alternate queries. Verify S cannot infer a withheld reason from a detailed
+blocker or a navigation target. Test O/M/F full review, S triage and denial, and clear protected
+state on 401/403, sign-out and identity/scope change. The role/field choices are a planning baseline;
+they do not settle every event's safe audit fields or establish a new product permission.
+
+For mutating actions, the intended ordering is: authenticate the request; start the transaction;
+obtain the locks required to serialize the actor's active status and applicable staff access or
+bidder profile with the corresponding revocation; re-read authorization under those locks; then
+make the business decision with its resource locks held. If revocation commits first, the new
+operation is denied. If the operation obtains its authorization decision locks first, revocation
+waits until it commits or rolls back; a completed action is not undone. Revocation paths must use
+the same serialization protocol. A read checks access in its transaction or statement snapshot;
+an already-running read may finish after revocation commits, but a later request must fail. An
+already-issued signed URL remains usable until its own expiry or separate storage revocation.
+
+For bids this is a **candidate protocol**, not a final lock order: preserve the registration advisory
+lock, lot lock and sorted affected-registration locks; arrange identity/profile status locks and
+their revocation paths in one globally consistent order after examining close, staff decisions and
+all other writers. Once every required lock has been acquired, re-read active status and eligibility
+and capture the agreed single `clock_timestamp()` decision time before evaluating the locked close
+deadline and soft close. Do not accept a bid on a status read made before waiting. Test revocation
+before and after the decision lock, a bid waiting across the close time, concurrent bidder limits,
+close versus bid and deadlock/timeout retry. Ensure an idempotent replay cannot place a second bid
+or reveal a stored response to a now unauthorized requester; specify replay authorization separately
+from the original decision. Preserve retained rejection and audit semantics on denial.
+
+Source migration 039 reads user and profile status before its registration advisory lock and uses
+`now()` for its shown deadline check. Migration 048 rewrites function definitions, so inspect the
+effective final body before asserting its present behavior. The canonical decision-time rule already
+requires wall-clock time after all required locks and remains unimplemented/unverified there. The
+candidate protocol does not authorize altering auction logic until its full lock graph is reviewed
+and the prescribed transaction and concurrency tests pass.
+
+#### Caller evidence and implementation handoff
+
+The current non-test API source calls `recalculate_registration_readiness(uuid)` directly from
+both staff decision and limit services, `settlement_configuration_readiness` from the staff
+configuration service, and `load_claimed_invoice_email_snapshot` from the email worker. The
+historical migration sources also contain readiness calls in bidding and closing, settlement
+readiness in publication, and generic email queue calls in bid/close, invoice approval and
+settlement generation. The effective versions and dynamically rewritten functions, rather than
+every historical definition, determine the actual calls at a source version. There is no direct
+production API call to the generic queue in this source search; this is not proof that an external
+client or a nested database function cannot call it.
+
+Before each implementation release, create a versioned machine-checkable manifest covering each
+effective entry signature, caller, execution identity, owner, allowed role, table/column rights,
+RLS and expected denial. Include trigger and policy functions, default and inherited privileges,
+scripts, tests and any identified external consumers. For each row link one positive and one
+negative test and record whether its old signature needs coordinated retirement. Compare catalog
+output and source search to the manifest; a missing object, unknown caller, unintended grant or
+unverified nested execution fails the gate. Explicitly include readiness, publication, both invoice
+snapshot signatures, generic enqueue, audit and all worker claim/transition paths. A source search
+alone cannot establish effective ownership or execute privileges.
+
+Implement and verify on a new disposable synthetic installation in bounded stages: first the
+manifest and a verifier with deliberate failing fixtures; then replacement authorization paths
+isolated from legacy permissive policies; then adapted transaction and worker entry points with
+their least-privileged owners; finally the append-only schema/key transition and revised seed.
+Run the full migration history at each relevant baseline, reconcile pre/post counts and key links,
+and test migration failure, restore and forward-fix as described above. No stage may use an
+existing database without a separately reviewed preservation decision. Record exact versions,
+commands and observed results; a planned test is not a passed test. The bid lock and decision-time
+design also remains subject to the human reviews identified in the bid transaction specification.
+
 ---
 
 ### 2. Design Principles

@@ -23,6 +23,16 @@ lock ordering, and rehearse synthetic cutover and restore before claiming the st
 The previously used container did not respond on its recorded port and Docker access was denied;
 no database was changed. Deployed AWS verification remains user-operated.
 
+**Further Task 3 planning:** The [staff projection and revocation proposal](../docs/architecture/database-and-rls.md#proposed-staff-projections-and-revocation-decision-points)
+sets a minimum role/field baseline and a candidate serialization rule, including bid replay and
+the agreed post-lock decision time. Source migration 039 reads bidder status before its advisory
+lock and shows a `now()` deadline check; effective rewritten behavior is not established by this
+observation. The [handoff](../docs/architecture/database-and-rls.md#caller-evidence-and-implementation-handoff)
+records direct source callers, manifest requirements and staged verification. Exact bid lock order,
+safe audit fields, effective caller/grant manifest, required human transaction review and synthetic
+cutover/restore remain open. These proposals have not been implemented or tested; Task 3 remains
+active and no existing controls or databases were changed.
+
 ## Tenant model removal — ordered tasks
 
 Complete these tasks in order before resuming the connected auction journey. Detail each task when
