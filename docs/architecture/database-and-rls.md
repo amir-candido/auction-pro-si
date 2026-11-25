@@ -818,6 +818,66 @@ revocation, bidder ownership, private proof, direct grants, idempotent bids, con
 claim fencing, audit and notification replay. User-operated deployed AWS verification and separate
 production and real-data decisions remain mandatory.
 
+#### Route and indirect-entry completion ledger
+
+The following groups cover the route declarations in `apps/api/src/routes` as of this review.
+They supplement, rather than replace, the field and role decisions above. `app` means the trusted
+API database role, not an authenticated end user. Direct table and helper access must be denied
+unless explicitly required by the final privilege manifest; all proposed definer owners are
+no-login, non-bypass roles with only the rights their entry needs. Owner names and exact SQL
+signatures are implementation artifacts and must be checked against the effective catalog.
+
+| Entry group and indirect dependency | Intended principal and boundary | Required evidence |
+| --- | --- | --- |
+| Public installation details, auction/lot list and detail; bidder lot state | Anonymous or authenticated request through app; publication-scoped projections only, with bid state limited to published resources. Host validation does not choose a dataset. | Draft, private fields and unrelated resources denied through routes and underlying access; state/deadline agrees with database snapshot. |
+| Staff me, tenant list and access-check | Verified staff identity; replace tenant selection with installation access lookup, preserving inactive-user denial. No user-supplied role. | Wrong pool/kind, disabled user/access and stale selection fail; no identity enumeration. |
+| Auction and lot list/detail, summary, dashboard, readiness, audit, attempts and email failures | Active staff through role-specific projections described above; no raw private-table grant as a substitute for field filtering. | Each endpoint and alternate join tested for every role and revoked access; cross-projection sensitive-field leakage and UI stale-state checks. |
+| Draft create/edit, lot create and bulk import; publish/open | O/M operation-specific transaction, lifecycle locks and audit; draft edit and lot creation invoke their respective database entry points; publication also invokes increment and settlement readiness checks. | Direct entry denial, nested owner rights, competing edits/publication and rollback including bulk import; validate all imported rows and audit. |
+| Bidder profile create/read; registration create/read, terms and readiness | Verified active bidder and owned profile/registration for the selected auction; transaction checks current status and relationship. | Other user, mismatched auction/profile, inactive status and repeated terms/registration; audit and transaction rollback. |
+| Bidder proof intent and completion; staff proof list/detail, view URL and review | Owner for bidder actions; O/M/F for staff review, with matching registration, profile and upload relationships. Object-store authorization and expiry remain separate. | Forged completion and old/new ownership, cross-registration access, audit, revocation and issued URL expiry. |
+| Staff registration decision and limit | O/M/F; decision/limit, readiness recalculation and audit form one transaction. Readiness helper is internal to authorized operations, bid and close, not a general app mutation interface. | Direct helper denial, nested calls, contention, rollback and every role. |
+| Bid placement | Bidder app entry only; transactional `place_bid` chain, readiness/increment helpers, trigger and bounded email/broadcast enqueue under their respective narrow owners. | Direct inner/helper/insert denial; actual nested execution, concurrency, idempotency, deadline, audit/outbox and rollback. |
+| Settlement defaults/configuration, invoice list/detail/preview and approve/approve-all/void | Existing role split above; approval and void invoke invoice and queue/cancellation chains. Settlement worker processing is a separate worker entry. | Direct readiness and queue denial, nested publication and invoice execution, snapshot immutability, fencing and void/queue race. |
+| Exports | O/M scoped read with export audit in the authorized operation. | Denied role and private-field leakage, audit failure and transaction outcome. |
+| Close, email, broadcast and settlement adapters | Worker role executes only its bounded entry points; nested invoker functions run under their actual caller's effective identity. Claims require the current token and lease where applicable. | Worker direct table and inner-function denial; nested rights, duplicate/stale claim, retries, recovery and rollback. Include both invoice snapshot signatures until the old one is retired or fenced. |
+| Health and debug routes; legacy WebSocket tickets and handler | Health exposes no private data. Debug routes retain their existing deployment gating until separately removed or replaced; legacy stream interfaces do not authorize the target SSE protocol. | Verify disabled production exposure and no tenant debug bypass; review every stream subscription and revocation path before replacement. |
+
+This ledger identifies route families and known nested paths; it is not proof that external SQL
+clients, dynamic SQL, triggers, scripts or historical migration rewrites have no other callers.
+Before a grant is removed, search those surfaces and compare each effective signature and its callers
+against the manifest on the supported source version. Any unclassified caller blocks removal of that
+grant, not the independent design work.
+
+#### Chosen context and policy contract for implementation
+
+Use transaction-local `app.current_actor_type`, `app.current_actor_user_id` and
+`app.current_request_id`, set by the trusted API after token verification; public requests carry a
+distinct public actor and no user. Retire tenant context only with its last policy and caller.
+Worker credentials invoke worker-only functions; those functions derive job and claim authority from
+locked stored state, not a caller-selected actor or a context flag. Request IDs are attribution,
+never authority. Each transaction initializes all relevant values, rejects malformed or inconsistent
+actor/user combinations, and clears them on commit or rollback. Nested functions must restore any
+temporary overrides on normal and exceptional exits; avoid authorization based on mutable helper
+flags where a locked row and explicit argument suffice.
+
+The intended RLS predicate for a bidder row is an active user linked to the owned active profile
+and the row's registration and auction; staff predicates require active user and installation access
+with the operation's explicit permission. Updates require both old-row and new-row checks, immutable
+ownership and validated relationships. Public reads use a separate published projection. Sensitive
+columns need scoped views or functions and explicit grants in addition to RLS. For critical writes,
+grant only a narrowly authorized transaction entry, with no direct bid or outcome mutation. No
+permissive legacy policy may remain effective on the replacement path. Each predicate and grant must
+be enumerated per operation in the implementation manifest and tested with the real effective role;
+these rules are a design contract, not executable policies.
+
+This selects the trusted-server/shared-role model with its documented limit: a holder of the app
+credential able to run arbitrary SQL can forge these settings. Credential isolation and prevention of
+SQL injection are prerequisites; these settings are not an independent identity proof. If that threat
+model cannot be accepted for a deployment, a stronger database principal mechanism needs separate
+design and review before cutover. Lock ordering for bid revocation, exact staff read projections and
+the source-version catalog/caller manifest remain unresolved implementation inputs; do not infer
+that this proposal has passed authorization or transition tests.
+
 ---
 
 ### 2. Design Principles

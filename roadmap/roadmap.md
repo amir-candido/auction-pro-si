@@ -13,6 +13,16 @@ tenant controls remain effective until replacements are implemented and tested. 
 requiring preservation needs an identified data owner and a reviewed migration and recovery plan;
 no existing database is authorized for deletion.
 
+**Latest Task 3 increment:** The [route and indirect-entry ledger](../docs/architecture/database-and-rls.md#route-and-indirect-entry-completion-ledger)
+maps route families to proposed principals, nested dependencies and verification, including debug
+and legacy stream paths. The [context and policy contract](../docs/architecture/database-and-rls.md#chosen-context-and-policy-contract-for-implementation)
+selects transaction-local trusted-server context and records the shared-credential threat boundary.
+These are design decisions, not implemented protections. Task 3 remains active: complete the
+source-version caller and effective privilege manifest, resolve staff projections and bid revocation
+lock ordering, and rehearse synthetic cutover and restore before claiming the stated outcome.
+The previously used container did not respond on its recorded port and Docker access was denied;
+no database was changed. Deployed AWS verification remains user-operated.
+
 ## Tenant model removal — ordered tasks
 
 Complete these tasks in order before resuming the connected auction journey. Detail each task when
