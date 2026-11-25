@@ -77,6 +77,19 @@ grant audit, a change to implementation, or evidence that replacement protection
 `npm run docs:status-check`, `git diff --check` and the learning-site production build passed;
 the build reported a non-fatal Docusaurus update-check config-store access failure.
 
+**Further boundary review:** The [database specification](../docs/architecture/database-and-rls.md#tenant-free-protection-review)
+now records the distinct purposes observed in initial profile/registration, proof, bid and worker
+policies and the target checks they require. Migration 008's initial profile and registration
+policies are tenant-only; migration 010 additionally checks actor and ownership or membership, and
+015 adds bidder and registration checks. Later policy and grant review remains necessary. The current
+host resolver uses `Host` and permits an override in local/test and explicitly enabled dev; production
+proxy trust remains unverified. The legacy WebSocket subscription check uses tenant, auction and
+actor data; it does not establish the target SSE revocation protocol. Host and stream review criteria
+are now recorded in the architecture and live-update specifications. These are source observations,
+not executed security tests or approval to remove controls.
+The documentation status check, diff whitespace check and learning-site build passed; Docusaurus
+again reported a non-fatal update-check config-store access failure. No database tests were run.
+
 **Remaining task 2 checks:** Review the detailed tenant-dependent schema, transaction, auction and
 learning material at its point of use, including examples and operational instructions; distinguish
 legacy recipes from target requirements. Resolve the target resource-level database policies and

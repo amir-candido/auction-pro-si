@@ -278,7 +278,7 @@ The function returns JSONB. The API handler should pass the response through wit
 
 #### 6.3 Duplicate response
 
-If the same idempotency key is submitted again for the same tenant, auction, lot, and auction registration, return the stored result.
+If the same idempotency key is submitted again for the same auction, lot, and auction registration, return the stored result. The existing implementation also includes tenant in this boundary until the reviewed transition.
 
 ```json
 {

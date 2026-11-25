@@ -6,6 +6,10 @@ Create a local Docusaurus site that helps a junior developer build an intimate, 
 
 This plan is not authorization to change product behavior, infrastructure or deployment. Site hosting and publication are not included; decide them separately. The shell and lessons are implemented locally; their current status and remaining reviews are recorded below.
 
+Tenant-aware lessons and historical work entries describe the existing implementation. The approved
+target removes the tenant model; maintain the current controls until replacements are verified. The
+repository roadmap selects current product work, including this transition.
+
 **Success:** a new developer can trace a user action from browser to database and back, explain the main correctness and isolation boundaries, investigate a representative failure, and distinguish an agreed design from implemented, verified or accepted behavior.
 
 ## Teaching and accuracy principles
@@ -67,7 +71,7 @@ This plan is not authorization to change product behavior, infrastructure or dep
 **Outcome:** a newcomer can explain the intended client deployment, trust boundaries and operational failure paths.
 
 - Teach the agreed per-client EC2 and database direction, reverse proxy, containers, EBS, Cognito, private S3, SES and reviewed administration; distinguish planned topology from this extraction's actual capabilities.
-- Explain tenant and staff authorization, host trust, private proof access, secrets and least privilege using concrete threat scenarios.
+- Explain current legacy tenant controls and target staff and bidder authorization, host trust, private proof access, secrets and least privilege using concrete threat scenarios.
 - Explain close and email worker operation, outbox retries, monitoring, backups, WAL and restore. Identify unresolved infrastructure and recovery decisions.
 - Describe the former serverless and legacy live-update mechanisms as historical or existing code where relevant, not the approved target. Explain the agreed SSE and snapshot direction and open freshness review.
 
@@ -90,7 +94,7 @@ This plan is not authorization to change product behavior, infrastructure or dep
 
 - Review navigation, glossary, understanding checks, answers and cross-links across the full learning path; ensure failure cases and current-status caveats are visible where needed.
 - Check accessibility, responsive layout, broken links, spelling and production build. Verify diagrams have text equivalents.
-- Ask a new developer to explain a request, the tenant boundary, a concurrent bid scenario and one operational failure using the site; revise based on findings. Obtain subject review for high-risk content.
+- Ask a new developer to explain a request, the current and target data boundaries, a concurrent bid scenario and one operational failure using the site; revise based on findings. Obtain subject review for high-risk content.
 - Document ownership, how to update lessons when code or status changes, and a periodic link/status review. Record known gaps and decide separately whether and how to host the site.
 
 **Checks:** record build and link results, browser/accessibility checks, learner and subject-review findings, and unresolved issues. Completion of the site does not imply product or deployment acceptance.

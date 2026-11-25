@@ -74,6 +74,29 @@ Advanced reserve workflows are deferred.
 Background workers operate through approved functions, not broad direct table access.
 ```
 
+#### Tenant-free protection review
+
+The following is a design and migration review checklist, not a statement that replacement
+policies exist or have passed tests. The cited initial migrations are starting points; inspect all
+later migrations, effective grants, role memberships, function owners and policy combinations.
+Policies and grants must be assessed per operation, including `USING` and `WITH CHECK`; removing a
+tenant predicate does not authorize removing the other protections.
+
+| Area | Existing mechanism to examine | Required purpose in the target |
+| --- | --- | --- |
+| Profiles and registrations | Migration 008 uses tenant-aware relationships and tenant RLS; close functions add separate policies in 022. | Preserve identity-to-profile ownership, auction-to-registration relationships and appropriate staff access. A tenant-only policy does not establish individual bidder ownership. Check application authorization and any resource policy together. |
+| Proof and reviews | Migration 010 combines tenant context with actor, registration ownership or active staff membership; insert and update checks differ. | Restrict bidder operations to their own registration and staff operations to active users with the required permission. Keep object storage private, authorize each upload/view and audit required access and decisions. Review all operations, relationship checks and object access separately. |
+| Bids, attempts and idempotency | Migration 015 combines tenant context with bidder identity or staff membership; bid inserts also check registration relationships. | Preserve private bidder history, permitted staff access and registration/lot consistency. Enforce the target idempotency key and auction rules in the transactional bid path; authorization policies alone do not establish bid correctness. |
+| Outbox and workers | Migrations 025, 027 and 045 use function-specific access and recovery policies; 062 and 066 similarly restrict settlement job operations and states. | Preserve bounded, purpose-specific worker interfaces, safe function ownership and search paths, state and lease checks, audit and retries. Do not grant the worker broad application-table access or request roles worker-only execution. Settlement remains paused. |
+| Relationships and audit | Tenant-aware foreign keys and audit attribution appear throughout the schema. | Preserve auction, lot, registration, bidder and proof relationships with explicit constraints, and retain actor, resource, action and request attribution without relying on a tenant identifier. |
+
+If resource policies require actor context, derive it from authenticated server-side identity, set it
+transaction-locally, fail safely when missing and test reuse after commit and rollback. The exact
+policies, context, role grants and migration sequence remain open. Test inactive or revoked staff,
+insufficient roles, cross-user access, malformed and missing context, proof access, relationship
+integrity and worker/request privilege separation against the effective schema. A shared application
+database role and mutable context are not themselves proof of an authenticated end user.
+
 ---
 
 ### 2. Design Principles

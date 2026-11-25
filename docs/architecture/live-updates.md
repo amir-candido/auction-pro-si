@@ -49,6 +49,9 @@ failure and a safe response if any bound cannot be maintained.
   hints contain no private bidder, proof or payment information. Review session expiration,
   revocation, origin, credentials and connection limits. Native EventSource cannot send arbitrary
   authorization headers; select a reviewed credential mechanism or fetch streaming.
+  Define and test when an established stream loses access after account disablement, staff
+  revocation, registration changes or credential expiry, including reconnection and any private
+  queued messages. A connection established earlier is not continuing proof of authorization.
 - Preserve the bid and close transactions and the existing transactional broadcast enqueue. Review
   a narrow local dispatcher that consumes committed outbox records, fans hints out to authorized
   streams and handles retries, shutdown, worker failures, bounded queues and outbox cleanup. Do not

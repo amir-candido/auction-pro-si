@@ -150,6 +150,11 @@ their permissions. Bidder identity resolves to that bidder's profile and registr
 private registration or proof operation must verify ownership or the staff permission needed for
 that operation. Public catalogue access exposes only public auction and lot data.
 
+The host design must define the trusted proxy boundary, permitted hostnames and normalization,
+forwarded-header handling, and rejection of missing or unrecognized hosts. Test direct and proxied
+requests, spoofed headers and local overrides in each applicable environment. The current host
+resolver and its local/dev override are legacy behavior, not evidence of production host trust.
+
 PostgreSQL remains authoritative for auction state and audit. Application, migration and worker
 roles remain separate; workers receive only the access necessary for their functions. Bid placement
 and closing remain transactional database operations with their existing concurrency, idempotency,
