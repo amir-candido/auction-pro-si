@@ -97,6 +97,124 @@ insufficient roles, cross-user access, malformed and missing context, proof acce
 integrity and worker/request privilege separation against the effective schema. A shared application
 database role and mutable context are not themselves proof of an authenticated end user.
 
+#### Data transition design in progress
+
+This is a proposed transition, not an executable migration or evidence of a safe upgrade. The
+complete effective policy, grant and function dependency audit remains open. Preserve existing
+tenant controls until the corresponding replacement is in place and verified; never run an
+intermediate schema with weaker access. No existing database is authorized for deletion or
+conversion by this design.
+
+**Mapping and constraints.** For an identified, reviewed single-client dataset, retain resource
+and user IDs and history. Map the selected tenant's company and applicable settlement defaults to
+installation configuration, preserving values and change attribution; configure trusted hosts as
+installation ingress settings rather than business selectors. A suspended or closed tenant must not
+silently become an active installation: resolve its operational status before conversion. Preserve
+users and the `(provider, cognito_user_pool_id, cognito_sub)` identity boundary. Map each selected
+tenant's staff membership to one installation-wide staff access record per user, retaining role,
+status and invitation/disable history; do not promote invited, disabled or removed staff. Map its
+bidder profiles to one per user, preserving status and ownership. Preserve registrations, terms,
+proof metadata, bids, attempts, outcomes, audit and outbox state. Do not infer user/profile
+ownership merely from matching email. Resolve collisions and records shared with other tenants
+through an owner-approved disposition, never by silently merging or discarding them.
+
+Replace tenant-bearing keys only after checking actual data and dependencies. Keep unique resource
+IDs and meaningful composite relationships: lot to auction; registration to auction and profile;
+bid and idempotency record to the same auction, lot and registration; proof and review to the same
+registration and bidder; and invoice lines to the appropriate invoice and lot. Retain auction-local
+lot number uniqueness, one registration per auction/profile, the target bid idempotency boundary,
+invoice-number and counter semantics, and notification deduplication. Validate that the registration
+user matches its profile owner and that redundant proof and bid identity fields agree with their
+registration; existing separate foreign keys alone do not prove all of those relationships. Inventory
+all other composite foreign keys, nullable relationships, indexes, triggers and conflict targets before
+choosing the actual replacement constraints. Test violations as well as successful writes.
+
+**Authorization and workers.** Design policies per table and operation, combining authenticated
+server-derived actor context with active user and staff permission or bidder ownership as appropriate;
+public catalogue reads require their own publication rules. Keep `USING` and `WITH CHECK` consistent
+with each operation, and fail closed when context is absent or invalid. Set required context with
+`SET LOCAL` inside each transaction and test reuse after commit and rollback. Migration 041 grants the
+app role intent updates; migration 042 makes ownership fields immutable, but this does not replace an
+operation-by-operation ownership and relationship review, including completion fields. Preserve private
+proof storage and authorization of each URL and required audit. Inventory effective grants, inherited
+roles, permissive policy combinations, function ownership, `SECURITY DEFINER` search paths and execute
+privileges before replacement. Workers retain only narrowly scoped functions, with reviewed state,
+lease and retry checks; request roles must not acquire worker-only access. Settlement is paused, but
+its existing data and permissions must not be broken or widened by this transition.
+
+**Order and recovery.** Append migrations to the checksum-tracked history; fresh synthetic builds
+run the complete supported chain and a new single-installation seed. Do not use the two-tenant seed
+as input to an automatic merge. First inventory all dependencies and define replacement authorization,
+keys, function signatures, grants and compatible application changes. On a disposable synthetic copy,
+introduce and test replacements while the old boundary remains effective, then cut over callers and
+schema together under a maintenance boundary that prevents old code or workers from writing against
+an incompatible schema. Remove obsolete context, policies, keys and tenant records only after their
+replacements and reconciliation pass. Plan transaction and deployment boundaries explicitly; separate
+migration transactions do not make an entire multi-step rollout atomic. Verify the full chain and the
+supported upgrade from the actual starting version; do not edit applied migration files.
+
+For an identified environment requiring preservation, obtain the data owner's reviewed mapping and
+disposition, quiesce writers and workers, take a PostgreSQL-consistent backup including roles and
+required WAL, and rehearse restore and migration on an isolated copy. Reconcile row counts and stable
+IDs, relationships, audit, outstanding jobs, proof object references and bid/close outcomes. Existing
+email and broadcast dedupe keys can contain the tenant ID: preserve replay compatibility across the
+cutover or use a reviewed mapping that prevents duplicate notifications, including queued and retried
+rows. Verify object availability and permissions without exposing private URLs. Decide before cutover
+whether rollback restores the pre-cutover database and compatible application with a plan for any
+post-cutover writes and external effects, or whether a tested forward fix is required; a database
+restore alone cannot undo delivered email. Resume traffic only after reconciliation and authorization,
+transaction, worker and recovery checks pass. Production, real data and deployed AWS operations need
+their separate approvals and user-operated verification under project rules.
+
+The design still needs a complete effective-schema inventory, exact replacement policies and grants,
+function and context compatibility plan, and a rehearsed recovery procedure before implementation can
+be considered safe. No security or migration tests are claimed here.
+
+#### Further policy and cutover review
+
+The following observations come from migration and source inspection, not a live catalog audit:
+
+| Surface | Observed boundary and transition requirement |
+| --- | --- |
+| Staff and private registrations | `staff-tenant-context.ts` checks active user, tenant and membership before returning a role; migration 008's app policies on profiles and registrations are tenant-only and the app has select/insert grants. Replacement staff authorization must check active user, active installation access and the operation's required role; bidder access must constrain both reads and writes to the authenticated owner. A new RLS policy cannot merely remove the tenant predicate and rely on the old API checks. |
+| Public catalogue and sensitive tables | Public reads currently set actor type `system` using the same app database role; migration 005 grants app access to auctions and lots under tenant policies. Audit select (037), outbox select (027), invoice and line select (061), and settlement-job select (066) also exist. Define a publication-limited public read surface and separate staff/owner access to private rows and sensitive columns; do not make `system` a general private-data bypass. Review identity lookup grants separately, including the authentication bootstrap. |
+| Proof | Migration 010 grants app select/insert/update on uploads and select/insert on reviews, with distinct bidder/staff predicates. Migration 041 grants intent updates, and 042 protects specified fields with a trigger. Replacement policies must check both old and new row ownership and authorized staff permissions; retain immutability and validate the completion upload belongs to the same registration and bidder. Test direct app-role operations as well as the API and storage paths. |
+| Bids | Migration 015 gives app reads and a column-limited bid insert under bid-specific policies; migration 055 wraps `place_bid` and revokes app access to its inner function. Map the effective final function chain, column grants, triggers and policies before changes. Retain a single transactional decision, appropriate bidder and staff history visibility, exact idempotency semantics, locks, audit and outbox effects. Test direct privilege bypass attempts, replays and concurrency. |
+| Worker functions | Migration 022 gives the no-login system-function role table privileges and RLS policies used by closing; 027–030 and 045 add email claim, return, transition and stale-recovery surfaces. Broadcast policies in 054 are modified by 058 so a claim can return processing rows. Settlement 062 and 066 add state- and retry-target policies. PostgreSQL permissive policies combine with OR, so assess their combined effective scope, not each policy in isolation. Preserve bounded function interfaces, state/lease predicates and result visibility; do not give the worker login direct table access. |
+| Role verification | `db-verify-roles.js` finds protected tables by their `tenant_id` column. Removing that column would make its table ownership and worker CRUD assertions vacuous. Replace discovery with an explicit, maintained protected-table inventory or equivalent complete catalog rule; fail if expected tables are absent and test that an intentionally unsafe grant or owner is detected. Check inherited privileges and `PUBLIC` as well as direct grants. |
+
+The current local role setup grants the no-login system-function role to the migrator, which uses
+`SET ROLE` to create functions; runtime app and worker roles must not acquire that membership. Some
+security-definer functions accept tenant IDs or set tenant context internally; replace signatures,
+callers, triggers and policies as one coordinated contract. Keep request IDs for audit, actor context
+for private operations, and narrowly scoped function-local state such as settlement retry targets
+where still needed. Inspect each setter and restoration path, including exceptions and nested calls;
+do not substitute caller-controlled custom settings for an authenticated principal. A public request,
+worker invocation and authenticated staff/bidder request require distinct authorization paths even
+when they use the same database pool.
+
+Before migration implementation, compare a fresh synthetic database's effective catalogs against the
+planned policy and grant matrix: `pg_policy`/`pg_policies`, `pg_class` RLS and ownership flags,
+`pg_proc` owners, security-definer flags, configuration and execute ACLs, `pg_auth_members`, and
+effective schema, table, column and function privileges, including `PUBLIC`. Include triggers,
+foreign keys, unique indexes, constraints and function definitions/dependencies, and account for
+later `CREATE OR REPLACE`, `ALTER POLICY`, grants and revokes. Compare the catalog to an explicit
+expected inventory rather than using source search as proof. Repeat after cutover and after restore;
+run negative tests through the actual runtime roles and exercise function and API paths. Missing or
+unexpected protected objects or privileges are failures requiring investigation, not automatic grants.
+
+The compatibility inventory must include the migration 055 bid and close wrappers: each enqueues
+broadcast rows in the same transaction as the underlying operation, and the inner entry points have
+separate execute revocations. Close and bid adapters, broadcast and settlement workers currently
+carry tenant IDs in arguments or returned rows; replace both sides of each contract in the same
+controlled release, preserving transactional enqueue and retry behavior. Existing proof metadata
+contains object keys generated with a tenant prefix. Preserve the actual keys and access to those
+objects during a data-preserving upgrade, or separately review and reconcile a verified object move;
+dropping a database column does not rename S3 objects. Do not expose object keys or private URLs in
+migration logs. The migration chain also includes function-definition rewriting (for example 053),
+so fresh-build verification must execute the historical chain rather than assume that creating the
+final schema alone proves the runner succeeds.
+
 ---
 
 ### 2. Design Principles

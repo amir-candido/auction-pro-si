@@ -120,6 +120,24 @@ and tested; these constraints do not authorize a migration.
 Source inspection, `npm run docs:status-check` and `git diff --check` passed for this increment;
 no database migration or security tests were run.
 
+**Task 3 design increment:** The [data transition design](../docs/architecture/database-and-rls.md#data-transition-design-in-progress)
+now proposes identity, staff, bidder, configuration and history mappings; relationship and uniqueness
+requirements; staged authorization and schema cutover; and owner-reviewed backup, restore and
+reconciliation for any preserved environment. Migration 041 grants app-role proof-intent updates and
+042 adds an immutability trigger; ownership and completion still need operation-specific review.
+Existing email and broadcast dedupe keys may embed tenant IDs, so replay compatibility needs explicit
+testing. This is a proposal based on source inspection, not an implementation or complete effective
+policy/grant audit. Task 3 remains active: inventory remaining dependencies and define exact replacement
+policies, grants, function/context compatibility and recovery checks before selecting task 4.
+
+**Further Task 3 review:** Migration and source inspection found that the current role verifier
+selects protected tables by `tenant_id`; its ownership and worker-privilege checks would become
+vacuous after removal. Replace that coverage and test it before relying on it. The transition design
+now records operation-specific policy and grant findings, permissive-policy combination, catalog
+inspection criteria, wrapper and worker contracts, and existing proof object-key preservation. This
+is not a live catalog audit: exact replacement rules and effective privileges still need verification
+on a synthetic database, and Task 3 remains active.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
