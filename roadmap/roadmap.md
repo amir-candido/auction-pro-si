@@ -23,6 +23,18 @@ lock ordering, and rehearse synthetic cutover and restore before claiming the st
 The previously used container did not respond on its recorded port and Docker access was denied;
 no database was changed. Deployed AWS verification remains user-operated.
 
+**Current review increment:** The [handoff](../docs/architecture/database-and-rls.md#caller-evidence-and-implementation-handoff)
+now specifies a conservative action-specific audit projection and replay authorization, and records
+source lock edges and the required human review. The endpoint still did not respond and Docker
+access was denied; prior catalog observations were not reverified. Task 3 remains active: the
+complete effective source-version caller and privilege manifest, approved shared lock graph and
+synthetic cutover/restore rehearsal remain outstanding. No replacement controls were implemented.
+
+The user subsequently created a separate persistent synthetic PostgreSQL 16 container, applied
+migrations 001–074 and passed the existing role verifier. Host-access read-only catalog inspection
+corroborated selected function privileges; the complete manifest and rehearsal remain open. See the
+[fresh baseline observation](../docs/architecture/database-and-rls.md#caller-evidence-and-implementation-handoff).
+
 **Further Task 3 planning:** The [staff projection and revocation proposal](../docs/architecture/database-and-rls.md#proposed-staff-projections-and-revocation-decision-points)
 sets a minimum role/field baseline and a candidate serialization rule, including bid replay and
 the agreed post-lock decision time. Source migration 039 reads bidder status before its advisory
@@ -32,6 +44,24 @@ records direct source callers, manifest requirements and staged verification. Ex
 safe audit fields, effective caller/grant manifest, required human transaction review and synthetic
 cutover/restore remain open. These proposals have not been implemented or tested; Task 3 remains
 active and no existing controls or databases were changed.
+
+**Source catalog and lock review, 2026-11-25:** The running synthetic PostgreSQL 16 container
+was inspected read-only; all 74 recorded migration checksums match the repository. The
+[review and source catalog](../docs/architecture/database-and-rls.md#source-baseline-evidence-and-shared-lock-review-2026-11-25)
+record function and role privileges, policies, candidate source callers and concrete potential bid,
+close and staff wait cycles. The effective bid uses `now()` rather than the agreed post-lock wall
+clock. Audit fields, staff projections and replay/revocation are documented as design baselines,
+not verified controls. Task 3 remains active: classify every caller and intended privilege, complete
+and obtain human approval of the shared lock and timing protocol, assign the security and operations
+reviews, and rehearse synthetic transition and restore before claiming its outcome. No database
+was converted and no replacement controls were implemented. Deployed AWS remains user-operated.
+
+**Caller and transaction handoff:** The [source caller classification](../docs/architecture/database-and-rls.md#source-caller-classification-and-transaction-review-handoff)
+adds incoming function and trigger candidates and migrator execute rights to the catalog. Two worker
+entries have no caller identified by the lexical scan; external and dynamic consumers remain open.
+Concrete bid, close, staff and revocation schedules now define the human review and concurrency-test
+handoff. The expected privilege manifest, named human approvals, replacement verification and
+synthetic cutover/restore rehearsal remain outstanding. Task 3 stays active.
 
 ## Tenant model removal — ordered tasks
 

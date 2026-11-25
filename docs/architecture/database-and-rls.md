@@ -929,6 +929,59 @@ and the prescribed transaction and concurrency tests pass.
 
 #### Caller evidence and implementation handoff
 
+**Review increment, 2026-11-25.** Docker socket access was denied and
+`pg_isready -h 127.0.0.1 -p 32768` returned no response. The earlier catalog observations above
+remain historical evidence; this session did not establish that container's state or verify its
+effective ACLs. The source baseline is migrations 001–074, not an assertion about any deployed
+database. Migration 048 rewrites the bid decision's increment expressions; 050, 052 and 053 also
+rewrite that body. Migration 055 wraps the bid and close functions, and 056 rewrites close. Capture
+the resulting definitions from a fresh catalog rather than treating migration 039 as the final body.
+
+**Fresh synthetic baseline, 2026-11-25.** The user created a separate persistent PostgreSQL 16
+container, applied migrations 001–074 and ran the existing role verifier successfully. A read-only
+catalog query from the agent using host access returned 59 non-extension public functions and
+corroborated the previously noted effective execute access for the bid chain, readiness helper,
+two invoice snapshot signatures and PUBLIC-executable increment and outbid trigger helpers. It
+also confirmed PUBLIC execution of the invoker trigger `refresh_edit_version()`. This is a fresh
+empty synthetic schema, not a rehearsal of data preservation or proof of the complete caller,
+table/column, inherited-privilege and policy manifest. The verifier's pass is not that manifest.
+
+For the target audit list, use a positive action-specific allowlist, applied before serialization
+for every role. Common fields are event ID, timestamp, action, actor type and actor user ID,
+request ID, and applicable auction and lot IDs. Registration and bidder identifiers are available
+only to O/M/F in authorized registration-related events; S receives the separately authorized
+triage registration ID where needed. For auction/lot lifecycle events expose only status and
+version changes; for registration, proof and deposit events expose only the action and coarse
+outcome, not reasons or payment details. Bid and close events may expose lot-level outcome and
+amount only where the same role can read that lot projection. Failure events expose a stable
+error category, not raw error text. Unknown actions expose common fields only. Do not serialize
+arbitrary `before_state`, `after_state`, `reason` or `metadata`, object keys, URLs, email addresses,
+notification payloads, proof information, notes, or free text. This limits the read projection,
+not the authorized durable audit record; preserve required audit data and retention. Test every
+known action and an unknown action using adversarial nested values, alternate routes and exports.
+
+For idempotent bid replay, first freshly authorize the same active user and owned active bidder
+profile and registration, under the reviewed revocation protocol. A revoked or mismatched requester
+receives an authorization denial without the stored payload. An authorized replay returns the
+original result without a new deadline or eligibility decision, bid, audit side effect or extension;
+a changed request remains a conflict. Authorization denial must not overwrite the stored result.
+This decision does not settle retention or the canonical response contract.
+
+The source lock evidence is not a complete graph. Migration 039 acquires the requester's
+registration advisory lock, claims or locks idempotency, then locks the lot and affected
+registration rows in UUID order; later proxy rows are locked. Staff registration decisions and
+limits lock the registration row; lifecycle and draft operations in 068 and 071–074 lock auction
+before lot. If a future bid locks lot and then requests auction while a staff path holds auction
+and requests lot, those paths can deadlock. Conversely, acquiring an auction-exclusive lock for
+every bid could serialize an entire auction. Neither observation proves a complete safe order.
+The review must enumerate all locks, implicit foreign-key/trigger locks and wait edges for bid,
+close, withdrawal, lifecycle, status revocation and staff changes, including the dynamic rewrites.
+It must choose compatible lock modes and retry/timeout rules, prove no cyclic wait in the proposed
+graph, and test the graph with barriers on two or more connections. The bid specification requires
+backend/database and auction-domain human review before implementation, plus security and operations
+review. Record named reviewers, decisions and evidence in both bid and close contracts. Until that
+review, the candidate is not an implementation-ready approved lock order.
+
 The current non-test API source calls `recalculate_registration_readiness(uuid)` directly from
 both staff decision and limit services, `settlement_configuration_readiness` from the staff
 configuration service, and `load_claimed_invoice_email_snapshot` from the email worker. The
@@ -968,6 +1021,118 @@ design also remains subject to the human reviews identified in the bid transacti
 The application may cache, project, export, or broadcast auction state. Those are read models or delivery mechanisms. The source of truth remains PostgreSQL.
 
 The bid engine and lot close engine must be recoverable from stored records, not from worker or API process memory, browser state, CloudWatch logs, SQS messages, Redis, or SSE events.
+
+#### Source caller classification and transaction review handoff
+
+The [source catalog](../evidence/2026-11-25-tenant-transition-source-catalog.json) now includes
+migrator effective function execution and, per signature, candidate production source references,
+incoming effective-body references and trigger attachments. Of 59 functions, 34 have candidate
+production-source references, 14 have incoming function-body references and 11 have trigger
+attachments; these groups overlap. The scan identified no caller for `fail_settlement_job` or
+`purge_settlement_jobs`; both remain worker-executable. `complete_settlement_job` and the legacy
+`load_invoice_email_snapshot` have test but no detected production source callers. This does not
+authorize removal: establish whether schedulers, operational scripts, external clients or dynamic
+SQL use each entry, and exercise its replacement or retirement. Name-only matching does not resolve
+overloads or prove that a candidate path executes. Trace policies, dynamic SQL and actual execution
+identities separately. The machine-readable snapshot records observed rights; an independently
+reviewed expected-privilege manifest and positive/negative tests are still required.
+
+Selected execution identities constrain the replacement. App invokes the migrator-owned bid
+wrapper, whose definer chain runs as migrator; its nested increment and queue functions execute as
+their system-function owner, and readiness is invoker-security. The worker invokes the system-owned
+close batch, which calls a migrator-owned definer wrapper; the inner close is invoker-security and
+therefore executes as the wrapper's effective identity. The snapshot shows the necessary named-role
+execute privileges for these observed edges; it does not establish that policies allow the desired
+rows or that calls succeed. `PUBLIC` execute remains effective on the increment helper, outbid trigger
+function and `refresh_edit_version`; review and remove only as the owning role when safe. The
+migrator is a member of the no-login system-function role but is `NOINHERIT`: distinguish its direct
+effective privileges from an explicit role switch, and test that app and worker cannot assume a
+privileged owner. No owner, privilege or membership was changed.
+
+For human transaction review, use these concrete schedules as acceptance cases, not an approved
+order:
+
+| Schedule with barrier after the first lock | Required result of reviewed replacement |
+| --- | --- |
+| Trailing-close bid holds lot; staff lifecycle or direct close holds auction; each requests the other's row. | No cyclic wait; retain auction lifecycle integrity and the agreed bid deadline. |
+| Batch close holds selected lot; direct close holds auction and waits for that lot; batch requests auction. | No cyclic wait; one final outcome and one set of transactional side effects. |
+| Bid holds its registration advisory lock and waits for a lot held by close; close requests that same winner's advisory lock. | No cyclic wait; count and winner state remain consistent. |
+| Bid waits across the deadline; close or staff changes the relevant state; revocation commits before or after the decision lock. | Fresh locked state and one post-lock wall-clock time determine the result; revoked authorization and late bids fail, and replay does not re-execute the bid. |
+| Two bids on different lots affect the same registration or exchange leaders; proof review and limit changes contend. | Winning limits and readiness hold, affected registrations are consistently ordered, no partial audit/outbox effects occur, and deadlock/timeout retry is bounded and visible. |
+
+The reviewers must also settle first/last-lot auction transitions, applicable lot versus trailing
+auction deadlines and extension caps, lock modes and upgrades, foreign-key and trigger waits, and
+whether any candidate serialization is acceptable under representative contention. A shared auction
+lock that is later upgraded can itself deadlock; a blanket exclusive auction lock could serialize
+bidding. Neither is selected here. Re-read state after waits, include transaction rollback and retry,
+and test using independent connections with explicit barriers and bounded timeouts. The user-facing
+bid result after a retry must reflect a fresh decision; do not silently replay a previously failed
+transaction as an accepted result. Backend/database and auction-domain approval remains mandatory
+before implementation, with security and operations review of the adjacent controls.
+
+#### Source baseline evidence and shared-lock review, 2026-11-25
+
+The separate synthetic container was running with restart policy `unless-stopped` and loopback
+port 32769 at inspection; PostgreSQL reported 16.14. Read-only catalog inspection produced the
+[versioned source catalog and candidate caller manifest](../evidence/2026-11-25-tenant-transition-source-catalog.json).
+Its 74 recorded migration checksums match the current files. It contains 59 non-extension public
+function signatures, owners, security modes, settings, ACLs and effective execute rights for app,
+worker and system-function roles; 28 relations and their ACLs and effective named-role table and
+column rights; 89 policies; 12 triggers; role attributes, memberships, schema and default ACLs.
+Function references in runtime source and nested bodies are lexical candidates, including tests,
+not a verified call graph. PUBLIC relation and column rights require interpreting the recorded ACLs;
+the catalog is not a target allowlist or proof of row access. Catalog output cannot identify external
+consumers, dynamic SQL or prove nested permissions. Resolve every candidate and unclassified caller,
+overload, effective execution identity, policy interaction and intended denial before changing a
+privilege. Record test links and reviewed expected rights in the implementation manifest; the
+snapshot alone does not satisfy that gate. The database was not seeded, mutated or converted.
+
+The effective 074 function definitions establish stronger source evidence than the earlier 039
+reading. `place_bid_decide` takes the bidder registration advisory lock before the lot row and
+sorted registration rows, checks its deadline with transaction-start `now()`, and conditionally
+updates the auction for trailing close after holding the lot. `close_lot` locks the auction before
+calling its inner function, which locks the lot and then the winner advisory and registration locks.
+`close_due_lots` first locks selected lots with `FOR UPDATE SKIP LOCKED` and then calls the
+auction-locking wrapper. Staff lifecycle and draft actions also acquire auction before lot; staff
+registration decisions and limits lock registration, while proof review locks proof and registration.
+Consequently the observed graph has potential cycles: a trailing-close bid holding lot can wait for
+auction held by close or staff waiting for that lot; the batch selector can hold lot while waiting
+for an auction held by a direct close waiting for that lot; and a bid holding a registration advisory
+lock can wait for a lot held by close waiting for that advisory lock. These are derived wait edges,
+not experimentally reproduced deadlocks. Foreign keys, triggers, proxy rows, staff proof and
+revocation paths must be included before asserting a complete graph. The effective use of `now()`
+does not satisfy the agreed post-lock wall-clock decision rule; no replacement is implemented.
+
+The authorization decisions above are the implementation baseline: action-specific positive audit
+allowlists, role-specific staff projections, fresh authorization before stored bid replay, and
+serialized mutating authorization against revocation. They do not authorize raw arbitrary SQL under
+a shared application credential, expose arbitrary audit JSON, or settle the lock protocol. Preserve
+the complete durable audit record; projections and durable retention are separate decisions. The
+baseline is subject to security and product review of actual roles, each event and field, and equivalent
+exports and alternate routes. Unknown audit actions receive common fields only until reviewed.
+
+**Required human reviews and release gates:** backend/database and auction-domain reviewers must
+approve a single shared bid/close/withdrawal/staff/revocation lock graph, deadline interactions,
+lifecycle and retry semantics in both transaction contracts. Security must review principal derivation,
+revocation, field projections, all effective ACLs, RLS and definer owners; operations must review clock,
+timeouts, worker recovery and migration/restore. Assign named reviewers and record their decisions
+and evidence. These reviews are not yet performed. A compatible order must address both identified
+lock inversions and registration advisory locks without assuming an auction-exclusive lock on every
+bid; verify foreign-key and trigger locks and use barrier-controlled concurrent tests. Only capture
+one `clock_timestamp()` after all required decision locks and fresh deadline reads, as the canonical
+bid contract requires. Do not treat the illustrative order in either legacy contract as approval.
+
+**Transition rehearsal plan:** after the reviews and replacement design are ready, use a new disposable
+synthetic instance, capture source version and checksums, role/catalog snapshot and representative
+linked data, audit, outbox and replay records. Exercise the appended migration and replacement paths
+with failure injection, compare counts and relationships, verify role denials and critical transaction
+races, then restore a pre-cutover backup with old code and roles. Separately test a forward fix after
+simulated post-cutover writes and external effects; a pre-cutover restore alone cannot undo those
+effects. Reconcile discrepancies and record commands, failures and evidence. Existing databases
+require a named owner and separate preservation and recovery review; deployed AWS remains
+user-operated. This is a plan, not a completed rehearsal or approval to convert any database.
+
+---
 
 #### 2.2 Legacy tenant isolation during transition
 
