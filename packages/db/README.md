@@ -2,8 +2,9 @@
 
 This package will hold local database migrations, seeds, and database/RLS tests.
 
-Each client installation is single-tenant. References below to multiple development tenants are
-test fixtures for the retained tenant-aware schema and isolation controls, not a deployment model.
+Each client has a separate installation and database; the target has no tenant model. References
+below to development tenants describe fixtures for the existing tenant-aware schema and controls,
+which remain in force until their replacements are reviewed and verified.
 Some historical dev commands may not exist in this extraction; use the current task and root
 `package.json` for the local baseline.
 

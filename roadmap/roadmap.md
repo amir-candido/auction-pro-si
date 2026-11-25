@@ -6,13 +6,12 @@
 tenant model removal below is planned and completed. Existing journey status and evidence remain
 recorded below; they do not establish the new model's acceptance.
 
-**Active task 2 · Understand.** Reconcile the governing vision, architecture and rules with the
-removal of the tenant model. Each client retains a separate provider-operated installation and
-database; development databases must build from scratch. Preserve staff and bidder authorization,
-privacy, audit, narrow worker access and auction correctness in the replacement design. Examine
-the security and data boundaries and verify replacement safeguards; verify documentation
-consistency and record unresolved detailed designs. Existing implementation and older specifications
-still use tenant controls until the reviewed transition is implemented.
+**Active task 3 · Understand.** Design the data transition from the existing tenant-based schema
+to a fresh-buildable installation database. Specify mappings, constraints, policy and context
+replacements, migration ordering and verification without changing the implementation. Existing
+tenant controls remain effective until replacements are implemented and tested. Any environment
+requiring preservation needs an identified data owner and a reviewed migration and recovery plan;
+no existing database is authorized for deletion.
 
 ## Tenant model removal — ordered tasks
 
@@ -25,12 +24,12 @@ bidder authorization, private evidence, auditability or auction correctness.
    installation and data-preservation decisions; inventory tenant concepts across product,
    architecture, code, database, tests and operations. Classify each dependency for removal or
    replacement. Check that the destination and open decisions are understood before proceeding.
-2. **Active · Understand — Rewrite governing vision, architecture and rules.** Reconcile the
+2. **Done · Understand — Reconcile governing vision, architecture and rules.** Reconcile the
    product vision, architecture, detailed specifications and project instructions with the chosen
    model. Specify staff access, bidder ownership, private proof, audit and narrow worker access
    without tenant context. Keep historical evidence recognizable as historical. Review the new
    security and data boundaries and search for conflicting current requirements.
-3. **Planned · Understand — Design the data transition.** Specify removal of tenant records,
+3. **Active · Understand — Design the data transition.** Specify removal of tenant records,
    identifiers, keys, policies and context, and replacements for configuration and authorization.
    Decide how staff and bidder records map to the new model, how fresh installations are built,
    and, if existing data must survive, the migration and rollback or forward-fix strategy. Review
@@ -90,17 +89,36 @@ not executed security tests or approval to remove controls.
 The documentation status check, diff whitespace check and learning-site build passed; Docusaurus
 again reported a non-fatal update-check config-store access failure. No database tests were run.
 
-**Remaining task 2 checks:** Review the detailed tenant-dependent schema, transaction, auction and
-learning material at its point of use, including examples and operational instructions; distinguish
-legacy recipes from target requirements. Resolve the target resource-level database policies and
-transaction context, staff and bidder authorization, proof access, audit attribution and narrow worker
-interfaces through design, implementation and focused verification before removing existing controls. In particular,
-trace effective policies and grants for each protected resource and worker function, and test bidder
-ownership, staff permission and revocation, proof access, audit attribution and pooled context reset
-where context remains. Review host validation and stream audience
-and revocation behavior. The exact schema, grants, migration and any preservation strategy belong to
-task 3 and remain undecided. Search for conflicting current guidance and run the documentation
-status check before treating this task as complete.
+**Task 2 limits:** Governing documents and examined learning and operational guidance distinguish
+the target from legacy recipes. Source review identified purposes that replacement protections must
+preserve; it did not establish that a replacement is implemented or verified. Detailed schema,
+effective grants, policy and context decisions, host and stream implementation, and focused security
+checks carry forward to tasks 3–7. In particular, migration 041's proof-intent update policy checks
+old-row ownership but its new-row check does not repeat that ownership test; assess actual app-role
+update capability and relationship integrity, with focused tests, before changing the boundary.
+Additional conflicts discovered during transition must be reconciled at their point of use.
+
+**Task 3 starting checks:** The migration runner records filenames and checksums and applies each
+migration in a transaction; applied history must be preserved. Design fresh builds and sequence
+replacement authorization before removal, then verify effective policies, grants, function ownership,
+integrity and transaction behavior on synthetic data. Decide upgrade/restore and rollback or
+forward-fix only for identified environments; production and real client data remain separate
+decisions. The user-operated deployed-AWS guardrail remains in force.
+
+**Task 3 initial design constraints:** Keep the ordered migration history and append reviewed
+transitions; the runner records checksums and wraps each migration and its metadata in a transaction.
+Fresh synthetic setup must exercise the complete supported chain and revised seeds. Existing dev
+seeds create two tenants, so removing tenant keys cannot silently combine their records: use a new
+disposable single-installation fixture for fresh-build testing; do not delete or convert an existing
+database without resolving preservation. For any data-preserving transition, first inventory tenant
+records, identity and resource relationships and identify the intended installation; ambiguous or
+multiple client datasets require a specific reviewed disposition before migration. Preserve identity
+provider/pool/subject uniqueness, active staff access and roles, bidder ownership, registration
+and auction relationships, existing resource IDs where required, audit history and notification
+deduplication. Exact mappings, constraints, transition sequencing and recovery remain to be designed
+and tested; these constraints do not authorize a migration.
+Source inspection, `npm run docs:status-check` and `git diff --check` passed for this increment;
+no database migration or security tests were run.
 
 ### Task 1 inventory and decisions
 

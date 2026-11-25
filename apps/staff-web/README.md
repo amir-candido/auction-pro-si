@@ -2,8 +2,8 @@
 
 This is the minimal Slice 2 staff authentication shell.
 
-The current product direction is one tenant per client installation. Tenant selection below
-describes the existing shell and remains subject to the reviewed single-client identity flow.
+The approved target is one installation per client without a tenant model. Tenant selection below
+describes the existing shell; keep its controls until the replacement identity flow is verified.
 
 It supports:
 
