@@ -412,6 +412,17 @@ no-login system-functions owner can create there. Worker column-level SELECT, IN
 checks returned no granted columns on public tables. These observations do not cover other schemas,
 sequence privileges, future default grants or all indirect execution.
 
+The effective catalog contains no user-defined sequences or explicit `pg_default_acl` rows in this
+synthetic database. All three runtime/system roles have public-schema USAGE, only the no-login
+system role has CREATE; this is not a guarantee about another installation or future migrations.
+The email and broadcast adapters pass tenant and row IDs to completion calls, so a fenced interface
+requires a coordinated database and adapter change. The context-setter inventory includes the close
+inner/batch functions, email transition functions, broadcast transitions, settlement process/retry/
+recover/fail, invoice void and claimed invoice snapshot. API setters occur in staff context,
+bidder profile, public catalogue, staff tenant listing, the tenant test endpoint and the legacy
+WebSocket handler. Review dynamically constructed calls and tests as well; this list is based on
+literal source/catalog searches and is not a complete dependency graph.
+
 All these policies are permissive. For a given command PostgreSQL ORs applicable `USING`
 expressions and separately ORs applicable `WITH CHECK` expressions: an old row selected by one
 policy can satisfy a new-row check from another. Consequently state-pair, token and target
@@ -434,6 +445,75 @@ commit, rollback, caught exceptions, same-transaction follow-on operations and p
 reuse. Preserve request correlation and safe audit attribution; eliminate tenant settings only after
 all callers, triggers, policies and results are switched together. A claim token or job ID must be
 validated against its stored row, not trusted because it was placed in a setting.
+
+
+#### Trigger and function dependency findings
+
+The synthetic catalog lists twelve non-internal trigger attachments. Their transitions must be
+reviewed together with the affected schema, rather than recreated solely by table name:
+
+| Triggered surface | Existing effect to preserve or deliberately replace | Required verification |
+| --- | --- | --- |
+| Auction settlement configuration | Enforces configuration lifecycle. | Draft editing, publication freeze, revision and unauthorized mutation. |
+| Auctions and lots | Update edit versions; auction close enqueues settlement; lot schedule enforces global trailing close. | Conflict detection, transaction rollback, one settlement enqueue, schedule and close behavior. |
+| Bids | Enqueues the outbid email on the qualifying leader change. | Accepted versus rejected bids, self-raise, dedupe and rollback. |
+| Broadcast and email outboxes | Audit state transitions; email insertion links an invoice from payload. | Correct attribution and linkage, no sensitive audit payload, transition and rollback behavior. |
+| Invoices and lines | Reject financial/history mutation and line mutation. | Allowed status changes and forbidden content, deletion and line changes. |
+| Proof intents | Prevents changes to specified intent identity fields. | Old and new ownership, immutable fields and registration-matching completion link. |
+
+A literal `EXECUTE ` search found no match in effective public function bodies. Historical
+migrations 048 and 050–053 and 056 rewrite definitions dynamically, however; this limited search
+neither proves all dynamic or indirect dependencies absent nor replaces executing the full historical
+chain. The catalog also shows many composite foreign keys (for example seven each on lots and bids,
+and five on registrations), so preserve and test their individual relationship semantics before
+dropping tenant-bearing constraints. Inspect expression indexes, deferred/nullable constraints,
+triggers and conflict targets alongside function bodies and API callers. No trigger behavior or
+replacement constraint was exercised by this catalog inventory.
+
+#### Cutover and recovery execution design
+
+The following gates define the intended execution order for a future implementation. They do not
+permit conversion of an existing database. Each appended migration is atomic on its own; the whole
+release is not atomic. Keep incompatible code and workers stopped during the cutover.
+
+1. **Preflight.** Identify source version and one authorized installation, data owner and retention
+   disposition; inventory external proof objects, unexpired signed access, open claims and jobs,
+   notification delivery and host configuration. Reject ambiguous or multi-client data and key or
+   relationship conflicts. Capture migration checksums and redacted reconciliation manifest. Prove
+   the backup, required roles and WAL can be restored with the matching old application.
+2. **Prepare and verify.** On a disposable synthetic copy, append replacement constraints and
+   authorization interfaces while old controls remain effective. Where both old and new permissive
+   policies would OR together, use separate roles or another reviewed isolation boundary; adding a
+   stronger policy beside an old one is not a strengthening. Build the no-login owner and explicit
+   ACL matrix, update the verifier to detect missing objects and unsafe ownership/grants, and test
+   both authorized and denied direct and nested paths before depending on it.
+3. **Quiesce and snapshot.** Stop ingress writes, background workers and scheduled invocations;
+   drain or explicitly reconcile in-flight transactions and signed uploads. Take the reviewed
+   PostgreSQL-consistent backup and record pending, processing and externally delivered work. Do not
+   reset claims blindly or erase proof object keys. Preserve the old application artifact and
+   configuration for recovery.
+4. **Cut over under maintenance.** Apply the tested append-only chain in recorded order, validating
+   every transaction and checksum; switch schema, function signatures, policies, grants, code and
+   worker adapters as one coordinated release. Preserve resource IDs, history, dedupe keys and
+   counters; validate new constraints against the preflight manifest. Run reconciliation and
+   negative role checks before enabling traffic. Do not run old workers against new contracts.
+5. **Resume and observe.** Release bounded workers and traffic only after reconciliation, storage,
+   authorization, bid/close, outbox and operational checks pass. Monitor failures and backlog and
+   retain evidence. A write or external delivery after cutover changes rollback consequences.
+6. **Recovery decision.** Before cutover specify a point of no return and decision owner. If no
+   post-cutover writes or external effects must survive, restore the proven pre-cutover database,
+   compatible application, roles and configuration, then reconcile external storage and messages.
+   Otherwise stop traffic, preserve the new state and use a tested forward fix or an explicitly
+   owner-approved reconciliation plan; database restore cannot reverse delivered messages or object
+   changes. Rehearse both the selected recovery procedure and verification on an isolated synthetic
+   copy. No recovery method is yet demonstrated for a real environment.
+
+Fresh installations run the full historical chain, appended migrations and a single-installation
+synthetic seed; this is a fresh build, not proof of every upgrade. Rehearse the actual starting
+version separately for every preserved installation. Post-cutover test gates cover connection reuse,
+revocation, bidder ownership, private proof, direct grants, idempotent bids, concurrent bid/close,
+claim fencing, audit and notification replay. User-operated deployed AWS verification and separate
+production and real-data decisions remain mandatory.
 
 ---
 

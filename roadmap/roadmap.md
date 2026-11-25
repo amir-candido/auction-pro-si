@@ -194,6 +194,21 @@ email-delivery limits. This race has not been reproduced. Synthetic catalog chec
 column SELECT/INSERT/UPDATE on public tables and no CREATE on public schema for app, worker or
 PUBLIC. Task 3 remains active; no migration or target behavior has been implemented.
 
+**Task 3 cutover follow-up:** The [execution design](../docs/architecture/database-and-rls.md#cutover-and-recovery-execution-design)
+now specifies preflight, isolation of permissive replacements, quiescence, coordinated cutover,
+reconciliation and recovery decision gates. Synthetic catalog inspection found no user-defined
+sequences or explicit default ACL entries; adapter and context-setter inventories remain subject to
+indirect-call review. These are design gates, not a rehearsed migration or approval to alter an
+existing database. Task 3 remains active pending completion of the effective dependency review and
+implementation-ready verification plan.
+
+**Task 3 dependency follow-up:** The [trigger inventory](../docs/architecture/database-and-rls.md#trigger-and-function-dependency-findings)
+records twelve effective application triggers and the behaviors to preserve. Effective function
+bodies had no literal `EXECUTE ` match; historical migrations rewrite functions dynamically, so the
+full chain remains a fresh-build requirement. Composite keys and indirect callers still require
+individual implementation review and tests. Task 3 remains active; this was catalog inspection,
+not target verification.
+
 ### Task 1 inventory and decisions
 
 - **Governing design:** [product vision](../docs/AuctionPro_Product_Vision.md),
