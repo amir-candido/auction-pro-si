@@ -10,7 +10,7 @@ A transaction groups database work into a decision: on commit its durable change
 
 Imagine Maya leads the clock and Lee makes a higher bid. A successful decision changes more than a bid row: the lot's current state, affected registration counts, audit and required notification work must agree. A failure partway through must not leave half of that decision. The bid contract is referenced in the source trail below; this explanation does not prescribe lock order.
 
-Maya retries a request after losing the response. At the contract's tenant, auction, lot, registration and key boundary, a replay must not create another accepted bid or repeat its effects. If Lee subsequently leads, the replay describes Maya's original decision, not necessarily the latest position. **Planned:** a fresh authoritative snapshot must be obtained separately and bidding disabled when freshness is uncertain.
+Maya retries a request after losing the response. At the target auction, lot, registration and key boundary, a replay must not create another accepted bid or repeat its effects. The existing boundary also includes tenant until transition. If Lee subsequently leads, the replay describes Maya's original decision, not necessarily the latest position. **Planned:** a fresh authoritative snapshot must be obtained separately and bidding disabled when freshness is uncertain.
 
 ## Follow replacement definitions
 

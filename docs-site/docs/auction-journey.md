@@ -26,10 +26,10 @@ The principal records have distinct purposes:
 
 | Term | Meaning |
 | --- | --- |
-| Tenant | The client context retained in the data model; the agreed installation direction provisions one tenant per client installation. |
+| Tenant | A client context in the legacy data model; the target has separate installations without tenants. |
 | Auction | The sale that groups lots and registrations. |
 | Lot | An item or group of items offered in an auction. |
-| Bidder profile | A bidder's tenant-specific profile. |
+| Bidder profile | A bidder's profile, currently tenant-scoped; distinct from their auction registration. |
 | Auction registration | That bidder's association with one auction and its participation state. |
 | Effective close | The deadline relevant to a lot, including any applicable extension. |
 | Finalizing | A derived display state when an open lot has reached its deadline but its final outcome has not yet been persisted. |

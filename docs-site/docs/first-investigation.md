@@ -6,6 +6,9 @@ sidebar_position: 10
 
 **Outcome:** find the route, tenant boundary, database query and tests for a public auction-list request. You need a local checkout and a text editor or terminal. This exercise is read-only and uses no real client data, credentials, database or AWS resources.
 
+This exercise traces the legacy implementation. The target validates trusted hosts without tenant
+resolution; the existing boundary must remain effective until its replacement is verified.
+
 ## Find the path
 
 From the repository root, search for the function that reads the list:

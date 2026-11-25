@@ -8,7 +8,7 @@ sidebar_position: 9
 
 ## One client installation
 
-The agreed direction is a provider-operated EC2 instance and separate PostgreSQL database per client, retaining one tenant and the existing tenant isolation controls. A proposed installation has a reverse proxy, Node HTTP API, PostgreSQL and close/email workers in containers. The proxy serves the staff and bidder builds over HTTPS; only proxy ports are public. Database storage uses a dedicated encrypted EBS volume.
+The agreed direction is a provider-operated EC2 instance and separate PostgreSQL database per client, with no tenant model. The existing tenant controls remain until replacements are reviewed and verified. A proposed installation has a reverse proxy, Node HTTP API, PostgreSQL and close/email workers in containers. The proxy serves the staff and bidder builds over HTTPS; only proxy ports are public. Database storage uses a dedicated encrypted EBS volume.
 
 ```text
 browser → HTTPS proxy → application → PostgreSQL on encrypted storage

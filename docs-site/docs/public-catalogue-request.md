@@ -6,6 +6,10 @@ sidebar_position: 5
 
 **After this lesson:** you can trace the public auction-list request to tenant resolution and a database transaction. First read [the auction journey](./auction-journey.md) and [repository tour](./repository-tour.md).
 
+This is the current legacy request path. In the approved target, the installation validates a
+trusted host but does not use it to select a tenant or business. Host trust and proxy handling
+still require design and verification; keep the existing controls until replacements are verified.
+
 Maya visits Cedar Auctions and requests its auction list. A simplified path is:
 
 ```text

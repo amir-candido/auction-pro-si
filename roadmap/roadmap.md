@@ -65,11 +65,26 @@ their current tenant fixtures as legacy. The main legacy tenant sections in the 
 and the auction-rule idempotency examples use the target boundary. These are documentation changes,
 not implementation verification or release acceptance.
 
+**Further review, 2026-11-25:** Corrected learning material that presented tenant retention or
+tenant-based idempotency as the target, labeled current request walkthroughs, and marked legacy
+tenant steps in the auction and close-worker rules. A migration search found distinct policies for
+bids and idempotency (015), proof uploads and deposit reviews (010), and outbox and settlement
+worker operations (025, 045, 062, 066). These are not interchangeable tenant filters: review their
+ownership, permission, operation and worker-scope effects individually, including later migrations,
+before choosing replacements. Composite keys also enforce resource relationships; preserve those
+relationships independently of tenant IDs. This search is an inventory, not a complete policy or
+grant audit, a change to implementation, or evidence that replacement protections work.
+`npm run docs:status-check`, `git diff --check` and the learning-site production build passed;
+the build reported a non-fatal Docusaurus update-check config-store access failure.
+
 **Remaining task 2 checks:** Review the detailed tenant-dependent schema, transaction, auction and
 learning material at its point of use, including examples and operational instructions; distinguish
 legacy recipes from target requirements. Resolve the target resource-level database policies and
 transaction context, staff and bidder authorization, proof access, audit attribution and narrow worker
-interfaces through design, implementation and focused verification before removing existing controls. Review host validation and stream audience
+interfaces through design, implementation and focused verification before removing existing controls. In particular,
+trace effective policies and grants for each protected resource and worker function, and test bidder
+ownership, staff permission and revocation, proof access, audit attribution and pooled context reset
+where context remains. Review host validation and stream audience
 and revocation behavior. The exact schema, grants, migration and any preservation strategy belong to
 task 3 and remain undecided. Search for conflicting current guidance and run the documentation
 status check before treating this task as complete.

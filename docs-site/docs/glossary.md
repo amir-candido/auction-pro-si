@@ -5,9 +5,9 @@ sidebar_position: 13
 # Glossary and source guide
 
 - **Auction / lot:** a timed sale and an individual item offered within it.
-- **Registration:** the bidder's auction-specific record, distinct from login identity and tenant profile.
+- **Registration:** the bidder's auction-specific record, distinct from login identity and bidder profile.
 - **Readiness:** whether the relevant registration requirements permit participation; it can change.
-- **Tenant:** the client data boundary retained even in a single-client installation.
+- **Tenant:** a boundary in the existing legacy implementation. The approved target has a separate installation and database per client and no tenant model; current controls remain until replacements are verified.
 - **RLS:** PostgreSQL row-level security, a database layer restricting rows available to a role in context.
 - **Transaction:** a group of database operations committed or rolled back as a unit.
 - **Idempotency key:** a request identifier used at a defined boundary to recognize a retry.

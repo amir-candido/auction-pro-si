@@ -662,6 +662,9 @@ The stored lot remains `open` only until the close worker persists the final out
 
 ### 7. Auction Open Rules
 
+The tenant checks in this section and section 8 describe the existing implementation. The target
+retains auction and lot relationship, status, deadline and eligibility checks without tenant selection.
+
 An auction can accept bids only when:
 
 - tenant is active;
@@ -1089,6 +1092,10 @@ Rules:
 ---
 
 ### 15. Bid Placement Rules
+
+The tenant resolution and context steps below describe the existing implementation. The target
+authenticates and authorizes the bidder and preserves the transaction and engine checks without
+tenant selection; any remaining database context requires separate review.
 
 Bid placement is exposed through the API as:
 

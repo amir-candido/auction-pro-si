@@ -6,9 +6,13 @@ sidebar_position: 6
 
 **After this lesson:** you can distinguish authentication, identity resolution, tenant context and authorization. Begin with the [public catalogue request](./public-catalogue-request.md).
 
+The code trails and diagrams below describe the existing tenant-based implementation. The target
+uses active installation-wide staff access and permissions, and bidder ownership of auction-specific
+resources, without tenant selection. Existing controls remain in force during the transition.
+
 ## Staff: identity is only the start
 
-Cedar's staff member signs in and asks to see auctions. The intended chain is:
+Cedar's staff member signs in and asks to see auctions. The current chain is:
 
 ```text
 credential → authenticated staff principal → application user

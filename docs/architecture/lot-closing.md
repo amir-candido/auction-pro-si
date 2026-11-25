@@ -313,6 +313,10 @@ silently override staff actions
 
 ### 7. RLS-Safe Worker Pattern
 
+Tenant context in this section is a legacy implementation requirement. In the target, assess each
+worker interface, grant and applicable resource policy individually; keep narrow discovery and
+mutation, audit, safe ownership and search paths. Whether any transaction context remains is open.
+
 #### 7.1 Problem
 
 AuctionPro enforces tenant isolation with PostgreSQL Row-Level Security. Normal request handlers always operate inside one tenant context using `SET LOCAL app.current_tenant_id`.
@@ -453,6 +457,9 @@ is approved here.
 
 Always use deterministic ordering:
 
+The tenant sort key below is legacy. The replacement must retain deterministic ordering and be
+reviewed for fairness and lock behavior without relying on a tenant identifier.
+
 ```text
 effective_close_at
 then tenant_id
@@ -473,7 +480,7 @@ interface and failure-reporting mechanism remain subject to review.
 
 Review discovery ordering and fairness under backlog, per-run exclusion of skipped and failed
 candidates, work bounds, transaction ownership, retries and safe shutdown. Security and database
-review must decide how tenant context is established for each mutation, function ownership and
+review must decide whether any resource context is needed for each mutation, function ownership and
 safe search paths, and the minimum grants for worker and request roles. Record the approved
 interfaces and permissions here before implementation; no broad tenant-table access is authorized.
 
