@@ -406,6 +406,85 @@ async function closeLot(client, auctionId, lotId, requestId) {
   return result.rows[0].result;
 }
 
+test(
+  'batch and direct close do not deadlock when an auction is locked first',
+  { todo: 'T008: source batch locks a lot before the auction' },
+  async () => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (direct) => {
+      const fixture = await createFixture(direct, 'lock-barrier');
+      await withTransaction(
+        direct,
+        { actorType: 'system', tenantId: fixture.tenantAId, requestId: 'close-barrier-setup' },
+        () =>
+          direct.query(
+            "update lots set scheduled_close_at = now() - interval '100 years', effective_close_at = now() - interval '100 years' where id = $1",
+            [fixture.soldLotId],
+          ),
+      );
+      await withClient(connectionStringFor('WORKER_DATABASE_URL'), async (batch) => {
+        await direct.query('begin');
+        let batchCall;
+        let directCall;
+        try {
+          await setLocalTenantContext(direct, {
+            actorType: 'system',
+            tenantId: fixture.tenantAId,
+            requestId: 'close-barrier-direct',
+          });
+          await direct.query("set local statement_timeout = '8s'");
+          await direct.query('select id from auctions where id = $1 for update', [
+            fixture.auctionAId,
+          ]);
+          const batchPid = (await batch.query('select pg_backend_pid() as pid')).rows[0].pid;
+          await batch.query('begin');
+          await batch.query("set local statement_timeout = '8s'");
+          batchCall = (async () => {
+            const result = await closeDueLots(batch, 1, 'close-barrier-batch');
+            await batch.query('commit');
+            return result;
+          })();
+          batchCall.catch(() => {});
+          let blocked = false;
+          for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+            blocked = (
+              await direct.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [
+                batchPid,
+              ])
+            ).rows[0].blocked;
+            if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          if (!blocked) {
+            const early = await batchCall;
+            assert.fail(`batch did not block; result: ${JSON.stringify(early)}`);
+          }
+          directCall = (async () => {
+            const result = await closeLot(
+              direct,
+              fixture.auctionAId,
+              fixture.soldLotId,
+              'close-barrier-direct',
+            );
+            await direct.query('commit');
+            return result;
+          })();
+          const results = await Promise.allSettled([batchCall, directCall]);
+          assert.deepEqual(
+            results.map((result) =>
+              result.status === 'rejected' ? result.reason.code : result.status,
+            ),
+            ['fulfilled', 'fulfilled'],
+          );
+        } finally {
+          await direct.query('rollback').catch(() => {});
+          await batch.query('rollback').catch(() => {});
+          if (batchCall) await batchCall.catch(() => {});
+          if (directCall) await directCall.catch(() => {});
+        }
+      });
+    });
+  },
+);
+
 serialTest('lot closing schema prerequisites and worker grants are narrow', async () => {
   // Covers: AE21.7
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {

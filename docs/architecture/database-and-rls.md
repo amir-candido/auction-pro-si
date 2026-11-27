@@ -1411,6 +1411,17 @@ that deadline; the current function returned `accepted`, whereas the required re
 the stale-decision-time defect for this schedule; it does not establish the full lock graph or
 cover close or revocation. Do not treat the TODO result as a passing safeguard.
 
+**Additional barriers, 2026-11-26 (agent observation).** Against a separate disposable PostgreSQL 16
+001–074 synthetic build, a bid blocked on the lot proceeded as `accepted` after a separate
+transaction committed suspension of its user; the required later authorization check would reject
+it. A batch close was also made to wait while another transaction held the auction row; when that
+transaction attempted to close the batch's selected lot, PostgreSQL detected a deadlock (`40P01`)
+and aborted the direct close. The close fixture sets its selected lot's deadline far in the past to
+make it the first candidate. These tests use confirmed blocking waits and bounded statement timeouts.
+They are TODO regression cases, not passing replacement verification or proof of every possible
+schedule. T009 must coordinate user revocation and all participating auction paths, not merely change
+the deadline clock.
+
 The authorization decisions above are the implementation baseline: action-specific positive audit
 allowlists, role-specific staff projections, fresh authorization before stored bid replay, and
 serialized mutating authorization against revocation. They do not authorize raw arbitrary SQL under

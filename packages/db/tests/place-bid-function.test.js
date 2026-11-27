@@ -3633,7 +3633,7 @@ test(
         },
         () =>
           locker.query(
-          "update lots set scheduled_close_at = now() + interval '2 seconds', effective_close_at = now() + interval '2 seconds' where id = $1 and tenant_id = $2",
+            "update lots set scheduled_close_at = now() + interval '2 seconds', effective_close_at = now() + interval '2 seconds' where id = $1 and tenant_id = $2",
             [fixture.lotId, fixture.tenantId],
           ),
       );
@@ -3677,6 +3677,15 @@ test(
             if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
           }
           assert.equal(blocked, true, 'bid must reach the lot-lock barrier');
+          const timing = await locker.query(
+            'select clock_timestamp() < effective_close_at as before_deadline from lots where id = $1',
+            [fixture.lotId],
+          );
+          assert.equal(
+            timing.rows[0].before_deadline,
+            true,
+            'barrier must be reached before deadline',
+          );
           await locker.query(
             'select pg_sleep(greatest(0, extract(epoch from (effective_close_at - clock_timestamp())) + 0.1)) from lots where id = $1',
             [fixture.lotId],
@@ -3689,6 +3698,63 @@ test(
           await locker.query('rollback').catch(() => {});
           if (pending) await pending.catch(() => {});
         }
+      });
+    });
+  },
+);
+
+test(
+  'bid waiting on a lot observes a committed user revocation',
+  { todo: 'T008: revocation is not yet serialized with bidding' },
+  async () => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
+      const fixture = (await createFixture(locker)).tenantA;
+      await withClient(connectionStringFor('DATABASE_URL'), async (bidder) => {
+        await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (revoker) => {
+          await locker.query('begin');
+          let pending;
+          try {
+            await setLocalTenantContext(locker, {
+              actorType: 'system',
+              tenantId: fixture.tenantId,
+              requestId: 'revocation-barrier-lock',
+            });
+            await locker.query('select id from lots where id = $1 for update', [fixture.lotId]);
+            const pid = (await bidder.query('select pg_backend_pid() as pid')).rows[0].pid;
+            pending = withTransaction(
+              bidder,
+              {
+                actorType: 'bidder',
+                actorUserId: fixture.bidderUserId,
+                tenantId: fixture.tenantId,
+                requestId: 'revocation-barrier-bid',
+              },
+              async () => {
+                await bidder.query("set local statement_timeout = '8s'");
+                return placeBid(bidder, fixture, { idempotencyKey: 'revocation-barrier' });
+              },
+            );
+            pending.catch(() => {});
+            let blocked = false;
+            for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+              blocked = (
+                await locker.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])
+              ).rows[0].blocked;
+              if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(blocked, true, 'bid must reach the lot-lock barrier');
+            await revoker.query("update users set status = 'suspended' where id = $1", [
+              fixture.bidderUserId,
+            ]);
+            await locker.query('commit');
+            const result = await pending;
+            assert.equal(result.status, 'rejected');
+            assert.equal(result.reason, 'BIDDER_ACCOUNT_NOT_ACTIVE');
+          } finally {
+            await locker.query('rollback').catch(() => {});
+            if (pending) await pending.catch(() => {});
+          }
+        });
       });
     });
   },
