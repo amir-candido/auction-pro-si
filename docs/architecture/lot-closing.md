@@ -646,6 +646,12 @@ PostgreSQL `now()` is transaction-start time: it cannot be assumed to represent 
 wait. Timestamp assignments in outcome examples have a different purpose and require contextual
 review; they are not automatically deadline decisions.
 
+The [bid protocol review increment](bid-transaction.md#agreed-auction-lock-direction) proposes a
+shared installation-wide revocation gate followed by the exclusive auction lock for each close
+transaction. Candidate discovery must not retain a lot lock while waiting for the auction lock;
+after acquisition, re-read current due status and outcome, and finalize once or skip. This candidate
+does not yet verify the complete lock graph, worker interface, timing, retries or either closing mode.
+
 ---
 
 ### 13. Skip Conditions

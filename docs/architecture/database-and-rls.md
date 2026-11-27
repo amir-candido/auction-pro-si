@@ -1422,6 +1422,27 @@ They are TODO regression cases, not passing replacement verification or proof of
 schedule. T009 must coordinate user revocation and all participating auction paths, not merely change
 the deadline clock.
 
+#### Protocol contention probe, 2026-11-26
+
+An agent ran a local microbenchmark against the disposable PostgreSQL 16 synthetic build. Each client
+ran 20 transactions at `READ COMMITTED`, taking a shared advisory gate, an exclusive auction advisory
+lock, sleeping 5 ms to simulate work, and committing. Wait is elapsed client time for the auction
+lock call; throughput includes transaction overhead. Keys were shared for the first three cases and
+distinct per client for the last. No application bid, network load, deadline or business data was
+involved; these figures are not a production capacity or near-deadline test.
+
+| Concurrent clients | Auction keys | Transactions/s | Lock wait p50 / p95 / max (ms) |
+| --- | --- | ---: | --- |
+| 1 | 1 | 106.4 | 0.45 / 2.07 / 2.70 |
+| 4 | 1 | 132.3 | 20.02 / 23.80 / 24.32 |
+| 16 | 1 | 141.7 | 101.55 / 119.92 / 123.63 |
+| 16 | 16 | 1653.0 | 0.46 / 1.72 / 3.77 |
+
+The result shows the expected queueing cost of serializing one auction and is only an illustrative
+lower-complexity probe. T009 still requires representative bid/close workloads, measured near-deadline
+delays, gate contention during revocation, clock and timeout behavior, and review of the complete
+graph. Capture hardware, PostgreSQL settings, workload and failures in the final capacity evidence.
+
 The authorization decisions above are the implementation baseline: action-specific positive audit
 allowlists, role-specific staff projections, fresh authorization before stored bid replay, and
 serialized mutating authorization against revocation. They do not authorize raw arbitrary SQL under

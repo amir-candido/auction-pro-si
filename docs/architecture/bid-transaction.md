@@ -417,6 +417,43 @@ unknown commit is resolved with the original idempotency key. Use `READ COMMITTE
 baseline. Measure lock waits, throughput and near-deadline outcomes under representative load; finer
 granularity is a future reviewed optimization, not an assumed safe replacement.
 
+**Protocol review increment, 2026-11-26 (agent).** For implementation review, use one
+installation-wide transaction advisory lock as a revocation gate: ordinary participating mutations
+and close workers take it in shared mode, while user, staff-access or bidder-profile revocations and
+other installation-wide changes that invalidate authorization take it exclusively. Acquire it before
+any auction, identity or business row lock. A transaction requiring exclusive mode takes it at the
+start; never upgrade shared to exclusive. This avoids acquiring an unknown, changing set of auction
+locks for a cross-auction suspension, while allowing ordinary operations in different auctions to
+proceed concurrently. Every revocation path and relevant mutation must participate, including indirect
+and administrative entry points; a writer that bypasses the gate invalidates the guarantee.
+
+After the shared gate, take the auction's exclusive transaction advisory lock before any auction,
+lot, registration or idempotency row lock. For multiple auctions, acquire distinct auction keys in
+stable UUID order. Then acquire and recheck the actor and access records and the auction, lot and
+affected registration records in one documented order; order multiple registrations by UUID. A
+revocation holding the exclusive gate updates the relevant access records and commits without waiting
+for an auction lock. No external network operation belongs inside either locked transaction. Reserve
+distinct two-integer advisory-lock namespaces for the gate and auction keys; a stable hash collision
+between auction IDs may serialize unrelated auctions but must never let the same auction use different
+keys. Validate key derivation and every effective caller, trigger, foreign-key wait and privilege
+before adopting this as the implementation graph. Existing code does not implement this protocol.
+
+Under those locks, a new bid re-reads current identity, eligibility, state and applicable deadline,
+then captures one database wall-clock decision time after all decision locks; use that same value for
+the deadline and soft-close calculation. A replay first reauthorizes and returns its retained result,
+without a new decision or side effects. An aborted transaction retries only after rollback, with a
+fresh authorization and decision time; an unknown commit is resolved using the original request key.
+Bound lock and statement waits and surface exhaustion rather than silently converting it to a bid
+decision. Close discovers candidates without holding lot locks, then takes the same gate and auction
+lock for one short transaction, rereads the deadline and outcome, and finalizes or skips atomically.
+
+This is a concrete candidate, not a verified complete graph. The order within an auction, eligibility
+and role writers, trigger/foreign-key locks, revocation coverage, both soft-close configurations,
+extension caps, interventions, staggered scheduling and operational limits remain to be resolved and
+tested before implementing it. In particular, the gate does not protect a legacy writer merely because
+the bid and close paths use it. A local advisory-lock microbenchmark and its limitations are recorded
+in [database review evidence](database-and-rls.md#protocol-contention-probe-2026-11-26).
+
 #### 9.1 Lock the lot row
 
 The lot row is the serialization point for bids on the same lot.
