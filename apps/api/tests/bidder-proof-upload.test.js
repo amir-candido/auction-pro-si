@@ -545,6 +545,7 @@ test('bidder proof upload API creates URL and completion metadata only for own r
     await cleanupBidderProofRows(client);
     const fixtures = await seedBidderProofRows(client);
     const api = await startApi(bidderProofApiEnv('api-bidder-proof-active-sub'));
+    const otherApi = await startApi(bidderProofApiEnv('api-bidder-proof-other-sub'));
 
     try {
       const uploadLogPromise = readJsonLine(
@@ -584,6 +585,21 @@ test('bidder proof upload API creates URL and completion metadata only for own r
       );
       assertNoForbiddenTerms(uploadResponse.body);
       assertNoForbiddenTerms(await uploadLogPromise);
+
+      const otherCompletionResponse = await requestJson(
+        otherApi.port,
+        'POST',
+        `/auctions/${fixtures.otherAuctionAId}/registration/proof-upload-complete`,
+        'api-bidder-proof-other-reference',
+        { authorization: `Bearer ${bidderProofToken}`, host: 'tenant-a.auction-pro.test' },
+        { proof_upload_reference: uploadResponse.body.upload.proofUploadReference },
+      );
+      assert.equal(otherCompletionResponse.statusCode, 409);
+      assert.deepEqual(otherCompletionResponse.body, {
+        error: 'proof_upload_intent_not_found',
+        request_id: 'api-bidder-proof-other-reference',
+      });
+      assertNoForbiddenTerms(otherCompletionResponse.body);
 
       const completionLogPromise = readJsonLine(
         api.apiProcess.stdout,
@@ -875,6 +891,7 @@ test('bidder proof upload API creates URL and completion metadata only for own r
       );
     } finally {
       api.apiProcess.kill();
+      otherApi.apiProcess.kill();
       await cleanupBidderProofRows(client);
     }
   });
