@@ -4389,6 +4389,55 @@ test('place_bid replays a duplicate accepted request without mutating state', as
   });
 });
 
+for (const [originalStatus, amount] of [['accepted', '100.00'], ['rejected', '90.00']]) {
+  test(`place_bid replays an old ${originalStatus} result without new effects`, async () => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
+      const fixture = (await createFixture(migrator)).tenantA;
+      const context = {
+        actorType: 'bidder', actorUserId: fixture.bidderUserId,
+        requestId: 'old-bid-request', tenantId: fixture.tenantId,
+      };
+      const request = { amount, idempotencyKey: 'old-bid-key', requestId: 'old-bid-request' };
+
+      await withClient(connectionStringFor('DATABASE_URL'), async (app) => {
+        const original = await withTransaction(app, context, () => placeBid(app, fixture, request));
+        assert.equal(original.status, originalStatus);
+
+        await withTransaction(migrator, {
+          actorType: 'system', requestId: 'age-bid-request', tenantId: fixture.tenantId,
+        }, async () => {
+          const column = await migrator.query(`
+            select exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'bid_idempotency_keys'
+                and column_name = 'expires_at') as present
+          `);
+          // The legacy schema requires expires_at; the target removes it.
+          const expiry = column.rows[0].present ? ", expires_at = now() - interval '399 days'" : '';
+          const aged = await migrator.query(`
+            update bid_idempotency_keys
+            set created_at = now() - interval '400 days', completed_at = now() - interval '400 days'${expiry}
+            where tenant_id = $1 and idempotency_key = $2
+          `, [fixture.tenantId, request.idempotencyKey]);
+          assert.equal(aged.rowCount, 1);
+        });
+
+        const readState = () => withTransaction(migrator, {
+          actorType: 'system', requestId: 'old-bid-read', tenantId: fixture.tenantId,
+        }, () => readBidState(migrator, fixture));
+        const before = await readState();
+        const replay = await withTransaction(app, context, () => placeBid(app, fixture, request));
+        const after = await readState();
+
+        assert.equal(replay.status, 'duplicate');
+        assert.equal(replay.originalStatus, originalStatus);
+        assert.equal(replay.reason, original.reason);
+        assert.equal(replay.nextRequiredBidAmount, original.nextRequiredBidAmount);
+        assert.deepEqual(after, before);
+      });
+    });
+  });
+}
+
 test('place_bid concurrent duplicate requests do not both process', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
     const fixture = await createFixture(migrator);
