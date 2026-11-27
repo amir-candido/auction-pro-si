@@ -268,6 +268,48 @@ test('staff tenant authorization rejects membership removed after identity resol
   });
 });
 
+test('staff revocation waits after the modeled mutation authorization point',
+  { todo: 'T016: legacy staff authorization does not serialize with revocation' }, async (t) => {
+    const fixtures = await currentFixtures();
+    await withClient(appDatabaseUrl, async (app) => {
+      await withClient(migratorDatabaseUrl, async (revoker) => {
+        await app.query('begin');
+        await revoker.query('begin');
+        let pending: Promise<void> | undefined;
+        try {
+          await app.query("set local statement_timeout = '8s'");
+          await revoker.query("set local statement_timeout = '8s'");
+          await authorizeStaffTenantContext(staffUser(fixtures.users.active), {
+            client: app, requestId: 'staff-revocation-barrier',
+            selectedTenantId: fixtures.tenants['api-staff-authz-active-a'],
+          });
+          const pid = (await revoker.query('select pg_backend_pid() as pid')).rows[0].pid;
+          pending = (async () => {
+            await revoker.query("update users set status = 'suspended' where id = $1", [fixtures.users.active]);
+            await revoker.query('commit');
+          })();
+          pending.catch(() => {});
+          let blocked = false;
+          for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+            blocked = (await app.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+            if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          if (!blocked) {
+            await pending;
+            t.diagnostic('suspension committed while the authorization transaction remained open');
+          }
+          assert.equal(blocked, true, 'revocation must not complete before the protected transaction');
+          await app.query('commit');
+          await pending;
+        } finally {
+          await app.query('rollback').catch(() => {});
+          if (pending) await pending.catch(() => {});
+          await revoker.query('rollback').catch(() => {});
+        }
+      });
+    });
+  });
+
 test('staff tenant authorization reads the current role after identity resolution', async () => {
   const fixtures = await currentFixtures();
   const resolvedBeforeRoleChange = staffUser(fixtures.users.active);
