@@ -1118,6 +1118,28 @@ notification payloads, proof information, notes, or free text. This limits the r
 not the authorized durable audit record; preserve required audit data and retention. Test every
 known action and an unknown action using adversarial nested values, alternate routes and exports.
 
+**T005 audit projection review (agent, 2026-11-26).** Apply the common fields and role constraints
+above, then add only the typed fields listed for an explicitly mapped action. A missing, malformed
+or unexpected field is omitted; do not fall back to raw state or metadata. The examples identify
+source action families, not a complete list of action strings or evidence that the replacement exists.
+
+| Action family | Additional permitted read fields | Recording and redaction checks |
+| --- | --- | --- |
+| Auction/lot lifecycle and draft changes (for example `auction.updated`, `lot.updated`) | Validated old/new lifecycle status and version, when present and authorized. | Retain the consequential change and actor transactionally; exclude draft descriptions, notes and arbitrary before/after objects. |
+| Bid decision and lot close | Authorized lot-level result and amount; bidder or registration identifiers only under the role restrictions above. | One consequential audit for a committed decision or outcome; rollback with the transaction. An authorized replay creates no second business event. Do not expose rejected request payloads or proxy maxima. |
+| Registration, terms, proof and deposit (for example `bidder.registered`, `bidder.terms_accepted`, `proof.uploaded`) | Validated coarse outcome/status; registration and bidder identifiers only under the applicable O/M/F or S triage rule. | Record required authorized proof view/review and state changes without document contents, object keys, URLs, payment details, reasons or notes in the projection or logs. |
+| Staff access grant, role change and revocation | Validated operation and coarse outcome, plus affected staff identifier only when the viewing role is authorized to see it. | Attribute the actor and affected identity in the protected durable record; test grant, change, use and revocation and their transaction boundaries. Final viewer roles and event names require the implementation review below. |
+| Email, broadcast and operational failure (for example `email.failed`, `broadcast.failed`) | A bounded, enumerated failure category where the viewing role is authorized for that operational projection. | Exclude recipients, message payloads, raw provider errors and free text. Confirm that the category itself does not disclose private information. |
+| Unknown action or denial | Common fields only for an unknown action; security-denial recording and its audience remain subject to a separate policy. | Never copy unrecognized metadata or return the information sought by a denied request. A denied replay must not expose or change the stored result. |
+
+Before implementation, map every actual event name and field to its allowed roles and validate
+equivalent list, detail, export and alternate-route projections. Decide the security-denial categories
+and audience, affected-staff visibility, retention and exceptional correction/deletion procedure;
+review the exact typed mapping and access tests from the security and product perspectives. These
+reviews may be performed by the agent under the constitution; record decisions and evidence. T006
+must test nested adversarial values, all roles, unknown events, replay and revocation against the
+replacement before retiring the current protection. This review did not change or verify runtime code.
+
 For idempotent bid replay, first freshly authorize the same active user and owned active bidder
 profile and registration, under the reviewed revocation protocol. A revoked or mismatched requester
 receives an authorization denial without the stored payload. An authorized replay returns the
