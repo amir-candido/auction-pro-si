@@ -5546,6 +5546,11 @@ test('bid waiting on a proxy row past its deadline is rejected',
           await locker.query('update auctions set soft_close_enabled = false, trailing_close_enabled = false where id = $1', [fixture.auctionId]);
           await locker.query("update lots set scheduled_close_at = clock_timestamp() + interval '3 seconds', effective_close_at = clock_timestamp() + interval '3 seconds' where id = $1", [fixture.lotId]);
         });
+        const before = await withTransaction(locker, { actorType: 'system', tenantId: fixture.tenantId,
+          requestId: 'proxy-deadline-before' }, async () => ({
+          state: await readBidState(locker, fixture),
+          proxy: await readProxyBidMaximum(locker, fixture.tenantId, fixture.lotId, fixture.registrationId),
+        }));
         await locker.query('begin');
         let pending;
         try {
@@ -5570,6 +5575,17 @@ test('bid waiting on a proxy row past its deadline is rejected',
           const result = await pending;
           assert.equal(result.status, 'rejected');
           assert.equal(result.reason, 'LOT_CLOSED');
+          const after = await withTransaction(locker, { actorType: 'system', tenantId: fixture.tenantId,
+            requestId: 'proxy-deadline-after' }, async () => ({
+            state: await readBidState(locker, fixture),
+            proxy: await readProxyBidMaximum(locker, fixture.tenantId, fixture.lotId, fixture.registrationId),
+          }));
+          for (const field of ['bid_count', 'audit_count', 'current_bid_amount', 'lot_bid_count',
+            'current_leading_auction_registration_id', 'current_leading_lot_count', 'total_winning_lot_count',
+            'soft_close_extension_count', 'close_extended_audit_count']) {
+            assert.deepEqual(after.state[field], before.state[field], `${field} must not change`);
+          }
+          assert.deepEqual(after.proxy, before.proxy, 'late bid must not change the proxy maximum');
         } finally {
           await locker.query('rollback').catch(() => {});
           if (pending) await pending.catch(() => {});
