@@ -5252,5 +5252,29 @@ test('rolling back a place_bid transaction leaves no accepted bid, lot, audit, o
         assert.equal(state.total_winning_lot_count, 0);
       },
     );
+
+    // An unknown result may have rolled back. Retrying its original key must
+    // create exactly one committed bid, and another retry must only replay it.
+    await withClient(connectionStringFor('DATABASE_URL'), async (app) => {
+      const context = {
+        actorType: 'bidder', actorUserId: fixture.tenantA.bidderUserId,
+        requestId: 'place-bid-rollback', tenantId: fixture.tenantA.tenantId,
+      };
+      const request = { idempotencyKey: 'place-bid-rollback', requestId: 'place-bid-rollback' };
+      const retried = await withTransaction(app, context, () => placeBid(app, fixture.tenantA, request));
+      const replay = await withTransaction(app, context, () => placeBid(app, fixture.tenantA, request));
+      assert.equal(retried.status, 'accepted');
+      assert.equal(replay.status, 'duplicate');
+      assert.equal(replay.originalStatus, 'accepted');
+    });
+    await withTransaction(migrator, {
+      actorType: 'system', requestId: 'place-bid-rollback-retry-read', tenantId: fixture.tenantA.tenantId,
+    }, async () => {
+      const state = await readBidState(migrator, fixture.tenantA);
+      assert.equal(state.bid_count, 1);
+      assert.equal(state.idempotency_count, 1);
+      assert.equal(state.lot_bid_count, 1);
+      assert.equal(state.audit_count, 2);
+    });
   });
 });
