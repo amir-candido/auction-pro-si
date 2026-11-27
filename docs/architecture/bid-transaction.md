@@ -637,6 +637,11 @@ afterward; closing must wait for the transaction and then evaluate its committed
 any extension. An idempotent replay returns the original decision and makes no new timing decision
 or extension. Record the decision time distinctly from transaction-start timestamps.
 
+The product owner reaffirmed this rule on 2026-11-27, including rejection exactly at the deadline,
+bidder-facing guidance to bid early, and safe recovery of an uncertain response with the original
+request identity. This acceptance does not establish that the current code follows the rule or that
+the remaining auction-wide lock graph has been reviewed.
+
 **Agreed product outcomes (2026-11-25):** Decide a bid atomically against current eligibility,
 lot state, applicable deadline, amount and winning limit; commit its accepted effects together or
 none. Resolve competing bids, closing and relevant staff changes in a consistent order, with each

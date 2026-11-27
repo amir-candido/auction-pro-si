@@ -6,6 +6,7 @@ const ts = require('typescript');
 
 const cases = [
   ['packages/db/tests/place-bid-function.test.js', 'bid waiting on a lot past its deadline is rejected'],
+  ['packages/db/tests/place-bid-function.test.js', 'bid waiting on a proxy row past its deadline is rejected'],
   ['packages/db/tests/place-bid-function.test.js', 'bid waiting on a lot observes a committed user revocation'],
   ['packages/db/tests/lot-closing-functions.test.js', 'batch and direct close do not deadlock when an auction is locked first'],
   ['packages/db/tests/place-bid-function.test.js', 'close waiting on a pre-deadline bid rechecks the deadline and winner'],

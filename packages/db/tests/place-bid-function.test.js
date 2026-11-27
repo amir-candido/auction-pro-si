@@ -5528,3 +5528,52 @@ test('rolling back a place_bid transaction leaves no accepted bid, lot, audit, o
     });
   });
 });
+
+test('bid waiting on a proxy row past its deadline is rejected',
+  { todo: 'T024: deadline must be checked after later decision locks' }, async () => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
+      const fixture = (await createFixture(locker)).tenantA;
+      await withClient(connectionStringFor('DATABASE_URL'), async (bidder) => {
+        const context = { actorType: 'bidder', actorUserId: fixture.bidderUserId,
+          tenantId: fixture.tenantId, requestId: 'proxy-deadline' };
+        const opening = await withTransaction(bidder, context, () => placeBid(bidder, fixture, {
+          amount: '275.00', idempotencyKey: 'proxy-deadline-opening',
+          requestMetadata: { bidMode: 'proxy' },
+        }));
+        assert.equal(opening.status, 'accepted');
+        await withTransaction(locker, { actorType: 'system', tenantId: fixture.tenantId,
+          requestId: 'proxy-deadline-setup' }, async () => {
+          await locker.query('update auctions set soft_close_enabled = false, trailing_close_enabled = false where id = $1', [fixture.auctionId]);
+          await locker.query("update lots set scheduled_close_at = clock_timestamp() + interval '3 seconds', effective_close_at = clock_timestamp() + interval '3 seconds' where id = $1", [fixture.lotId]);
+        });
+        await locker.query('begin');
+        let pending;
+        try {
+          await setLocalTenantContext(locker, { actorType: 'system', tenantId: fixture.tenantId, requestId: 'proxy-deadline-lock' });
+          await locker.query('select id from proxy_bid_maximums where tenant_id = $1 and lot_id = $2 and auction_registration_id = $3 for update',
+            [fixture.tenantId, fixture.lotId, fixture.registrationId]);
+          const pid = (await bidder.query('select pg_backend_pid() as pid')).rows[0].pid;
+          pending = withTransaction(bidder, context, async () => {
+            await bidder.query("set local statement_timeout = '8s'");
+            return placeBid(bidder, fixture, { amount: '300.00', idempotencyKey: 'proxy-deadline-wait', requestMetadata: { bidMode: 'proxy' } });
+          });
+          pending.catch(() => {});
+          let blocked = false;
+          for (let attempt = 0; attempt < 100 && !blocked; attempt++) {
+            blocked = (await locker.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+            if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.equal(blocked, true, 'bid must wait for the proxy row');
+          assert.equal((await locker.query('select clock_timestamp() < effective_close_at as before_deadline from lots where id = $1', [fixture.lotId])).rows[0].before_deadline, true);
+          await locker.query("select pg_sleep(greatest(0, extract(epoch from (effective_close_at - clock_timestamp())) + 0.1)) from lots where id = $1", [fixture.lotId]);
+          await locker.query('commit');
+          const result = await pending;
+          assert.equal(result.status, 'rejected');
+          assert.equal(result.reason, 'LOT_CLOSED');
+        } finally {
+          await locker.query('rollback').catch(() => {});
+          if (pending) await pending.catch(() => {});
+        }
+      });
+    });
+  });
