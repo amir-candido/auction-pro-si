@@ -1410,6 +1410,10 @@ that deadline; the current function returned `accepted`, whereas the required re
 `LOT_CLOSED`. The case is marked TODO because the replacement is not implemented. This reproduces
 the stale-decision-time defect for this schedule; it does not establish the full lock graph or
 cover close or revocation. Do not treat the TODO result as a passing safeguard.
+On a repeat run, the database clock showed 1,960.534 ms remaining when blocking was confirmed and
+103.589 ms past the deadline immediately before the lock was released; the result was again
+`accepted`. These are measurements of one deliberately delayed source transaction, not a load
+distribution or evidence about replacement decision time.
 
 **Additional barriers, 2026-11-26 (agent observation).** Against a separate disposable PostgreSQL 16
 001–074 synthetic build, a bid blocked on the lot proceeded as `accepted` after a separate
@@ -1453,6 +1457,12 @@ run measures the current bid function under a test wrapper, not the replacement 
 representative peak workload. It also does not measure near-deadline decisions, closing, revocation,
 retries or external latency. Run it only on a new disposable synthetic database: its fixture creates
 and cleans test records.
+
+The `candidate revocation gate orders in-flight and subsequent synthetic transactions` test passed
+on the same synthetic build: an exclusive gate request waited for an existing shared holder, a
+later shared request waited behind it, and the later transaction read the committed suspended user.
+This directly tests the proposed PostgreSQL lock ordering with a manually applied gate; current
+application and worker paths do not yet acquire it, so it does not verify production revocation.
 
 The authorization decisions above are the implementation baseline: action-specific positive audit
 allowlists, role-specific staff projections, fresh authorization before stored bid replay, and

@@ -454,6 +454,40 @@ tested before implementing it. In particular, the gate does not protect a legacy
 the bid and close paths use it. A local advisory-lock microbenchmark and its limitations are recorded
 in [database review evidence](database-and-rls.md#protocol-contention-probe-2026-11-26).
 
+**Candidate participation and row order.** Discover identifiers without retaining business locks,
+then acquire the global gate and sorted auction advisory keys. Resolve and lock/recheck the
+authenticated user and applicable access/profile rows in stable identity order, claim or lock the
+request identity, then lock auction rows, lot rows in UUID order, registration advisory keys and
+registration rows in UUID order, and finally affected proxy and other dependent rows. Collect the
+whole affected set before locking a class; if it changes after a fresh read, abort and restart rather
+than acquiring an earlier class out of order. Audit, outbox and retained result are committed in the
+same transaction. This is an order to validate against actual foreign-key and trigger waits, not a
+claim that the existing functions follow it.
+
+| Participating path | Required gate / auction coordination | Particular checks |
+| --- | --- | --- |
+| New bid and replay | Shared gate, target auction key; identity and current registration rechecked. | Permanent request identity, cross-lot limits, all affected registrations and proxies, post-lock decision time; replay must not rerun a bid. |
+| Close, batch selection and withdrawal | Shared gate and one target auction key per finalization transaction. | Discover without a retained lot lock; recheck due status, winner, counts, first/last lifecycle and transactional effects. A single transaction must not acquire a second auction out of order. |
+| Draft edits, lot creation, publish/open and configuration | Shared gate and target auction key before parent/child locks. | Verify actor and role again, state and version, and concurrent publication or deadline change. No live change may move an effective deadline earlier. |
+| Registration, terms, proof, review, decisions and limits | Shared gate and target auction key before proof/registration business locks. | Recheck ownership or staff permission, immutable relationships, readiness, winning limits and audit; inspect direct SQL and helper paths as well as route checks. |
+| Installation-wide user, access or profile suspension and role removal | Exclusive gate before identity/access row locks; no upgrade from shared mode. | All mutation transactions participating before it finish first; subsequent operations see revocation. Cover cross-auction and direct administrative or external writers, not only an API endpoint. |
+| Workers and nested triggers/functions | Inherit the enclosing transaction's gate and auction order; independently invoked worker entries acquire their own. | Check effective owner, implicit foreign-key and trigger locks, queue uniqueness, rollback, and no alternate direct path that bypasses the order. |
+
+The implementation must make bypass of these boundaries fail closed: identify and restrict direct
+writers, and switch their replacement interfaces together. A trigger that first obtains the gate
+after its statement has already locked a row cannot establish this order. Read-only requests do not
+need the auction lock but must reauthorize per request; an already-running read and an issued signed
+link retain the specified revocation limitations. Compare this candidate to every current writer and
+the effective catalog before concluding that the graph is complete.
+
+For an eligible new bid, extension uses the same post-lock decision time and cannot shorten the
+current deadline. The implementation review must settle a no-increase outcome and its counter/audit
+behavior, validate trigger-window and extension values and the configured cap, and specify which
+shared deadline governs each open lot. Treat live configuration changes and manual intervention as
+unavailable until their authorization, audit and locking contracts are defined. The first-release
+staggered schedule and its interaction with shared closing still need a separately specified mapping;
+do not silently infer that all staggered lots share one deadline or mark either mode accepted.
+
 #### 9.1 Lock the lot row
 
 The lot row is the serialization point for bids on the same lot.

@@ -3621,7 +3621,7 @@ test('rolling back an outbid leaves the original leader, lot, audit, and counts 
 test(
   'bid waiting on a lot past its deadline is rejected',
   { todo: 'T008: source deadline protocol uses transaction time' },
-  async () => {
+  async (t) => {
     await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
       const fixture = (await createFixture(locker)).tenantA;
       await withTransaction(
@@ -3678,7 +3678,7 @@ test(
           }
           assert.equal(blocked, true, 'bid must reach the lot-lock barrier');
           const timing = await locker.query(
-            'select clock_timestamp() < effective_close_at as before_deadline from lots where id = $1',
+            'select clock_timestamp() < effective_close_at as before_deadline, extract(epoch from (effective_close_at - clock_timestamp())) * 1000 as ms_to_deadline from lots where id = $1',
             [fixture.lotId],
           );
           assert.equal(
@@ -3690,8 +3690,19 @@ test(
             'select pg_sleep(greatest(0, extract(epoch from (effective_close_at - clock_timestamp())) + 0.1)) from lots where id = $1',
             [fixture.lotId],
           );
+          const late = await locker.query(
+            'select extract(epoch from (clock_timestamp() - effective_close_at)) * 1000 as ms_after_deadline from lots where id = $1',
+            [fixture.lotId],
+          );
           await locker.query('commit');
           const result = await pending;
+          t.diagnostic(
+            JSON.stringify({
+              ms_to_deadline_when_blocked: Number(timing.rows[0].ms_to_deadline),
+              ms_after_deadline_at_release: Number(late.rows[0].ms_after_deadline),
+              status: result.status,
+            }),
+          );
           assert.equal(result.status, 'rejected');
           assert.equal(result.reason, 'LOT_CLOSED');
         } finally {
@@ -3832,6 +3843,75 @@ test(
     });
   },
 );
+
+test('candidate revocation gate orders in-flight and subsequent synthetic transactions', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (first) => {
+    const fixture = (await createFixture(first)).tenantA;
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (revoker) => {
+      await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (later) => {
+        await Promise.all([first.query('begin'), revoker.query('begin'), later.query('begin')]);
+        let revoke;
+        let next;
+        try {
+          await Promise.all([
+            first.query("set local statement_timeout = '8s'"),
+            revoker.query("set local statement_timeout = '8s'"),
+            later.query("set local statement_timeout = '8s'"),
+          ]);
+          await first.query('select pg_advisory_xact_lock_shared(31000, 1)');
+          const revokePid = (await revoker.query('select pg_backend_pid() as pid')).rows[0].pid;
+          const laterPid = (await later.query('select pg_backend_pid() as pid')).rows[0].pid;
+          revoke = (async () => {
+            await revoker.query('select pg_advisory_xact_lock(31000, 1)');
+            await revoker.query("update users set status = 'suspended' where id = $1", [
+              fixture.bidderUserId,
+            ]);
+            await revoker.query('commit');
+          })();
+          revoke.catch(() => {});
+          let blocked = false;
+          for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+            blocked = (
+              await first.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [
+                revokePid,
+              ])
+            ).rows[0].blocked;
+            if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.equal(blocked, true, 'revocation must wait for the first transaction');
+          next = (async () => {
+            await later.query('select pg_advisory_xact_lock_shared(31000, 1)');
+            const result = await later.query('select status from users where id = $1', [
+              fixture.bidderUserId,
+            ]);
+            await later.query('commit');
+            return result.rows[0].status;
+          })();
+          next.catch(() => {});
+          blocked = false;
+          for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+            blocked = (
+              await first.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [
+                laterPid,
+              ])
+            ).rows[0].blocked;
+            if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.equal(blocked, true, 'the later transaction must wait behind revocation');
+          await first.query('commit');
+          await revoke;
+          assert.equal(await next, 'suspended');
+        } finally {
+          await first.query('rollback').catch(() => {});
+          if (revoke) await revoke.catch(() => {});
+          if (next) await next.catch(() => {});
+          await revoker.query('rollback').catch(() => {});
+          await later.query('rollback').catch(() => {});
+        }
+      });
+    });
+  });
+});
 
 test('place_bid same-lot concurrent same amount leaves one leader and rejects against updated bid', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
