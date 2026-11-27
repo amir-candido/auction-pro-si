@@ -4457,6 +4457,36 @@ for (const [originalStatus, amount] of [['accepted', '100.00'], ['rejected', '90
   });
 }
 
+test('place_bid recovers a committed result after the original connection closes', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
+    const fixture = (await createFixture(migrator)).tenantA;
+    const context = {
+      actorType: 'bidder', actorUserId: fixture.bidderUserId,
+      requestId: 'lost-response-bid', tenantId: fixture.tenantId,
+    };
+    const request = { idempotencyKey: 'lost-response-bid', requestId: 'lost-response-bid' };
+    await withClient(connectionStringFor('DATABASE_URL'), async (app) => {
+      // Discard the result as if the caller did not receive the commit response.
+      await withTransaction(app, context, () => placeBid(app, fixture, request));
+    });
+    await withClient(connectionStringFor('DATABASE_URL'), async (app) => {
+      const recovered = await withTransaction(app, context, () => placeBid(app, fixture, request));
+      assert.equal(recovered.status, 'duplicate');
+      assert.equal(recovered.originalStatus, 'accepted');
+      assert.equal(recovered.acceptedAmount, '100.00');
+    });
+    await withTransaction(migrator, {
+      actorType: 'system', requestId: 'lost-response-read', tenantId: fixture.tenantId,
+    }, async () => {
+      const state = await readBidState(migrator, fixture);
+      assert.equal(state.bid_count, 1);
+      assert.equal(state.idempotency_count, 1);
+      assert.equal(state.lot_bid_count, 1);
+      assert.equal(state.audit_count, 2);
+    });
+  });
+});
+
 test('place_bid concurrent duplicate requests do not both process', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
     const fixture = await createFixture(migrator);
