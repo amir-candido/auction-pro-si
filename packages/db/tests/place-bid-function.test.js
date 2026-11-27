@@ -4421,9 +4421,28 @@ for (const [originalStatus, amount] of [['accepted', '100.00'], ['rejected', '90
           assert.equal(aged.rowCount, 1);
         });
 
+        // Another bidder changes the current lot after the original decision. A retry
+        // must still return the original result and leave all later effects intact.
+        const competing = await withTransaction(app, {
+          ...context, actorUserId: fixture.secondBidderUserId, requestId: 'old-bid-intervening',
+        }, () => placeBid(app, fixture, {
+          amount: originalStatus === 'accepted' ? '110.00' : '100.00',
+          bidderUserId: fixture.secondBidderUserId,
+          idempotencyKey: 'old-bid-intervening', requestId: 'old-bid-intervening',
+        }));
+        assert.equal(competing.status, 'accepted');
+
         const readState = () => withTransaction(migrator, {
           actorType: 'system', requestId: 'old-bid-read', tenantId: fixture.tenantId,
-        }, () => readBidState(migrator, fixture));
+        }, async () => {
+          const state = await readBidState(migrator, fixture);
+          const effects = await migrator.query(`
+            select (select count(*)::int from audit_events where tenant_id = $1) as audits,
+                   (select count(*)::int from email_outbox where tenant_id = $1) as emails,
+                   (select count(*)::int from broadcast_outbox where tenant_id = $1) as broadcasts
+          `, [fixture.tenantId]);
+          return { state, effects: effects.rows[0] };
+        });
         const before = await readState();
         const replay = await withTransaction(app, context, () => placeBid(app, fixture, request));
         const after = await readState();
