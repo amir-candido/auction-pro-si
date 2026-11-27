@@ -741,6 +741,10 @@ async function bidState(client, tenantId, lotId, registrationId) {
       `
       select
         (select count(*)::int from bids where tenant_id = $1 and lot_id = $2) as bid_count,
+        (select count(*)::int from email_outbox where tenant_id = $1 and lot_id = $2) as email_count,
+        (select count(*)::int from broadcast_outbox where tenant_id = $1 and lot_id = $2) as broadcast_count,
+        (select count(*)::int from audit_events where tenant_id = $1 and lot_id = $2) as total_audit_count,
+        (select response_payload from bid_idempotency_keys where tenant_id = $1 and lot_id = $2 order by created_at limit 1) as retained_response,
         (
           select count(*)::int
           from audit_events
@@ -1254,6 +1258,12 @@ test('bid placement API replays duplicate bid requests without mutating state', 
           idempotencyKey: 'api-bid-placement-duplicate',
         },
       );
+      const afterFirst = await bidState(
+        client,
+        fixture.tenantAId,
+        fixture.lotAId,
+        fixture.registrationAId,
+      );
       const duplicate = await requestJson(
         api.port,
         'POST',
@@ -1295,6 +1305,25 @@ test('bid placement API replays duplicate bid requests without mutating state', 
       assert.equal(state.lot_bid_count, 1);
       assert.equal(state.current_leading_lot_count, 1);
       assert.equal(state.total_winning_lot_count, 1);
+      assert.deepEqual(state, afterFirst, 'replay must not change bid, audit, outbox or lot state');
+
+      await client.query("update users set status = 'suspended' where id = $1", [fixture.userId]);
+      const revokedReplay = await requestJson(
+        api.port,
+        'POST',
+        `/auctions/${fixture.auctionAId}/lots/${fixture.lotAId}/bids`,
+        'api-bid-placement-duplicate-revoked',
+        { authorization: `Bearer ${bidderToken}`, host: 'tenant-a.auction-pro.test' },
+        { amount: '100.00', idempotencyKey: 'api-bid-placement-duplicate' },
+      );
+      assert.equal(revokedReplay.statusCode, 403);
+      assert.equal(revokedReplay.body.error, 'bidder_user_suspended');
+      assert.equal('acceptedAmount' in revokedReplay.body, false);
+      assert.deepEqual(
+        await bidState(client, fixture.tenantAId, fixture.lotAId, fixture.registrationAId),
+        afterFirst,
+        'denied replay must not change the retained result or business side effects',
+      );
     } finally {
       api.apiProcess.kill();
       await cleanupRows(client);

@@ -1155,6 +1155,12 @@ acceptance: actual replay/revocation side effects, every event's final mapping, 
 retrieval paths, role revocation, and database-side replacement boundaries still require their
 respective tests. Unmapped details are deliberately withheld pending review.
 
+A focused synthetic bid API test compared the stored response, bid and attempt counts, total
+lot-audit and outbox counts, and lot/registration state before and after an authorized replay and
+again after denying a replay following committed user suspension. They were unchanged. This covers
+the subsequent-request boundary only: it does not verify revocation racing an in-flight bid, nor
+does it establish the separate policy or event for recording revocation.
+
 For idempotent bid replay, first freshly authorize the same active user and owned active bidder
 profile and registration, under the reviewed revocation protocol. A revoked or mismatched requester
 receives an authorization denial without the stored payload. An authorized replay returns the
