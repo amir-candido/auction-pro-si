@@ -1443,6 +1443,17 @@ lower-complexity probe. T009 still requires representative bid/close workloads, 
 delays, gate contention during revocation, clock and timeout behavior, and review of the complete
 graph. Capture hardware, PostgreSQL settings, workload and failures in the final capacity evidence.
 
+A second opt-in probe (`AUCTIONPRO_RUN_LOCK_PROBE=1` and test-name pattern `synthetic auction-lock
+bid contention probe` in `packages/db/tests/place-bid-function.test.js`) used four clients to make
+32 real synthetic `place_bid` calls for one auction, with the candidate shared gate and auction lock
+acquired by the test before each existing function call. It completed 32 calls in 0.401 seconds
+(79.8 calls/s); auction-lock wait p50 was 25.59 ms, p95 109.64 ms, and maximum 122.70 ms. One bid
+was accepted and 31 rejected because every request used the same amount. This small, rejection-heavy
+run measures the current bid function under a test wrapper, not the replacement protocol or a
+representative peak workload. It also does not measure near-deadline decisions, closing, revocation,
+retries or external latency. Run it only on a new disposable synthetic database: its fixture creates
+and cleans test records.
+
 The authorization decisions above are the implementation baseline: action-specific positive audit
 allowlists, role-specific staff projections, fresh authorization before stored bid replay, and
 serialized mutating authorization against revocation. They do not authorize raw arbitrary SQL under

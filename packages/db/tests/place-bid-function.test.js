@@ -3760,6 +3760,79 @@ test(
   },
 );
 
+test(
+  'synthetic auction-lock bid contention probe',
+  { skip: process.env.AUCTIONPRO_RUN_LOCK_PROBE !== '1' },
+  async (t) => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
+      const fixture = (await createFixture(migrator)).tenantA;
+      const clients = await Promise.all(
+        Array.from({ length: 4 }, async () => {
+          const client = new Client({ connectionString: connectionStringFor('DATABASE_URL') });
+          await client.connect();
+          return client;
+        }),
+      );
+      const waits = [];
+      const statuses = {};
+      const start = performance.now();
+      try {
+        await Promise.all(
+          clients.map(async (client, index) => {
+            for (let sequence = 0; sequence < 8; sequence += 1) {
+              const key = `lock-probe-${index}-${sequence}`;
+              await withTransaction(
+                client,
+                {
+                  actorType: 'bidder',
+                  actorUserId: fixture.bidderUserId,
+                  tenantId: fixture.tenantId,
+                  requestId: key,
+                },
+                async () => {
+                  await client.query('select pg_advisory_xact_lock_shared(31000, 1)');
+                  const before = performance.now();
+                  await client.query('select pg_advisory_xact_lock(31001, hashtext($1))', [
+                    fixture.auctionId,
+                  ]);
+                  waits.push(performance.now() - before);
+                  const result = await placeBid(client, fixture, {
+                    amount: '100.00',
+                    idempotencyKey: key,
+                    requestId: key,
+                  });
+                  statuses[result.status] = (statuses[result.status] || 0) + 1;
+                },
+              );
+            }
+          }),
+        );
+      } finally {
+        await Promise.all(clients.map((client) => client.end()));
+      }
+      waits.sort((a, b) => a - b);
+      const elapsed = (performance.now() - start) / 1000;
+      assert.equal(waits.length, 32);
+      assert.equal(
+        Object.values(statuses).reduce((sum, count) => sum + count, 0),
+        32,
+      );
+      t.diagnostic(
+        JSON.stringify({
+          clients: 4,
+          requests: waits.length,
+          statuses,
+          elapsed_seconds: elapsed,
+          requests_per_second: waits.length / elapsed,
+          wait_p50_ms: waits[15],
+          wait_p95_ms: waits[30],
+          wait_max_ms: waits[31],
+        }),
+      );
+    });
+  },
+);
+
 test('place_bid same-lot concurrent same amount leaves one leader and rejects against updated bid', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
     const fixture = await createFixture(migrator);
