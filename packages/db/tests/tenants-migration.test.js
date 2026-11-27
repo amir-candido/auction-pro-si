@@ -50,10 +50,33 @@ async function assertRejectsWithSavepoint(client, queryPromiseFactory, expectedE
 
 test('worker entry points deny app execution and worker direct outbox reads', async () => {
   const entries = [
+    'broadcast_outbox_operational_counts()',
+    'email_outbox_operational_counts()',
     'close_due_lots(integer,text)',
+    'close_lot(uuid,uuid,text)',
     'claim_email_outbox_batch(integer,text)',
     'claim_broadcast_outbox_event(text)',
     'claim_settlement_jobs(integer,integer)',
+    'complete_settlement_job(uuid,uuid)',
+    'fail_settlement_job(uuid,uuid,text,text)',
+    'load_claimed_invoice_email_snapshot(uuid)',
+    'load_invoice_email_snapshot(uuid,uuid)',
+    'mark_broadcast_outbox_delivered(uuid,uuid,text)',
+    'mark_broadcast_outbox_failed(uuid,uuid,text,text)',
+    'mark_broadcast_outbox_retrying(uuid,uuid,text,text)',
+    'mark_email_outbox_bounced(uuid,uuid,text)',
+    'mark_email_outbox_complained(uuid,uuid,text)',
+    'mark_email_outbox_failed(uuid,uuid,text)',
+    'mark_email_outbox_retrying(uuid,uuid,text,integer,integer)',
+    'mark_email_outbox_sent(uuid,uuid,timestamp with time zone)',
+    'process_claimed_settlement_job(uuid,uuid,text)',
+    'purge_settlement_jobs(interval,integer)',
+    'purge_terminal_broadcast_outbox(integer)',
+    'recover_stale_broadcast_outbox_processing(integer)',
+    'recover_stale_email_outbox_processing(integer,integer)',
+    'recover_stale_settlement_jobs(integer)',
+    'retry_settlement_job(uuid,uuid,text,text)',
+    'settlement_job_operational_counts()',
   ];
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
     for (const signature of entries) {
