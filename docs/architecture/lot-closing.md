@@ -623,6 +623,11 @@ Do not update counts without the protections determined by the shared review.
 
 #### Close timing and shared lock review
 
+**Updated owner decision, 2026-11-27:** Bid and close transactions will serialize on the existing
+auction row, superseding the advisory-lock direction described in the historical review below.
+Discover candidates without retaining lot locks and finalize each in its own transaction. The
+complete lock order and implementation remain open for verification.
+
 The agreed [auction lock direction](bid-transaction.md#agreed-auction-lock-direction) uses the same
 exclusive transaction-scoped advisory lock for bids, closing and other participating auction changes
 in both soft-close modes. Discover candidates without retaining a conflicting lot lock; for each

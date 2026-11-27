@@ -389,6 +389,12 @@ their coordination with closing and staff changes before implementation.
 
 #### Agreed auction lock direction
 
+**Updated owner decision, 2026-11-27:** Use the existing auction row as the shared serialization
+point for auction changes, superseding the advisory-lock direction described in the historical
+review below. Acquire it before conflicting lot, registration and request locks. The complete
+ordering, authorization coordination, effective privileges and competing paths still require
+review and verification before this is a working safeguard.
+
 The product owner agreed to a correctness-first direction for both shared and individual soft close:
 serialize auction-changing transactions with an exclusive transaction-scoped advisory lock keyed to
 the auction. Bids, close, withdrawal, auction lifecycle and configuration changes, and relevant
