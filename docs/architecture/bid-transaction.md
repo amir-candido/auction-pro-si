@@ -493,6 +493,18 @@ transaction's full call chain and implicit locks, ensure the gate and auction lo
 business locks, and test competing review, upload and limit changes against bids and closing. This
 source inspection identifies coordination work, not a reproduced deadlock.
 
+The staff lifecycle paths also need explicit transition. In migrations 068, 071, 072 and 074,
+lot publication and draft editing lock the auction before the lot; auction publication locks the
+auction and then its settlement configuration; lot creation locks the draft auction before the
+caller inserts a lot. Opening an auction locks the auction and then updates its published lots as
+a set. These paths check staff access before taking those business locks and do not acquire the
+candidate gate or auction advisory key. The opening and lot-publication deadline checks use
+transaction-start `now()`, so a wait for the auction row can make that timestamp stale. The
+replacement must recheck authorization and deadline after coordination, define a stable order for
+all affected lot rows and configuration, and exercise publication, opening and draft creation or
+editing against concurrent operations and revocation. This source review does not establish a
+reproduced failure or prove the complete order, including triggers and foreign keys.
+
 | Participating path | Required gate / auction coordination | Particular checks |
 | --- | --- | --- |
 | New bid and replay | Shared gate, target auction key; identity and current registration rechecked. | Permanent request identity, cross-lot limits, all affected registrations and proxies, post-lock decision time; replay must not rerun a bid. |
