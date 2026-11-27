@@ -3792,11 +3792,20 @@ test(
           clients.map(async (client, index) => {
             for (let sequence = 0; sequence < 8; sequence += 1) {
               const key = `lock-probe-${index}-${sequence}`;
+              const bidderFixture =
+                index % 2 === 0
+                  ? fixture
+                  : {
+                      ...fixture,
+                      bidderUserId: fixture.secondBidderUserId,
+                      bidderProfileId: fixture.secondBidderProfileId,
+                      registrationId: fixture.secondRegistrationId,
+                    };
               await withTransaction(
                 client,
                 {
                   actorType: 'bidder',
-                  actorUserId: fixture.bidderUserId,
+                  actorUserId: bidderFixture.bidderUserId,
                   tenantId: fixture.tenantId,
                   requestId: key,
                 },
@@ -3807,8 +3816,8 @@ test(
                     fixture.auctionId,
                   ]);
                   waits.push(performance.now() - before);
-                  const result = await placeBid(client, fixture, {
-                    amount: '100.00',
+                  const result = await placeBid(client, bidderFixture, {
+                    amount: String(100 + (sequence * clients.length + index) * 10),
                     idempotencyKey: key,
                     requestId: key,
                   });

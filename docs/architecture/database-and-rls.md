@@ -1458,6 +1458,14 @@ representative peak workload. It also does not measure near-deadline decisions, 
 retries or external latency. Run it only on a new disposable synthetic database: its fixture creates
 and cleans test records.
 
+The probe was then changed to alternate two bidders and increase request amounts. A second run of
+32 calls at four-client concurrency produced 16 accepted and 16 rejected results in 0.736 seconds
+(43.5 calls/s); auction-lock wait p50 was 43.90 ms, p95 218.66 ms and maximum 244.27 ms. This
+remains a small single-auction synthetic sample without close workers or production network load,
+not a release capacity target. The local environment exposed eight CPUs; the disposable server was
+PostgreSQL 16.14 with `max_connections=100`, `shared_buffers=128MB` and `READ COMMITTED`. The test
+still wraps the legacy function rather than executing a complete replacement protocol.
+
 The `candidate revocation gate orders in-flight and subsequent synthetic transactions` test passed
 on the same synthetic build: an exclusive gate request waited for an existing shared holder, a
 later shared request waited behind it, and the later transaction read the committed suspended user.
