@@ -183,7 +183,7 @@ The following observations come from migration and source inspection, not a live
 | Proof | Migration 010 grants app select/insert/update on uploads and select/insert on reviews, with distinct bidder/staff predicates. Migration 041 grants intent updates, and 042 protects specified fields with a trigger. Replacement policies must check both old and new row ownership and authorized staff permissions; retain immutability and validate the completion upload belongs to the same registration and bidder. Test direct app-role operations as well as the API and storage paths. |
 | Bids | Migration 015 gives app reads and a column-limited bid insert under bid-specific policies; migration 055 wraps `place_bid` and revokes app access to its inner function. Map the effective final function chain, column grants, triggers and policies before changes. Retain a single transactional decision, appropriate bidder and staff history visibility, exact idempotency semantics, locks, audit and outbox effects. Test direct privilege bypass attempts, replays and concurrency. |
 | Worker functions | Migration 022 gives the no-login system-function role table privileges and RLS policies used by closing; 027–030 and 045 add email claim, return, transition and stale-recovery surfaces. Broadcast policies in 054 are modified by 058 so a claim can return processing rows. Settlement 062 and 066 add state- and retry-target policies. PostgreSQL permissive policies combine with OR, so assess their combined effective scope, not each policy in isolation. Preserve bounded function interfaces, state/lease predicates and result visibility; do not give the worker login direct table access. |
-| Role verification | `db-verify-roles.js` finds protected tables by their `tenant_id` column. Removing that column would make its table ownership and worker CRUD assertions vacuous. Replace discovery with an explicit, maintained protected-table inventory or equivalent complete catalog rule; fail if expected tables are absent and test that an intentionally unsafe grant or owner is detected. Check inherited privileges and `PUBLIC` as well as direct grants. |
+| Role verification | The original `db-verify-roles.js` found protected tables only by `tenant_id`, so removing that column would make its table assertions vacuous. The T011 increment adds an explicit source-baseline inventory, missing-table and RLS checks and effective worker column checks, while retaining tenant-column discovery. T012 must update the inventory and effective privilege checks to the reviewed replacement manifest, including inherited privileges and `PUBLIC`. |
 
 The current local role setup grants the no-login system-function role to the migrator, which uses
 `SET ROLE` to create functions; runtime app and worker roles must not acquire that membership. Some
@@ -1099,11 +1099,20 @@ including inspection of environment and dotenv settings, creation of a new clust
 the migration chain. After migrations, set `DB_ADMIN_URL` to that cluster's administrator
 connection and run `npm run db:verify:roles` from the repository root. The verifier reads the
 catalog and reports `Local database roles verified.` on success; investigate failures before
-continuing. It checks role attributes, selected schema and database privileges, and ownership and
-worker table privileges for tables discovered by `tenant_id`. It does not establish a complete
-privilege or policy manifest, and those table checks become ineffective if the column is removed;
-T011–T012 track replacement coverage. This documentation update did not connect to or modify a
-database or repeat the historical verification.
+continuing. It checks role attributes, selected schema and database privileges, and protected-table
+existence, RLS, ownership and effective worker table/column privileges. T011 added an explicit
+source-baseline inventory alongside tenant-column discovery; T012 tracks the replacement manifest
+and remaining checks. A pass does not establish a complete privilege or policy manifest. The T001
+documentation update did not connect to or modify a database or repeat the historical verification.
+
+**T011 verifier increment, 2026-11-26.** The explicit source inventory includes the captured
+tenant-scoped tables, with the existing non-FORCE `tenant_domains` policy treated separately.
+On a disposable synthetic database, a transactionally rolled-back table with no `tenant_id`
+confirmed failure on an absent table, disabled or unforced RLS, app/worker/system-function
+ownership, and effective worker SELECT/INSERT/UPDATE column or DELETE table rights, including
+a PUBLIC column grant. The tenant migration suite passed 7/7 and `npm run db:verify:roles` passed.
+This is source-baseline protection, not the final target manifest: callers, function ownership,
+RLS policies and effective target privileges still require T012 and replacement verification.
 
 The product owner accepted the audit and information-exposure direction on 2026-11-25; see the
 [feature specification](../../specs/001-tenant-free-transition/spec.md#accepted-audit-and-information-exposure-direction).

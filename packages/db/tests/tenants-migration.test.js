@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 const { loadDotEnv } = require('../../../scripts/db-env');
+const { verifyProtectedTables } = require('../../../scripts/db-verify-roles');
 
 loadDotEnv();
 
@@ -68,6 +69,50 @@ test('worker entry points deny app execution and worker direct outbox reads', as
     for (const table of ['email_outbox', 'broadcast_outbox', 'settlement_jobs']) {
       await assert.rejects(client.query(`select * from ${table} limit 1`), { code: '42501' });
     }
+  });
+});
+
+test('role verifier detects missing protections, unsafe ownership and worker column access without tenant_id', async () => {
+  await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
+    await withRollback(client, async () => {
+      const name = `role_verify_fixture_${process.pid}`;
+      const table = `"${name}"`;
+      const expected = [{ name, forceRls: true }];
+      await assert.rejects(verifyProtectedTables(client, expected), /missing protected table/);
+      await client.query(`create table ${table} (id integer primary key, value text)`);
+      await assert.rejects(verifyProtectedTables(client, expected), /RLS must be enabled/);
+      await client.query(`alter table ${table} enable row level security`);
+      await assert.rejects(verifyProtectedTables(client, expected), /RLS must be forced/);
+      await client.query(`alter table ${table} force row level security`);
+      await verifyProtectedTables(client, expected);
+
+      for (const operation of ['select', 'insert', 'update']) {
+        await client.query(`grant ${operation} (value) on ${table} to auctionpro_worker`);
+        await assert.rejects(
+          verifyProtectedTables(client, expected),
+          new RegExp(`worker.*${operation}`),
+        );
+        await client.query(`revoke ${operation} (value) on ${table} from auctionpro_worker`);
+      }
+      await client.query(`grant delete on ${table} to auctionpro_worker`);
+      await assert.rejects(verifyProtectedTables(client, expected), /worker.*delete/);
+      await client.query(`revoke delete on ${table} from auctionpro_worker`);
+      await client.query(`grant select (value) on ${table} to public`);
+      await assert.rejects(verifyProtectedTables(client, expected), /worker.*select/);
+      await client.query(`revoke select (value) on ${table} from public`);
+
+      for (const role of ['auctionpro_app', 'auctionpro_worker', 'auctionpro_system_functions']) {
+        await client.query('savepoint unsafe_owner');
+        await client.query(`alter table ${table} owner to ${role}`);
+        await assert.rejects(
+          verifyProtectedTables(client, expected),
+          new RegExp(`${role} must not own`),
+        );
+        await client.query('rollback to savepoint unsafe_owner');
+        await client.query('release savepoint unsafe_owner');
+      }
+      await verifyProtectedTables(client, expected);
+    });
   });
 });
 

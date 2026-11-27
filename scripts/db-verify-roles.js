@@ -5,6 +5,80 @@ const util = require('node:util');
 const { Client } = require('pg');
 const { loadDotEnv } = require('./db-env');
 
+// Source-baseline inventory. Update deliberately with reviewed schema transitions; do not infer
+// protection solely from a tenant_id column. tenant_domains is RLS-enabled but not FORCE RLS.
+const protectedTables = [
+  { name: 'auction_increment_tiers', forceRls: true },
+  { name: 'auction_registrations', forceRls: true },
+  { name: 'auction_settlement_configurations', forceRls: true },
+  { name: 'auctions', forceRls: true },
+  { name: 'audit_events', forceRls: true },
+  { name: 'bid_attempts', forceRls: true },
+  { name: 'bid_idempotency_keys', forceRls: true },
+  { name: 'bidder_profiles', forceRls: true },
+  { name: 'bids', forceRls: true },
+  { name: 'broadcast_outbox', forceRls: true },
+  { name: 'deposit_reviews', forceRls: true },
+  { name: 'email_outbox', forceRls: true },
+  { name: 'invoice_lines', forceRls: true },
+  { name: 'invoice_number_counters', forceRls: true },
+  { name: 'invoices', forceRls: true },
+  { name: 'lots', forceRls: true },
+  { name: 'proof_upload_intents', forceRls: true },
+  { name: 'proof_uploads', forceRls: true },
+  { name: 'proxy_bid_maximums', forceRls: true },
+  { name: 'settlement_jobs', forceRls: true },
+  { name: 'staff_memberships', forceRls: true },
+  { name: 'tenant_domains', forceRls: false },
+  { name: 'tenant_settlement_defaults', forceRls: true },
+  { name: 'tenant_test_records', forceRls: true },
+];
+
+async function verifyProtectedTables(client, expected = protectedTables) {
+  const rules = new Map(expected.map((entry) => [entry.name, entry]));
+  const result = await client.query(
+    `
+    select c.relname, c.relrowsecurity, c.relforcerowsecurity,
+      pg_get_userbyid(c.relowner) as owner,
+      has_any_column_privilege('auctionpro_worker', c.oid, 'select') as worker_can_select,
+      has_any_column_privilege('auctionpro_worker', c.oid, 'insert') as worker_can_insert,
+      has_any_column_privilege('auctionpro_worker', c.oid, 'update') as worker_can_update,
+      has_table_privilege('auctionpro_worker', c.oid, 'delete') as worker_can_delete
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p')
+      and (c.relname = any($1::text[]) or exists (
+        select 1 from pg_attribute a where a.attrelid = c.oid
+          and a.attname = 'tenant_id' and not a.attisdropped
+      ))
+    order by c.relname
+  `,
+    [[...rules.keys()]],
+  );
+  const found = new Set(result.rows.map((table) => table.relname));
+  for (const name of rules.keys()) {
+    assert.ok(found.has(name), `missing protected table ${name}`);
+  }
+  for (const table of result.rows) {
+    const rule = rules.get(table.relname);
+    if (rule) {
+      assert.equal(table.relrowsecurity, true, `RLS must be enabled on ${table.relname}`);
+      if (rule.forceRls)
+        assert.equal(table.relforcerowsecurity, true, `RLS must be forced on ${table.relname}`);
+    }
+    for (const role of ['auctionpro_app', 'auctionpro_worker', 'auctionpro_system_functions']) {
+      assert.notEqual(table.owner, role, `${role} must not own protected table ${table.relname}`);
+    }
+    for (const operation of ['select', 'insert', 'update', 'delete']) {
+      assert.equal(
+        table[`worker_can_${operation}`],
+        false,
+        `auctionpro_worker must not have ${operation} on protected table ${table.relname}`,
+      );
+    }
+  }
+}
+
 async function verifyRoles() {
   loadDotEnv();
 
@@ -118,61 +192,7 @@ async function verifyRoles() {
       );
     }
 
-    const tenantTablesResult = await client.query(`
-      select
-        c.relname,
-        pg_get_userbyid(c.relowner) as owner,
-        has_table_privilege('auctionpro_worker', c.oid, 'select') as worker_can_select,
-        has_table_privilege('auctionpro_worker', c.oid, 'insert') as worker_can_insert,
-        has_table_privilege('auctionpro_worker', c.oid, 'update') as worker_can_update,
-        has_table_privilege('auctionpro_worker', c.oid, 'delete') as worker_can_delete
-      from pg_class c
-      join pg_namespace n on n.oid = c.relnamespace
-      join pg_attribute a on a.attrelid = c.oid
-      where n.nspname = 'public'
-        and c.relkind in ('r', 'p')
-        and a.attname = 'tenant_id'
-        and not a.attisdropped
-      order by c.relname
-    `);
-
-    for (const table of tenantTablesResult.rows) {
-      assert.notEqual(
-        table.owner,
-        'auctionpro_app',
-        `auctionpro_app must not own tenant table ${table.relname}`,
-      );
-      assert.notEqual(
-        table.owner,
-        'auctionpro_worker',
-        `auctionpro_worker must not own tenant table ${table.relname}`,
-      );
-      assert.notEqual(
-        table.owner,
-        'auctionpro_system_functions',
-        `auctionpro_system_functions must not own tenant table ${table.relname}`,
-      );
-      assert.equal(
-        table.worker_can_select,
-        false,
-        `auctionpro_worker must not have broad select on tenant table ${table.relname}`,
-      );
-      assert.equal(
-        table.worker_can_insert,
-        false,
-        `auctionpro_worker must not have broad insert on tenant table ${table.relname}`,
-      );
-      assert.equal(
-        table.worker_can_update,
-        false,
-        `auctionpro_worker must not have broad update on tenant table ${table.relname}`,
-      );
-      assert.equal(
-        table.worker_can_delete,
-        false,
-        `auctionpro_worker must not have broad delete on tenant table ${table.relname}`,
-      );
-    }
+    await verifyProtectedTables(client);
 
     console.log('Local database roles verified.');
   } finally {
@@ -180,8 +200,12 @@ async function verifyRoles() {
   }
 }
 
-verifyRoles().catch((error) => {
-  const details = error.stack || error.message || util.inspect(error);
-  console.error(`Role verification failed: ${details}`);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  verifyRoles().catch((error) => {
+    const details = error.stack || error.message || util.inspect(error);
+    console.error(`Role verification failed: ${details}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { verifyProtectedTables };
