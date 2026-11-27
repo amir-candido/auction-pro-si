@@ -40,6 +40,9 @@ async function verifyProtectedTables(client, expected = protectedTables) {
     `
     select c.relname, c.relrowsecurity, c.relforcerowsecurity,
       pg_get_userbyid(c.relowner) as owner,
+      pg_has_role('auctionpro_app', c.relowner, 'MEMBER') as app_member_of_owner,
+      pg_has_role('auctionpro_worker', c.relowner, 'MEMBER') as worker_member_of_owner,
+      pg_has_role('auctionpro_system_functions', c.relowner, 'MEMBER') as system_member_of_owner,
       has_any_column_privilege('auctionpro_worker', c.oid, 'select') as worker_can_select,
       has_any_column_privilege('auctionpro_worker', c.oid, 'insert') as worker_can_insert,
       has_any_column_privilege('auctionpro_worker', c.oid, 'update') as worker_can_update,
@@ -68,6 +71,13 @@ async function verifyProtectedTables(client, expected = protectedTables) {
     }
     for (const role of ['auctionpro_app', 'auctionpro_worker', 'auctionpro_system_functions']) {
       assert.notEqual(table.owner, role, `${role} must not own protected table ${table.relname}`);
+    }
+    for (const [role, key] of [
+      ['auctionpro_app', 'app_member_of_owner'],
+      ['auctionpro_worker', 'worker_member_of_owner'],
+      ['auctionpro_system_functions', 'system_member_of_owner'],
+    ]) {
+      assert.equal(table[key], false, `${role} must not be a member of the owner of ${table.relname}`);
     }
     for (const operation of ['select', 'insert', 'update', 'delete']) {
       assert.equal(

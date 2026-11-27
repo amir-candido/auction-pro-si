@@ -117,6 +117,23 @@ test('role verifier rejects superusers even without the BYPASSRLS attribute', as
   }
 });
 
+test('role verifier rejects membership in a protected table owner', async () => {
+  const table = {
+    relname: 'protected_fixture', relrowsecurity: true, relforcerowsecurity: true,
+    owner: 'owner_role', app_member_of_owner: false, worker_member_of_owner: false,
+    system_member_of_owner: false, worker_can_select: false, worker_can_insert: false,
+    worker_can_update: false, worker_can_delete: false,
+  };
+  const client = { query: async () => ({ rows: [table] }) };
+  const expected = [{ name: 'protected_fixture', forceRls: true }];
+  await verifyProtectedTables(client, expected);
+  for (const key of ['app_member_of_owner', 'worker_member_of_owner', 'system_member_of_owner']) {
+    table[key] = true;
+    await assert.rejects(verifyProtectedTables(client, expected), /must not be a member of the owner/);
+    table[key] = false;
+  }
+});
+
 test('role verifier detects missing protections, unsafe ownership and worker column access without tenant_id', async () => {
   await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
     await withRollback(client, async () => {
