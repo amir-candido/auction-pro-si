@@ -81,9 +81,15 @@ async function verifyProtectedTables(client, expected = protectedTables) {
 
 async function verifyRoleAttributes(client) {
   const rolesResult = await client.query(`
-    select rolname, rolcanlogin, rolcreatedb, rolcreaterole, rolbypassrls, rolsuper
-    from pg_roles
-    where rolname in (
+    select r.rolname, r.rolcanlogin, r.rolcreatedb, r.rolcreaterole, r.rolbypassrls, r.rolsuper,
+      exists (
+        select 1 from pg_roles privileged
+        where privileged.oid <> r.oid
+          and (privileged.rolsuper or privileged.rolbypassrls)
+          and pg_has_role(r.oid, privileged.oid, 'MEMBER')
+      ) as member_of_rls_bypass_role
+    from pg_roles r
+    where r.rolname in (
       'auctionpro_app', 'auctionpro_migrator',
       'auctionpro_system_functions', 'auctionpro_worker'
     )
@@ -100,6 +106,8 @@ async function verifyRoleAttributes(client) {
     assert.equal(role.rolcreaterole, false, `${role.rolname} should not create roles`);
     assert.equal(role.rolsuper, false, `${role.rolname} should not be a superuser`);
     assert.equal(role.rolbypassrls, false, `${role.rolname} should not bypass RLS`);
+    assert.equal(role.member_of_rls_bypass_role, false,
+      `${role.rolname} should not be a member of an RLS-bypassing role`);
   }
 }
 

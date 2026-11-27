@@ -99,10 +99,11 @@ test('role verifier rejects superusers even without the BYPASSRLS attribute', as
   const names = ['auctionpro_app', 'auctionpro_migrator', 'auctionpro_system_functions', 'auctionpro_worker'];
   const rows = names.map((rolname) => ({
     rolname, rolcanlogin: rolname !== 'auctionpro_system_functions', rolcreatedb: false,
-    rolcreaterole: false, rolbypassrls: false, rolsuper: false,
+    rolcreaterole: false, rolbypassrls: false, rolsuper: false, member_of_rls_bypass_role: false,
   }));
   const client = { query: async (sql) => {
     assert.match(sql, /\brolsuper\b/);
+    assert.match(sql, /pg_has_role\(r\.oid, privileged\.oid, 'MEMBER'\)/);
     return { rows };
   } };
   await verifyRoleAttributes(client);
@@ -110,6 +111,9 @@ test('role verifier rejects superusers even without the BYPASSRLS attribute', as
     role.rolsuper = true;
     await assert.rejects(verifyRoleAttributes(client), new RegExp(`${role.rolname} should not be a superuser`));
     role.rolsuper = false;
+    role.member_of_rls_bypass_role = true;
+    await assert.rejects(verifyRoleAttributes(client), new RegExp(`${role.rolname} should not be a member`));
+    role.member_of_rls_bypass_role = false;
   }
 });
 
