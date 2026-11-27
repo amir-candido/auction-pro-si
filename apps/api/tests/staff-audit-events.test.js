@@ -5,6 +5,11 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
+import {
+  listStaffAuditEvents,
+  parseStaffAuditEventFilters,
+  staffAuditEventJson,
+} from '../src/staff-audit-events.ts';
 
 const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
@@ -59,6 +64,71 @@ const requiredAuditActions = [
   'export.generated',
   'support.accessed',
 ];
+
+// Executable specification for the replacement projection. It is expected to fail against the
+// current denylist serializer; remove `todo` only after the replacement and integration tests pass.
+test(
+  'replacement audit projection excludes unapproved fields for every staff role',
+  { todo: 'T006: replacement projection is not implemented' },
+  async (t) => {
+    const marker = 'sensitive nested value without a recognizable secret pattern';
+    const actions = [
+      'auction.updated',
+      'bid.accepted',
+      'proof.uploaded',
+      'staff.access_revoked',
+      'bid.replayed',
+      'unknown.action',
+    ];
+    const rows = actions.map((action, index) => ({
+      id: `event-${index}`,
+      tenant_id: 'tenant',
+      auction_id: 'auction',
+      lot_id: 'lot',
+      auction_registration_id: 'registration',
+      bidder_profile_id: 'profile',
+      actor_type: 'staff_user',
+      actor_label: 'staff',
+      action,
+      before_state: { unexpected: { note: marker } },
+      after_state: { unexpected: [{ description: marker }] },
+      reason: marker,
+      metadata: { innocuous: { detail: marker } },
+      request_id: 'request',
+      created_at: new Date('2026-01-01T00:00:00Z'),
+    }));
+    const client = { query: async () => ({ rows, rowCount: rows.length }) };
+    const filters = parseStaffAuditEventFilters(new URLSearchParams());
+
+    for (const role of ['account_owner', 'auction_manager', 'finance_staff', 'support_operator']) {
+      await t.test(role, async () => {
+        const result = await listStaffAuditEvents(client, { tenantId: 'tenant', role }, filters);
+        const events = result.auditEvents.map(staffAuditEventJson);
+        assert.deepEqual(
+          events.map((event) => event.action),
+          actions,
+        );
+        assert.equal(JSON.stringify(events).includes(marker), false);
+        for (const event of events) {
+          assert.equal('reason' in event && event.reason != null, false);
+          assert.equal('metadata' in event && event.metadata != null, false);
+        }
+        const unknown = events.find((event) => event.action === 'unknown.action');
+        assert.equal('bidderProfileId' in unknown && unknown.bidderProfileId != null, false);
+        assert.equal(
+          'auctionRegistrationId' in unknown && unknown.auctionRegistrationId != null,
+          false,
+        );
+        if (role === 'support_operator') {
+          assert.equal(
+            events.find((event) => event.action === 'proof.uploaded').bidderProfileId ?? null,
+            null,
+          );
+        }
+      });
+    }
+  },
+);
 
 function assertNoForbiddenTerms(value) {
   const serialized = JSON.stringify(value);
