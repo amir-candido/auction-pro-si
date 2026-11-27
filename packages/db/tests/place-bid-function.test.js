@@ -4062,6 +4062,18 @@ test('candidate gate lets an in-flight bid finish before revocation', async () =
         assert.equal(blocked, true, 'revocation must wait for the in-flight bid');
         await bidder.query('commit');
         await pending;
+        const readEffects = () => withTransaction(revoker, {
+          actorType: 'system', tenantId: fixture.tenantId, requestId: 'gate-inflight-read',
+        }, async () => {
+          const state = await readBidState(revoker, fixture);
+          const counts = await revoker.query(`
+            select (select count(*)::int from audit_events where tenant_id = $1) as audits,
+                   (select count(*)::int from email_outbox where tenant_id = $1) as emails,
+                   (select count(*)::int from broadcast_outbox where tenant_id = $1) as broadcasts
+          `, [fixture.tenantId]);
+          return { state, counts: counts.rows[0] };
+        });
+        const beforeReplay = await readEffects();
         const replay = await withTransaction(bidder, {
           actorType: 'bidder', actorUserId: fixture.bidderUserId,
           tenantId: fixture.tenantId, requestId: 'gate-inflight-replay',
@@ -4071,14 +4083,10 @@ test('candidate gate lets an in-flight bid finish before revocation', async () =
         });
         assert.equal(replay.status, 'rejected');
         assert.equal(replay.reason, 'BIDDER_ACCOUNT_NOT_ACTIVE');
-        await withTransaction(revoker, {
-          actorType: 'system', tenantId: fixture.tenantId, requestId: 'gate-inflight-read',
-        }, async () => {
-          const state = await readBidState(revoker, fixture);
-          assert.equal(state.bid_count, 1);
-          assert.equal(state.idempotency_count, 1);
-          assert.equal(state.idempotency_result_status, 'accepted');
-        });
+        assert.equal(beforeReplay.state.bid_count, 1);
+        assert.equal(beforeReplay.state.idempotency_count, 1);
+        assert.equal(beforeReplay.state.idempotency_result_status, 'accepted');
+        assert.deepEqual(await readEffects(), beforeReplay);
       } finally {
         await bidder.query('rollback').catch(() => {});
         if (pending) await pending.catch(() => {});
