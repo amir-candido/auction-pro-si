@@ -18,8 +18,10 @@ export async function authorizeWebSocketSubscription(
       select exists (
         select 1 from auction_registrations ar
         join bidder_profiles bp on bp.id = ar.bidder_profile_id and bp.tenant_id = ar.tenant_id
+          and bp.user_id = ar.user_id
+        join users u on u.id = ar.user_id
         where ar.tenant_id = $1 and ar.auction_id = $2 and ar.user_id = $3
-          and ar.registration_status = 'approved' and bp.status = 'active'
+          and ar.registration_status = 'approved' and bp.status = 'active' and u.status = 'active'
       ) as allowed`,
       [connection.tenantId, connection.auctionId, connection.actorUserId],
     );

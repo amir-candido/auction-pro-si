@@ -866,6 +866,14 @@ caller candidates. These are historical observations, not an independently verif
 | Legacy WebSocket | Bidder and staff ticket routes issue scoped tickets; the authorizer validates the signed, expiring ticket, and the handler checks subscriptions against database registration or membership state. Registry and broadcast paths use separate infrastructure. | Use `websocket-*.test.ts` and `broadcast-worker.test.ts` as starting points; test ticket, subscription, revocation, stale connection and delivery boundaries. No `text/event-stream` or `EventSource` entry was found in the searched API and web source; this does not establish deployed routing or implement the planned SSE replacement. |
 | Debug and external consumers | Debug routes are gated to local/test in source. Dynamic SQL, operator scripts, external database clients, schedulers and deployed routing cannot be fully established by lexical source or catalog inspection. | Test debug denial outside local/test; inventory actual consumers before changing a corresponding privilege. An unresolved caller blocks only the affected removal, not independent work. |
 
+**Legacy bidder subscription increment, 2026-11-26.** A synthetic database test reproduced that a
+new subscription was allowed after its user was suspended. The subscription query now also checks
+the user's active status and that the registration's profile belongs to that user. The synthetic
+regression passes for an active bidder, a suspended user and a deliberately mismatched profile;
+the existing subscription unit tests and API typecheck pass. This governs a new subscription check;
+it does not revoke an already registered connection, verify subsequent broadcast delivery or
+replace the legacy stream with the planned SSE design.
+
 **Signature-level entry inventory.** The table reproduces effective EXECUTE from the captured
 001–074 catalog, including PUBLIC and memberships as measured there; `system` is the no-login
 function-owner role, not an HTTP principal. `invoker` executes with the calling identity, while

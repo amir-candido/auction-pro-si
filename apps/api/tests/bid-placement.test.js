@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
+import { authorizeWebSocketSubscription } from '../src/websocket-subscription-auth.ts';
 
 const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
@@ -1233,6 +1234,63 @@ test('bid placement API passes through limit count summaries and allows self-rai
     } finally {
       api.apiProcess.kill();
       await cleanupRows(client);
+    }
+  });
+});
+
+test('legacy bidder subscription rechecks user suspension and profile ownership', async () => {
+  await withMigratorDatabaseClient(async (migrator) => {
+    await cleanupRows(migrator);
+    const fixture = await seedFixture(migrator);
+    const app = new Client({ connectionString: apiDatabaseUrl });
+    await app.connect();
+    const connection = {
+      actorType: 'bidder',
+      actorUserId: fixture.userId,
+      auctionId: fixture.auctionAId,
+      tenantId: fixture.tenantAId,
+    };
+    const check = async (actorUserId = fixture.userId) => {
+      await app.query('begin');
+      try {
+        await app.query(
+          `select set_config('app.current_tenant_id', $1, true),
+          set_config('app.current_actor_type', 'bidder', true),
+          set_config('app.current_actor_user_id', $2, true)`,
+          [fixture.tenantAId, actorUserId],
+        );
+        const result = await authorizeWebSocketSubscription(app, { ...connection, actorUserId });
+        await app.query('commit');
+        return result;
+      } catch (error) {
+        await app.query('rollback');
+        throw error;
+      }
+    };
+    try {
+      assert.equal(await check(), true);
+      await migrator.query("update users set status = 'suspended' where id = $1", [fixture.userId]);
+      assert.equal(await check(), false);
+      await migrator.query('begin');
+      try {
+        await setTenantContext(migrator, fixture.tenantAId, 'subscription-inconsistent-fixture');
+        await migrator.query('delete from auction_registrations where tenant_id = $1 and id = $2', [
+          fixture.tenantAId,
+          fixture.secondRegistrationAId,
+        ]);
+        await migrator.query(
+          'update auction_registrations set user_id = $1 where tenant_id = $2 and id = $3',
+          [fixture.secondUserId, fixture.tenantAId, fixture.registrationAId],
+        );
+        await migrator.query('commit');
+      } catch (error) {
+        await migrator.query('rollback');
+        throw error;
+      }
+      assert.equal(await check(fixture.secondUserId), false);
+    } finally {
+      await app.end();
+      await cleanupRows(migrator);
     }
   });
 });
