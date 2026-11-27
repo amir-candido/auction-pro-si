@@ -25,6 +25,7 @@ function workerHarness(
   const queries: string[] = [];
   const deleted: string[] = [];
   const sent: string[] = [];
+  const bodies: string[] = [];
   const client = {
     connect: async () => undefined,
     end: async () => undefined,
@@ -63,16 +64,36 @@ function workerHarness(
         ),
     },
     sender: {
-      post: async (connectionId) => {
+      post: async (connectionId, body) => {
         sent.push(connectionId);
+        bodies.push(Buffer.from(body).toString('utf8'));
         if (options.sender) return options.sender(connectionId);
         if (connectionId === options.gone) throw { name: 'GoneException' };
         if (options.sendError) throw options.sendError;
       },
     },
   });
-  return { deleted, handler, queries, sent };
+  return { bodies, deleted, handler, queries, sent };
 }
+
+test('broadcast refresh hints do not expose the stored event payload', async () => {
+  const marker = 'private review note that must not be broadcast';
+  const harness = workerHarness([{ ...row, payload: { nested: { note: marker } } }]);
+  await harness.handler({ batchLimit: 1 }, { awsRequestId: 'payload-test' });
+  assert.equal(harness.bodies.length, 2);
+  for (const body of harness.bodies) {
+    assert.equal(body.includes(marker), false);
+    assert.deepEqual(JSON.parse(body), {
+      auction_id: row.auction_id,
+      event_id: row.id,
+      event_type: row.event_type,
+      lot_id: row.lot_id,
+      occurred_at: row.created_at,
+      tenant_id: row.tenant_id,
+      version: 1,
+    });
+  }
+});
 
 test('broadcast worker delivers one ordered event, marks it delivered, and purges terminal rows', async () => {
   const harness = workerHarness([{ ...row }]);
