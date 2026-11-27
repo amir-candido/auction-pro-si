@@ -850,6 +850,25 @@ Before a grant is removed, search those surfaces and compare each effective sign
 against the manifest on the supported source version. Any unclassified caller blocks removal of that
 grant, not the independent design work.
 
+**T003 source inventory increment, 2026-11-26 (agent review).** The ledger above gives the intended
+principal and boundary by route family. The [application grant table](#effective-application-grants-and-target-operation-contracts)
+and [worker table](#worker-and-context-transition-contracts) give observed source privileges and
+policies by data surface; the [catalog](../evidence/2026-11-25-tenant-transition-source-catalog.json)
+provides signature-level owners, ACLs, named-role execution rights, policy definitions and lexical
+caller candidates. These are historical observations, not an independently verified target allowlist.
+
+| Entry or dependency | Observed source and boundary | Verification method / open issue |
+| --- | --- | --- |
+| Host resolution | `public-tenant.ts` normalizes `Host`, rejects malformed and reserved names, and calls `resolve_public_tenant_by_host(text)`; the override is enabled locally/test or explicitly in dev. On the captured baseline the migrator owns that definer function; app can execute, worker and PUBLIC cannot. | `public-tenant.test.js` covers host handling; T007 must test ingress trust, override denial and route boundaries. Confirm proxy host validation separately; parsing alone is not proof of trusted ingress. |
+| Public, bidder and staff routes | The route ledger and application grant table map the anonymous, verified bidder and active staff boundaries to observed table and column rights. App access is shared: RLS settings are not proof against arbitrary SQL as that role. | Exercise each route and direct app-role access, including wrong identity, ownership, role and pooled connection. Existing public, registration, proof, staff and bid tests are starting points, not proof of target permissions. |
+| Bid and indirect enqueue | Captured `place_bid(...)` is a migrator-owned definer executable by app, not worker or PUBLIC. `queue_email_outbox(...)` is a system-owned definer executable by app, not worker or PUBLIC. Nested functions and triggers have their own effective identities. | Trace and exercise the complete nested chain and direct denial, outbox attribution, rollback and concurrency in bid, database and worker tests before changing grants. |
+| Close and worker adapters | Captured `close_due_lots(integer,text)` is a system-owned definer executable by worker, not app or PUBLIC. Email, broadcast and settlement worker interfaces and permissive policies are listed in the worker table and catalog; worker lacks table-level CRUD on the captured public tables. | Verify each signature and effective nested identity, column rights, PUBLIC and inherited grants, claims and stale retries using the role verifier and worker/database tests. Table-level denial alone does not prove indirect denial. |
+| Legacy WebSocket | Bidder and staff ticket routes issue scoped tickets; the authorizer validates the signed, expiring ticket, and the handler checks subscriptions against database registration or membership state. Registry and broadcast paths use separate infrastructure. | Use `websocket-*.test.ts` and `broadcast-worker.test.ts` as starting points; test ticket, subscription, revocation, stale connection and delivery boundaries. No `text/event-stream` or `EventSource` entry was found in the searched API and web source; this does not establish deployed routing or implement the planned SSE replacement. |
+| Debug and external consumers | Debug routes are gated to local/test in source. Dynamic SQL, operator scripts, external database clients, schedulers and deployed routing cannot be fully established by lexical source or catalog inspection. | Test debug denial outside local/test; inventory actual consumers before changing a corresponding privilege. An unresolved caller blocks only the affected removal, not independent work. |
+
+T003 remains open until the per-signature intended rights and verification are reconciled with
+actual callers, including indirect and external consumers. No database was accessed for this increment.
+
 #### Chosen context and policy contract for implementation
 
 Use transaction-local `app.current_actor_type`, `app.current_actor_user_id` and
