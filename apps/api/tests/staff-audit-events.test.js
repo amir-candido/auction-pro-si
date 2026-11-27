@@ -65,70 +65,122 @@ const requiredAuditActions = [
   'support.accessed',
 ];
 
-// Executable specification for the replacement projection. It is expected to fail against the
-// current denylist serializer; remove `todo` only after the replacement and integration tests pass.
-test(
-  'replacement audit projection excludes unapproved fields for every staff role',
-  { todo: 'T006: replacement projection is not implemented' },
-  async (t) => {
-    const marker = 'sensitive nested value without a recognizable secret pattern';
-    const actions = [
+test('replacement audit projection excludes unapproved fields for every staff role', async (t) => {
+  const marker = 'sensitive nested value without a recognizable secret pattern';
+  const actions = [
+    ...new Set([
+      ...requiredAuditActions,
       'auction.updated',
-      'bid.accepted',
-      'proof.uploaded',
       'staff.access_revoked',
       'bid.replayed',
       'unknown.action',
-    ];
-    const rows = actions.map((action, index) => ({
-      id: `event-${index}`,
-      tenant_id: 'tenant',
-      auction_id: 'auction',
-      lot_id: 'lot',
-      auction_registration_id: 'registration',
-      bidder_profile_id: 'profile',
-      actor_type: 'staff_user',
-      actor_label: 'staff',
-      action,
-      before_state: { unexpected: { note: marker } },
-      after_state: { unexpected: [{ description: marker }] },
-      reason: marker,
-      metadata: { innocuous: { detail: marker } },
-      request_id: 'request',
-      created_at: new Date('2026-01-01T00:00:00Z'),
-    }));
-    const client = { query: async () => ({ rows, rowCount: rows.length }) };
-    const filters = parseStaffAuditEventFilters(new URLSearchParams());
+    ]),
+  ];
+  const rows = actions.map((action, index) => ({
+    id: `event-${index}`,
+    tenant_id: 'tenant',
+    auction_id: 'auction',
+    lot_id: 'lot',
+    auction_registration_id: 'registration',
+    bidder_profile_id: 'profile',
+    actor_type: 'staff_user',
+    actor_user_id: null,
+    action,
+    before_state: { unexpected: { note: marker } },
+    after_state: { unexpected: [{ description: marker }] },
+    reason: marker,
+    metadata: { innocuous: { detail: marker } },
+    request_id: 'request',
+    created_at: new Date('2026-01-01T00:00:00Z'),
+  }));
+  const client = { query: async () => ({ rows, rowCount: rows.length }) };
+  const filters = parseStaffAuditEventFilters(new URLSearchParams());
 
-    for (const role of ['account_owner', 'auction_manager', 'finance_staff', 'support_operator']) {
-      await t.test(role, async () => {
-        const result = await listStaffAuditEvents(client, { tenantId: 'tenant', role }, filters);
-        const events = result.auditEvents.map(staffAuditEventJson);
-        assert.deepEqual(
-          events.map((event) => event.action),
-          actions,
-        );
-        assert.equal(JSON.stringify(events).includes(marker), false);
-        for (const event of events) {
-          assert.equal('reason' in event && event.reason != null, false);
-          assert.equal('metadata' in event && event.metadata != null, false);
-        }
-        const unknown = events.find((event) => event.action === 'unknown.action');
-        assert.equal('bidderProfileId' in unknown && unknown.bidderProfileId != null, false);
+  for (const role of ['account_owner', 'auction_manager', 'finance_staff', 'support_operator']) {
+    await t.test(role, async () => {
+      const result = await listStaffAuditEvents(client, { tenantId: 'tenant', role }, filters);
+      const events = result.auditEvents.map(staffAuditEventJson);
+      assert.deepEqual(
+        events.map((event) => event.action),
+        actions,
+      );
+      assert.equal(JSON.stringify(events).includes(marker), false);
+      for (const event of events) {
+        assert.equal('reason' in event && event.reason != null, false);
+        assert.equal('metadata' in event && event.metadata != null, false);
+      }
+      const unknown = events.find((event) => event.action === 'unknown.action');
+      assert.equal('bidderProfileId' in unknown && unknown.bidderProfileId != null, false);
+      assert.equal(
+        'auctionRegistrationId' in unknown && unknown.auctionRegistrationId != null,
+        false,
+      );
+      if (role === 'support_operator') {
         assert.equal(
-          'auctionRegistrationId' in unknown && unknown.auctionRegistrationId != null,
-          false,
+          events.find((event) => event.action === 'proof.uploaded').bidderProfileId ?? null,
+          null,
         );
-        if (role === 'support_operator') {
-          assert.equal(
-            events.find((event) => event.action === 'proof.uploaded').bidderProfileId ?? null,
-            null,
-          );
-        }
-      });
-    }
-  },
-);
+      }
+    });
+  }
+});
+
+test('audit projection exposes only typed fields authorized for each event and role', async () => {
+  const base = {
+    id: 'event',
+    tenant_id: 'tenant',
+    auction_id: 'auction',
+    lot_id: 'lot',
+    auction_registration_id: 'registration',
+    bidder_profile_id: 'profile',
+    actor_type: 'staff_user',
+    actor_user_id: 'actor',
+    before_state: null,
+    after_state: null,
+    metadata: null,
+    request_id: 'request',
+    created_at: new Date('2026-01-01T00:00:00Z'),
+  };
+  const rows = [
+    {
+      ...base,
+      action: 'auction.updated',
+      before_state: { status: 'draft', version: 1, note: 'private' },
+      after_state: { status: 'open', version: 2, nested: { status: 'closed' } },
+    },
+    {
+      ...base,
+      action: 'proof.uploaded',
+      after_state: { status: 'uploaded', version: 5, note: 'private' },
+    },
+    { ...base, action: 'bid.accepted', metadata: { amount: 125, freeText: 'private' } },
+    {
+      ...base,
+      action: 'unknown.action',
+      after_state: { status: 'open', version: 5 },
+      metadata: { amount: 125 },
+    },
+  ];
+  const client = { query: async () => ({ rows, rowCount: rows.length }) };
+  const filters = parseStaffAuditEventFilters(new URLSearchParams());
+  for (const role of ['account_owner', 'auction_manager', 'finance_staff', 'support_operator']) {
+    const events = (
+      await listStaffAuditEvents(client, { tenantId: 'tenant', role }, filters)
+    ).auditEvents.map(staffAuditEventJson);
+    assert.deepEqual(events[0].beforeState, { status: 'draft', version: 1 });
+    assert.deepEqual(events[0].afterState, { status: 'open', version: 2 });
+    assert.deepEqual(events[1].afterState, { status: 'uploaded' });
+    assert.equal(events[1].bidderProfileId, role === 'support_operator' ? null : 'profile');
+    assert.equal(events[1].auctionRegistrationId, 'registration');
+    assert.deepEqual(events[2].metadata, role === 'finance_staff' ? null : { amount: 125 });
+    assert.equal(events[2].bidderProfileId, null);
+    assert.equal(events[3].afterState, null);
+    assert.equal(events[3].metadata, null);
+    assert.equal(events[3].auctionRegistrationId, null);
+    assert.equal(events[3].actorUserId, 'actor');
+    assert.equal(JSON.stringify(events).includes('private'), false);
+  }
+});
 
 function assertNoForbiddenTerms(value) {
   const serialized = JSON.stringify(value);
@@ -137,6 +189,26 @@ function assertNoForbiddenTerms(value) {
     assert.equal(serialized.includes(term), false, `staff audit output leaked ${term}`);
   }
 }
+
+test('support audit requests cannot filter by a withheld bidder profile', async () => {
+  let queried = false;
+  const client = {
+    query: async () => {
+      queried = true;
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const filters = parseStaffAuditEventFilters(
+    new URLSearchParams({
+      bidderProfileId: '00000000-0000-4000-8000-000000000001',
+    }),
+  );
+  await assert.rejects(
+    listStaffAuditEvents(client, { tenantId: 'tenant', role: 'support_operator' }, filters),
+    { code: 'staff_audit_forbidden' },
+  );
+  assert.equal(queried, false);
+});
 
 function readJsonLine(stream, processHandle, stderrLines, predicate) {
   return new Promise((resolve, reject) => {
@@ -581,6 +653,19 @@ async function seedTenantFixture(
       requiredActionIndex += 1;
     }
 
+    await insertAuditEvent(client, {
+      action: 'unknown.action',
+      auctionId,
+      auctionRegistrationId,
+      bidderProfileId,
+      createdAt: '2026-01-03T00:00:00.000Z',
+      keyPrefix,
+      lotId,
+      metadata: { unrecognized: 'private unknown event content' },
+      requestId: `${keyPrefix}-unknown`,
+      tenantId,
+    });
+
     await client.query('commit');
 
     return {
@@ -729,6 +814,13 @@ test('staff audit API lists tenant events with filters, pagination, and safe JSO
         'api-staff-audit-unknown-action',
         { authorization: `Bearer ${staffAuditToken}` },
       );
+      const unknownBidderFilter = await requestJson(
+        api.port,
+        'GET',
+        `/staff/tenants/${fixture.tenantAId}/audit-events?action=unknown.action&bidder_profile_id=${fixture.tenantA.bidderProfileId}`,
+        'api-staff-audit-unknown-bidder-filter',
+        { authorization: `Bearer ${staffAuditToken}` },
+      );
       const invalidFilter = await requestJson(
         api.port,
         'GET',
@@ -773,12 +865,14 @@ test('staff audit API lists tenant events with filters, pagination, and safe JSO
         'action',
         'actorLabel',
         'actorType',
+        'actorUserId',
         'afterState',
         'auctionId',
         'auctionRegistrationId',
         'beforeState',
         'bidderProfileId',
         'createdAt',
+        'id',
         'lotId',
         'metadata',
         'reason',
@@ -786,11 +880,9 @@ test('staff audit API lists tenant events with filters, pagination, and safe JSO
         'tenantId',
       ]);
       assert.equal(list.body.auditEvents[0].tenantId, fixture.tenantAId);
-      assert.equal(list.body.auditEvents[0].metadata.nested.safeStatus, 'uploaded');
-      assert.equal('proofDocumentUrl' in list.body.auditEvents[0].metadata.nested, false);
-      assert.equal('rawEvidence' in list.body.auditEvents[0].metadata, false);
-      assert.equal('s3_object_key' in list.body.auditEvents[0].metadata, false);
-      assert.equal('connectionString' in list.body.auditEvents[0].afterState, false);
+      assert.equal(list.body.auditEvents[0].metadata, null);
+      assert.equal(list.body.auditEvents[0].afterState, null);
+      assert.deepEqual(list.body.auditEvents[1].metadata, { amount: 150 });
 
       assert.equal(filtered.statusCode, 200);
       assert.equal(filtered.body.auditEvents.length, 1);
@@ -808,7 +900,12 @@ test('staff audit API lists tenant events with filters, pagination, and safe JSO
         [],
       );
       assert.equal(unknownAction.statusCode, 200);
-      assert.deepEqual(unknownAction.body.auditEvents, []);
+      assert.equal(unknownAction.body.auditEvents.length, 1);
+      assert.equal(unknownAction.body.auditEvents[0].bidderProfileId, null);
+      assert.equal(unknownAction.body.auditEvents[0].auctionRegistrationId, null);
+      assert.equal(unknownAction.body.auditEvents[0].metadata, null);
+      assert.equal(unknownBidderFilter.statusCode, 200);
+      assert.deepEqual(unknownBidderFilter.body.auditEvents, []);
       assert.equal(invalidFilter.statusCode, 400);
       assert.equal(invalidFilter.body.error, 'invalid_staff_audit_filter');
       assert.equal(missingStaffToken.statusCode, 401);
@@ -822,6 +919,7 @@ test('staff audit API lists tenant events with filters, pagination, and safe JSO
         selectedTenantDenied.body,
         requiredActions.body,
         unknownAction.body,
+        unknownBidderFilter.body,
         invalidFilter.body,
       ]);
     } finally {

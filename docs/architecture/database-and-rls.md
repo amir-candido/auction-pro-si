@@ -1140,6 +1140,21 @@ reviews may be performed by the agent under the constitution; record decisions a
 must test nested adversarial values, all roles, unknown events, replay and revocation against the
 replacement before retiring the current protection. This review did not change or verify runtime code.
 
+**Audit list increment, 2026-11-26.** The staff audit list now constructs a positive projection
+instead of recursively returning arbitrary state, reason or metadata. It returns only enumerated
+status/version values and, for permitted bid/close actions and roles, a numeric amount; unknown
+actions receive common fields. Registration identifiers are constrained by action and role, and
+support cannot filter by a withheld bidder profile. Bidder-profile filters cannot reveal whether an
+unknown action belongs to that profile. The response includes event and actor user IDs; the staff
+screen displays the actor ID. Durable audit rows and tenant protections were not changed.
+
+The API audit suite passed on the disposable 001–074 synthetic database, including all four roles,
+nested unexpected text, unknown actions and filter behavior; API and staff TypeScript checks and
+the staff build passed. This is an incremental list projection, not complete authorization or audit
+acceptance: actual replay/revocation side effects, every event's final mapping, exports and other
+retrieval paths, role revocation, and database-side replacement boundaries still require their
+respective tests. Unmapped details are deliberately withheld pending review.
+
 For idempotent bid replay, first freshly authorize the same active user and owned active bidder
 profile and registration, under the reviewed revocation protocol. A revoked or mismatched requester
 receives an authorization denial without the stored payload. An authorized replay returns the

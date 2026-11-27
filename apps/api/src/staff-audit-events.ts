@@ -16,7 +16,7 @@ interface QueryClient {
 
 interface StaffAuditEventRow {
   action: string;
-  actor_label: string | null;
+  actor_user_id: string | null;
   actor_type: string;
   after_state: JsonValue | null;
   auction_id: string | null;
@@ -27,13 +27,14 @@ interface StaffAuditEventRow {
   id: string;
   lot_id: string | null;
   metadata: JsonValue | null;
-  reason: string | null;
   request_id: string | null;
   tenant_id: string;
 }
 
 export interface StaffAuditEvent {
   action: string;
+  actorUserId: string | null;
+  id: string;
   actorLabel: string | null;
   actorType: string;
   afterState: JsonValue | null;
@@ -99,18 +100,55 @@ const allowedAuditRoles = new Set([
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const actionPattern = /^[a-z][a-z0-9_.:-]{0,119}$/;
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
-const unsafeKeyPattern =
-  /(authorization|bearer|bucket|connection|string|contents?|credential|document|evidence|extracted|jwt|key|password|payment_reference|private|raw|s3|secret|token|url)/i;
-const unsafeValuePatterns = [
-  /^Bearer\s+/i,
-  /^postgres(?:ql)?:\/\//i,
-  /^mysql:\/\//i,
-  /^https?:\/\/.*(?:signature|x-amz-|token|expires|proof|private)/i,
-  /-----BEGIN [A-Z ]+PRIVATE KEY-----/,
-  /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/,
-  /(access_key|secret|token|password|connection string|private\/proof|raw-payment-evidence)/i,
-];
-const redacted = '[redacted]';
+const lifecycleActions = new Set([
+  'auction.updated',
+  'auction.published',
+  'auction.opened',
+  'auction.closing',
+  'auction.closed',
+  'lot.updated',
+  'lot.published',
+  'lot.opened',
+  'lot.sold',
+  'lot.passed',
+  'lot.withdrawn',
+]);
+const registrationActions = new Set([
+  'bidder.registered',
+  'bidder.terms_accepted',
+  'bidder.approved',
+  'bidder.rejected',
+  'bidder.blocked',
+  'bidder.unblocked',
+  'limit.changed',
+  'proof.uploaded',
+  'proof.reviewed',
+  'deposit.verified',
+]);
+const bidAmountActions = new Set(['bid.accepted', 'bid.rejected', 'lot.sold', 'lot.passed']);
+const lifecycleStatuses = new Set([
+  'draft',
+  'published',
+  'open',
+  'closing',
+  'closed',
+  'sold',
+  'passed',
+  'withdrawn',
+  'archived',
+]);
+const registrationStatuses = new Set([
+  'pending',
+  'approved',
+  'rejected',
+  'blocked',
+  'unblocked',
+  'uploaded',
+  'verified',
+  'ready',
+  'not_ready',
+  'accepted',
+]);
 
 export function parseStaffAuditEventFilters(query: URLSearchParams): StaffAuditEventFilters {
   const auctionId = query.get('auctionId') || query.get('auction_id');
@@ -159,6 +197,9 @@ export async function listStaffAuditEvents(
   filters: StaffAuditEventFilters,
 ): Promise<StaffAuditEventList> {
   authorizeStaffAuditRole(tenantContext);
+  if (tenantContext.role === 'support_operator' && filters.bidderProfileId) {
+    throw new StaffAuditEventForbiddenError();
+  }
 
   const filtersMatchTenant = await tenantFiltersExist(client, tenantContext, filters);
 
@@ -183,11 +224,10 @@ export async function listStaffAuditEvents(
       bidder_profile_id::text,
       auction_registration_id::text,
       actor_type,
-      actor_label,
+      actor_user_id::text,
       action,
       before_state,
       after_state,
-      reason,
       metadata,
       request_id,
       created_at
@@ -195,7 +235,7 @@ export async function listStaffAuditEvents(
     where tenant_id = $1
       and ($2::uuid is null or auction_id = $2)
       and ($3::uuid is null or lot_id = $3)
-      and ($4::uuid is null or bidder_profile_id = $4)
+      and ($4::uuid is null or (action = any($11::text[]) and bidder_profile_id = $4))
       and ($5::text is null or action = $5)
       and ($6::timestamptz is null or created_at >= $6)
       and (
@@ -222,12 +262,13 @@ export async function listStaffAuditEvents(
       filters.dateToExclusive,
       filters.limit + 1,
       filters.offset,
+      [...registrationActions],
     ],
   );
   const rows = result.rows.slice(0, filters.limit);
 
   return {
-    auditEvents: rows.map(rowToStaffAuditEvent),
+    auditEvents: rows.map((row) => rowToStaffAuditEvent(row, tenantContext.role)),
     pagination: {
       limit: filters.limit,
       nextOffset: result.rows.length > filters.limit ? filters.offset + filters.limit : null,
@@ -258,6 +299,8 @@ export function staffAuditEventErrorResponse(
 
 export function staffAuditEventJson(event: StaffAuditEvent): JsonObject {
   return {
+    id: event.id,
+    actorUserId: event.actorUserId,
     tenantId: event.tenantId,
     auctionId: event.auctionId,
     lotId: event.lotId,
@@ -319,53 +362,57 @@ async function tenantFilterExists(
   return result.rowCount === 1;
 }
 
-function rowToStaffAuditEvent(row: StaffAuditEventRow): StaffAuditEvent {
+function rowToStaffAuditEvent(
+  row: StaffAuditEventRow,
+  role: StaffTenantContext['role'],
+): StaffAuditEvent {
+  const isRegistration = registrationActions.has(row.action);
+  const mayReadBidder = isRegistration && role !== 'support_operator';
+  const mayReadAmount = bidAmountActions.has(row.action) && role !== 'finance_staff';
+  const amount = mayReadAmount ? safeAmount(row.metadata) : null;
+  const exposeState = lifecycleActions.has(row.action) || isRegistration;
   return {
+    id: row.id,
     action: row.action,
-    actorLabel: row.actor_label,
+    actorUserId: row.actor_user_id,
+    actorLabel: null,
     actorType: row.actor_type,
-    afterState: scrubJsonValue(row.after_state),
+    afterState: exposeState ? safeState(row.after_state, lifecycleActions.has(row.action)) : null,
     auctionId: row.auction_id,
-    auctionRegistrationId: row.auction_registration_id,
-    beforeState: scrubJsonValue(row.before_state),
-    bidderProfileId: row.bidder_profile_id,
+    auctionRegistrationId: isRegistration ? row.auction_registration_id : null,
+    beforeState: exposeState ? safeState(row.before_state, lifecycleActions.has(row.action)) : null,
+    bidderProfileId: mayReadBidder ? row.bidder_profile_id : null,
     createdAt: row.created_at.toISOString(),
     lotId: row.lot_id,
-    metadata: scrubJsonValue(row.metadata),
-    reason: row.reason,
+    metadata: amount === null ? null : { amount },
+    reason: null,
     requestId: row.request_id,
     tenantId: row.tenant_id,
   };
 }
 
-function scrubJsonValue(value: JsonValue | null): JsonValue | null {
-  if (value === null || typeof value === 'number' || typeof value === 'boolean') {
-    return value;
+function safeState(value: JsonValue | null, allowVersion: boolean): JsonObject | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const result: JsonObject = {};
+  const allowedStatuses = allowVersion ? lifecycleStatuses : registrationStatuses;
+  if (typeof value.status === 'string' && allowedStatuses.has(value.status))
+    result.status = value.status;
+  if (
+    allowVersion &&
+    typeof value.version === 'number' &&
+    Number.isSafeInteger(value.version) &&
+    value.version >= 0
+  ) {
+    result.version = value.version;
   }
-
-  if (typeof value === 'string') {
-    return unsafeString(value) ? redacted : value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => scrubJsonValue(item));
-  }
-
-  const scrubbed: JsonObject = {};
-
-  for (const [key, item] of Object.entries(value)) {
-    if (unsafeKeyPattern.test(key)) {
-      continue;
-    }
-
-    scrubbed[key] = scrubJsonValue(item);
-  }
-
-  return scrubbed;
+  return Object.keys(result).length ? result : null;
 }
 
-function unsafeString(value: string): boolean {
-  return unsafeValuePatterns.some((pattern) => pattern.test(value));
+function safeAmount(value: JsonValue | null): number | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return typeof value.amount === 'number' && Number.isFinite(value.amount) && value.amount >= 0
+    ? value.amount
+    : null;
 }
 
 function normalizeDateFilter(

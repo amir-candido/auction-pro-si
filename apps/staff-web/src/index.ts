@@ -579,6 +579,7 @@ export interface StaffAuditFilters {
 
 export interface StaffAuditEvent {
   action: string;
+  actorUserId?: string | null;
   actorLabel: string | null;
   actorType: string;
   afterState: JsonValue | null;
@@ -4687,7 +4688,7 @@ function renderStaffAuditRow(event: StaffAuditEvent): string {
     `<tr data-staff-audit-row data-action="${escapeHtml(event.action)}">`,
     `<td>${escapeHtml(event.createdAt)}</td>`,
     `<td>${escapeHtml(event.action)}</td>`,
-    `<td>${escapeHtml([event.actorType, event.actorLabel].filter(Boolean).join(' '))}</td>`,
+    `<td>${escapeHtml([event.actorType, event.actorUserId || event.actorLabel].filter(Boolean).join(' '))}</td>`,
     `<td>${escapeHtml(event.tenantId)}</td>`,
     `<td>${escapeHtml(event.auctionId || '')}</td>`,
     `<td>${escapeHtml(event.lotId || '')}</td>`,
@@ -5873,6 +5874,7 @@ function parseStaffAuditEvent(value: unknown): StaffAuditEvent {
   return {
     action: value.action,
     actorLabel: value.actorLabel,
+    actorUserId: typeof value.actorUserId === 'string' ? value.actorUserId : null,
     actorType: value.actorType,
     afterState: parseJsonValue(value.afterState),
     auctionId: value.auctionId,
