@@ -4030,6 +4030,64 @@ test('candidate revocation gate orders in-flight and subsequent synthetic transa
   });
 });
 
+test('candidate gate lets an in-flight bid finish before revocation', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (revoker) => {
+    const fixture = (await createFixture(revoker)).tenantA;
+    await withClient(connectionStringFor('DATABASE_URL'), async (bidder) => {
+      await bidder.query('begin');
+      await revoker.query('begin');
+      let pending;
+      try {
+        await bidder.query("set local statement_timeout = '8s'");
+        await revoker.query("set local statement_timeout = '8s'");
+        await setLocalTenantContext(bidder, {
+          actorType: 'bidder', actorUserId: fixture.bidderUserId,
+          tenantId: fixture.tenantId, requestId: 'gate-inflight-bid',
+        });
+        await bidder.query('select pg_advisory_xact_lock_shared(31000, 1)');
+        const bid = await placeBid(bidder, fixture, { idempotencyKey: 'gate-inflight-bid' });
+        assert.equal(bid.status, 'accepted');
+        const pid = (await revoker.query('select pg_backend_pid() as pid')).rows[0].pid;
+        pending = (async () => {
+          await revoker.query('select pg_advisory_xact_lock(31000, 1)');
+          await revoker.query("update users set status = 'suspended' where id = $1", [fixture.bidderUserId]);
+          await revoker.query('commit');
+        })();
+        pending.catch(() => {});
+        let blocked = false;
+        for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+          blocked = (await bidder.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+          if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(blocked, true, 'revocation must wait for the in-flight bid');
+        await bidder.query('commit');
+        await pending;
+        const replay = await withTransaction(bidder, {
+          actorType: 'bidder', actorUserId: fixture.bidderUserId,
+          tenantId: fixture.tenantId, requestId: 'gate-inflight-replay',
+        }, async () => {
+          await bidder.query('select pg_advisory_xact_lock_shared(31000, 1)');
+          return placeBid(bidder, fixture, { idempotencyKey: 'gate-inflight-bid' });
+        });
+        assert.equal(replay.status, 'rejected');
+        assert.equal(replay.reason, 'BIDDER_ACCOUNT_NOT_ACTIVE');
+        await withTransaction(revoker, {
+          actorType: 'system', tenantId: fixture.tenantId, requestId: 'gate-inflight-read',
+        }, async () => {
+          const state = await readBidState(revoker, fixture);
+          assert.equal(state.bid_count, 1);
+          assert.equal(state.idempotency_count, 1);
+          assert.equal(state.idempotency_result_status, 'accepted');
+        });
+      } finally {
+        await bidder.query('rollback').catch(() => {});
+        if (pending) await pending.catch(() => {});
+        await revoker.query('rollback').catch(() => {});
+      }
+    });
+  });
+});
+
 test('candidate gate lets committed revocation precede a waiting bid', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (revoker) => {
     const fixture = (await createFixture(revoker)).tenantA;
