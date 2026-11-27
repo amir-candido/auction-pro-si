@@ -4030,6 +4030,52 @@ test('candidate revocation gate orders in-flight and subsequent synthetic transa
   });
 });
 
+test('candidate gate lets committed revocation precede a waiting bid', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (revoker) => {
+    const fixture = (await createFixture(revoker)).tenantA;
+    await withClient(connectionStringFor('DATABASE_URL'), async (bidder) => {
+      await revoker.query('begin');
+      let pending;
+      try {
+        await revoker.query("set local statement_timeout = '8s'");
+        await revoker.query('select pg_advisory_xact_lock(31000, 1)');
+        await revoker.query("update users set status = 'suspended' where id = $1", [fixture.bidderUserId]);
+        const pid = (await bidder.query('select pg_backend_pid() as pid')).rows[0].pid;
+        pending = withTransaction(bidder, {
+          actorType: 'bidder', actorUserId: fixture.bidderUserId,
+          tenantId: fixture.tenantId, requestId: 'gate-revoked-bid',
+        }, async () => {
+          await bidder.query("set local statement_timeout = '8s'");
+          await bidder.query('select pg_advisory_xact_lock_shared(31000, 1)');
+          return placeBid(bidder, fixture, { idempotencyKey: 'gate-revoked-bid' });
+        });
+        pending.catch(() => {});
+        let blocked = false;
+        for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+          blocked = (await revoker.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+          if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(blocked, true, 'bid must wait for revocation to finish');
+        await revoker.query('commit');
+        const result = await pending;
+        assert.equal(result.status, 'rejected');
+        assert.equal(result.reason, 'BIDDER_ACCOUNT_NOT_ACTIVE');
+        await withTransaction(revoker, {
+          actorType: 'system', tenantId: fixture.tenantId, requestId: 'gate-revoked-read',
+        }, async () => {
+          const state = await readBidState(revoker, fixture);
+          assert.equal(state.bid_count, 0);
+          assert.equal(state.idempotency_count, 0);
+          assert.equal(state.lot_bid_count, 0);
+        });
+      } finally {
+        await revoker.query('rollback').catch(() => {});
+        if (pending) await pending.catch(() => {});
+      }
+    });
+  });
+});
+
 test('place_bid same-lot concurrent same amount leaves one leader and rejects against updated bid', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
     const fixture = await createFixture(migrator);
