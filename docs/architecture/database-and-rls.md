@@ -1402,6 +1402,15 @@ not experimentally reproduced deadlocks. Foreign keys, triggers, proxy rows, sta
 revocation paths must be included before asserting a complete graph. The effective use of `now()`
 does not satisfy the agreed post-lock wall-clock decision rule; no replacement is implemented.
 
+**Synthetic deadline barrier, 2026-11-26 (agent observation).** On a new disposable PostgreSQL 16
+cluster with migrations 001–074 and synthetic data, `bid waiting on a lot past its deadline is
+rejected` in `packages/db/tests/place-bid-function.test.js` confirmed the bidder was blocked by a
+held lot lock before the scheduled deadline. The lock was released after the database clock passed
+that deadline; the current function returned `accepted`, whereas the required result is
+`LOT_CLOSED`. The case is marked TODO because the replacement is not implemented. This reproduces
+the stale-decision-time defect for this schedule; it does not establish the full lock graph or
+cover close or revocation. Do not treat the TODO result as a passing safeguard.
+
 The authorization decisions above are the implementation baseline: action-specific positive audit
 allowlists, role-specific staff projections, fresh authorization before stored bid replay, and
 serialized mutating authorization against revocation. They do not authorize raw arbitrary SQL under
