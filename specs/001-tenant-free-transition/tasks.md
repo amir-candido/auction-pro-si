@@ -4,6 +4,20 @@
 
 **Safeguards**: Preserve existing tenant controls until replacements are reviewed, implemented and tested. This task list does not authorize conversion or deletion of an existing database, use of real client data, production changes, or agent-operated deployed AWS verification. The agent may review and make bounded decisions autonomously under the constitution. Record review authorship and evidence; do not claim human approval or bypass an explicit stop condition.
 
+## Known regression issues
+
+These statuses describe fixes, independently of the checkboxes for writing tests or researching a design. An observed issue remains open until its actual replacement passes an ordinary regression test. Record the fix commit, test command and outcome here when verified, including limitations. Adapt the staff model to exercise a real protected mutation before treating it as verified.
+
+| Issue and regression test | Status and evidence | Fix / verification |
+| --- | --- | --- |
+| Bid accepted after a deadline wait — `bid waiting on a lot past its deadline is rejected` ([test](../../packages/db/tests/place-bid-function.test.js)) | Observed on source; candidate protocol under review, no fix verified (T008, T009, T026). | Open; TODO. |
+| Bid accepted after suspension — `bid waiting on a lot observes a committed user revocation` ([test](../../packages/db/tests/place-bid-function.test.js)) | Observed on source; test-only gate is not the application replacement (T008, T009, T026). | Open; TODO. |
+| Batch and direct close deadlock — `batch and direct close do not deadlock when an auction is locked first` ([test](../../packages/db/tests/lot-closing-functions.test.js)) | Observed on source; candidate protocol under review (T008, T009, T027). | Open; TODO. |
+| Close uses stale time after waiting for bid — `close waiting on a pre-deadline bid rechecks the deadline and winner` ([test](../../packages/db/tests/place-bid-function.test.js)) | Observed on source with soft close disabled (T025, T027). | Open; TODO. |
+| Staff suspension during authorization — `staff revocation waits after the modeled mutation authorization point` ([test](../../apps/api/tests/staff-tenant-context.test.ts)) | Synthetic model observed; no business mutation exercised (T016, T020). | Open; TODO; adapt to actual protected decision. |
+
+Run `npm run transition:regression-check` as a separate readiness gate. It fails while these named tests are TODO, skipped, missing, renamed or duplicated; update its tracked name when an equivalent test is intentionally replaced. It checks markers and presence only, not whether tests pass or the feature is ready. Run the applicable database and API suites on a disposable synthetic setup and record their results separately. Routine test commands remain unchanged.
+
 ## Phase 1: Setup
 
 - [x] T001 Record the synthetic PostgreSQL baseline, permitted scope and how to run the existing role verifier in `docs/architecture/database-and-rls.md`; do not modify any existing database without authorization. Documentation review only; no database accessed or modified.
