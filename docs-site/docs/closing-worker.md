@@ -23,8 +23,8 @@ These arrows describe responsibilities, not an approved lock order. The selectio
 
 **Implemented:** `apps/api/src/close-worker.ts` calls `close_due_lots` once per invocation and reports a summary. Migration `046_close_due_lots_overdue_open_count.sql` defines a batch function that iterates due lots with exception handling. The contract explicitly says exception handling inside one transaction does not independently commit each lot. Existing batch behavior therefore must not be presented as the agreed one-lot-per-transaction implementation. The current handler and legacy wakeups do not prove a reviewed non-Lambda scheduler or SSE delivery.
 
-Read the stubbed success test in `apps/api/tests/close-worker.test.ts`: it asserts one SQL call with a limit and request ID and checks summary logs. It does not execute PostgreSQL or demonstrate independent commits, scheduled operation or bid/close concurrency. Database tests in `packages/db/tests/lot-closing-functions.test.js` provide different evidence; check the roadmap for recorded runs and remaining work.
+Read the stubbed success test in `apps/api/tests/close-worker.test.ts`: it asserts one SQL call with a limit and request ID and checks summary logs. It does not execute PostgreSQL or demonstrate independent commits, scheduled operation or bid/close concurrency. Database tests in `packages/db/tests/lot-closing-functions.test.js` provide different evidence; check the active feature and historical evidence for recorded runs and remaining work.
 
 **Check:** if a later candidate fails, does an exception block alone prove earlier candidates committed? No. Commit boundaries determine that. **If the email worker is down, should the lot return to open?** No; its committed outcome remains, and the delivery backlog needs attention.
 
-Checked against the working tree, `docs/architecture/lot-closing.md` section 6 and the roadmap on 2026-11-17. Human correctness review and release acceptance remain open.
+Checked against the working tree, `docs/architecture/lot-closing.md` section 6 and the active feature and historical evidence on 2026-11-17. Human correctness review and release acceptance remain open.

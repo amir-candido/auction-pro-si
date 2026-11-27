@@ -19,8 +19,8 @@ This is a recovery model, not a tested runbook. A complete rehearsal must includ
 
 ## Synthetic investigation
 
-Read `docs/Architecture.md` under “Recovery and operations” and the roadmap's first-release checks C15 and C16. Write down (1) the last confirmed recoverable point, (2) which auction decisions might need reconciliation, (3) who can authorize resumption, and (4) what evidence would show the restored roles and policies work. For this exercise all answers are hypothetical; do not execute restore commands or use client data.
+Read `docs/Architecture.md` under “Recovery and operations” and the release-readiness checks C15 and C16. Write down (1) the last confirmed recoverable point, (2) which auction decisions might need reconciliation, (3) who can authorize resumption, and (4) what evidence would show the restored roles and policies work. For this exercise all answers are hypothetical; do not execute restore commands or use client data.
 
 **Check:** a backup job reports success. Has recovery been proved? No. A restore rehearsal must validate the backup, WAL chain and operational checks. **Does restarting the application restore a lost volume?** No.
 
-Checked against the architecture and roadmap on 2026-11-17. No backup, restore, recovery target or real auction has been verified by this lesson.
+Checked against the architecture and feature artifacts on 2026-11-17. No backup, restore, recovery target or real auction has been verified by this lesson.

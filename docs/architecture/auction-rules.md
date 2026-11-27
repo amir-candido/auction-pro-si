@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../specs/001-tenant-free-transition/spec.md)
 
 # AuctionPro Native Auction Engine Rules
 
@@ -443,7 +443,7 @@ Rules:
 
 #### 5.9 Bid idempotency record
 
-A bid idempotency record supports deduplication and result replay; its retention is unresolved.
+A bid idempotency record supports deduplication and result replay. The product owner decided on 2026-11-26 to retain committed request identifiers, request comparison data and original results permanently, without expiry or routine cleanup.
 
 Canonical bid idempotency boundary:
 
@@ -459,8 +459,8 @@ Rules:
 - the same idempotency key for the same boundary must not create more than one accepted bid;
 - the same key reused with a materially different request must be rejected;
 - idempotency records are not the audit trail;
-- expiry and late-retry behavior require [review](bid-transaction.md#idempotency-retention-and-late-retries) before cleanup;
-- accepted bids, retained bid attempts, and audit events must not be deleted during idempotency cleanup.
+- permanently retained results remain subject to current authorization and [late-retry verification](bid-transaction.md#idempotency-retention-and-late-retries);
+- exceptional deletion or retention obligations require explicit resolution, not routine expiry.
 
 ---
 
@@ -1259,6 +1259,21 @@ new effective close time: 2:01 PM
 #### 17.2 product configuration
 
 For the product, soft-close settings are configured at auction level and apply to all lots in the auction.
+The first release must offer the auctioneer a choice of both closing modes before bidding opens:
+
+- **Close together:** a qualifying bid extends the shared deadline for all open lots governed by it.
+- **Close separately:** a qualifying bid extends only the deadline of the lot receiving the bid;
+  other lots retain their own deadlines.
+
+This product direction was decided on 2026-11-25. Both modes are first-release requirements,
+not claims of implementation or acceptance. The detailed interaction of auction and lot deadlines,
+configuration changes, extension limits and exceptional intervention remains subject to domain and
+database review. The auctioneer and bidders must be able to see the selected rule and applicable
+current deadlines; the detailed presentation and change restrictions require review.
+
+The first release also requires staggered scheduling of lot closing, as decided on 2026-11-26.
+Its schedule, interaction with both soft-close modes, visibility, changes and operational limits
+remain to be specified and reviewed; this decision does not establish implementation or acceptance.
 
 Settings:
 
@@ -1282,7 +1297,7 @@ Settings:
 
 If a maximum extension count is configured:
 
-- the lot must not extend beyond that count;
+- the applicable shared or individual deadline must not extend beyond its configured count;
 - staff and bidder UI should show closing behavior clearly;
 - bids may still be accepted before close if they otherwise meet the rules, but no further extension occurs once the cap is reached.
 

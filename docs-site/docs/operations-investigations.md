@@ -16,7 +16,7 @@ sidebar_position: 11
 
 For each case write down the time, synthetic identifiers, version, observed result, expected result and next safe check. Avoid copying tokens, payment evidence or private URLs. Preserve the original evidence and avoid changing a real auction to test a hypothesis.
 
-**Agreed direction:** operators need visible worker and backlog failures, independent PostgreSQL-aware backups and WAL, and rehearsed restore. **Open:** alert routing, owners, recovery targets, detailed permissions and restore evidence. See `docs/Architecture.md`, `docs/architecture/lot-closing.md` section 6 and roadmap milestones 3–4. An instance restart is not a restore test.
+**Agreed direction:** operators need visible worker and backlog failures, independent PostgreSQL-aware backups and WAL, and rehearsed restore. **Open:** alert routing, owners, recovery targets, detailed permissions and restore evidence. See `docs/Architecture.md`, `docs/architecture/lot-closing.md` section 6 and release-readiness reference. An instance restart is not a restore test.
 
 **Check:** a message provider accepts a send request. Has the recipient received it? Not necessarily. A failed notification also must not undo the already committed auction decision.
 

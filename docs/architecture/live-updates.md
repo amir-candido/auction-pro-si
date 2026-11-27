@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../specs/001-tenant-free-transition/spec.md)
 
 # Architecture: SSE live-update design for review
 
@@ -9,6 +9,24 @@ review and verification.
 The user selected SSE and removed periodic polling as a fallback. Existing polling and WebSocket
 code is legacy and awaits replacement. Use synthetic data and obtain the required authorization
 before deployment or real client data use.
+
+### Accepted product direction — 2026-11-25
+
+The product owner approved authenticated live connections using the staff or bidder session,
+server-side audience checks and ending access on credential expiry or revocation. Show “Live” only
+when recent ordered delivery evidence has been reconciled with the authoritative snapshot. Start
+testing with a two-second checkpoint interval and eight-second evidence expiry; these are initial
+test targets, not measured guarantees or an approved end-to-end latency bound. Technical review
+must define and measure the complete commit-to-display and failure-detection bounds.
+
+If freshness cannot be established, prominently mark the last displayed information potentially
+stale and disable bidding. Reconnect automatically with backoff, offer manual retry and restore
+bidding only after a fresh snapshot and renewed evidence. Apply the same recovery after a tab
+resumes; do not add periodic polling. The server remains authoritative for bid validity and
+deadlines even while the display is live. Test delivery failures, missed or delayed updates,
+sleeping tabs, slow devices, authorization expiry and revocation, restarts, reconnects and
+representative load; alert operators to unhealthy delivery. The detailed proof protocol, its
+implementation and release acceptance remain open.
 
 ### Reviewable implementation proposal
 
@@ -33,8 +51,8 @@ contract requires technical review, implementation and release acceptance:
   during a read, refresh again as needed. Define how stale snapshot responses are discarded.
 - Set and verify an end-to-end freshness bound, accounting for commit-to-dispatch lag, buffering,
   checkpoint age, browser delivery and snapshot completion. An old buffered checkpoint must not
-  renew confidence. A two-second checkpoint interval and eight-second expiry are starting points
-  for evaluation; target approval and measurement remain open. “Live” means caught up through a
+  renew confidence. The approved initial test targets are a two-second checkpoint interval and
+  eight-second expiry; end-to-end bound selection and measurement remain open. “Live” means caught up through a
   recent checkpoint within the agreed bound.
 - On expired evidence, detected gaps, failed refresh or unhealthy delivery, show potentially stale
   information, offer retry and disable bidding until freshness is restored. Reconnect, tab resume

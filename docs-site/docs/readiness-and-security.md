@@ -8,7 +8,7 @@ sidebar_position: 8
 
 Maya signs in. Her identity identifies a person; a bidder profile relates that person to the installation, and an auction registration relates the profile to this auction. The current profile is tenant-scoped; the target has no tenant model. These records are not interchangeable. The readiness decision also depends on auction rules and the registration's terms, approval, deposit or proof state, restrictions and winning-lot limit. Staff review may change readiness; a successful login alone does not.
 
-**Implemented:** `apps/api/src/bidder-auth.ts`, `auction-registration.ts` and `bidder-readiness.ts` are entry points for investigating these separate responsibilities. Read their callers and `packages/db/tests/readiness-recalculation.test.js` to see the specific conditions tested. **Verified:** the roadmap links focused local synthetic identity evidence; it does not establish production session security or a complete bidder journey.
+**Implemented:** `apps/api/src/bidder-auth.ts`, `auction-registration.ts` and `bidder-readiness.ts` are entry points for investigating these separate responsibilities. Read their callers and `packages/db/tests/readiness-recalculation.test.js` to see the specific conditions tested. **Verified:** historical evidence links focused local synthetic identity evidence; it does not establish production session security or a complete bidder journey.
 
 ## A threat scenario
 
@@ -22,4 +22,4 @@ Proof can contain payment evidence. **Agreed direction:** private storage, limit
 
 **Does knowing a proof object's path grant access?** No. The intended access flow requires authorization; inspect the implementation and tests rather than treating an opaque path as security.
 
-Checked against the working tree on 2026-11-17. See `docs/architecture/database-and-rls.md`, `docs/architecture/auction-rules.md` and the roadmap for governing details and open checks.
+Checked against the working tree on 2026-11-17. See `docs/architecture/database-and-rls.md`, `docs/architecture/auction-rules.md` and the active feature and historical evidence for governing details and open checks.

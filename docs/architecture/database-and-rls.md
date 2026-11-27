@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../specs/001-tenant-free-transition/spec.md)
 
 # AuctionPro Database Schema and RLS Design
 
@@ -98,6 +98,8 @@ integrity and worker/request privilege separation against the effective schema. 
 database role and mutable context are not themselves proof of an authenticated end user.
 
 #### Data transition design in progress
+
+**Scope update (2026-11-25):** The product owner confirmed the project has never been in production and existing development data need not be retained. The historical preservation, populated-upgrade and cutover proposals in this document are not requirements for the active transition. Build and verify fresh installations; do not treat this decision as execution of a destructive operation. Future operational backup and recovery remain separate requirements.
 
 This is a proposed transition, not an executable migration or evidence of a safe upgrade. The
 complete effective policy, grant and function dependency audit remains open. Preserve existing
@@ -878,9 +880,18 @@ design and review before cutover. Lock ordering for bid revocation, exact staff 
 the source-version catalog/caller manifest remain unresolved implementation inputs; do not infer
 that this proposal has passed authorization or transition tests.
 
-#### Proposed staff projections and revocation decision points
+#### Accepted access direction and proposed detailed projections
 
-For implementation planning, use the following minimum projections. O, M, F and S denote the
+On 2026-11-25 the product owner accepted the access direction recorded in the
+[feature specification](../../specs/001-tenant-free-transition/spec.md#accepted-access-direction).
+Individual active identities and job-based permissions govern private access; bidders are limited
+to their own permitted records, proof access is restricted and audited, and workers have narrow
+job-specific access. Revocation prevents subsequent requests, subject to the documented treatment
+of in-flight work and already-issued links. Application and database enforcement and tests are
+required before existing controls are retired. This product decision does not approve an exact
+permission matrix, link lifetime, database mechanism or completed security review.
+
+For implementation planning, use the following proposed minimum projections. O, M, F and S denote the
 four staff roles above. All require current active staff access; identifiers in these projections
 are still private and must not be available to public or bidder roles. These are bounded design
 choices, subject to the checks below, not a claim about current enforcement.
@@ -905,8 +916,8 @@ bidder profile with the corresponding revocation; re-read authorization under th
 make the business decision with its resource locks held. If revocation commits first, the new
 operation is denied. If the operation obtains its authorization decision locks first, revocation
 waits until it commits or rolls back; a completed action is not undone. Revocation paths must use
-the same serialization protocol. A read checks access in its transaction or statement snapshot;
-an already-running read may finish after revocation commits, but a later request must fail. An
+the same serialization protocol. An already-running authorized read may finish after revocation
+commits, but a later request must check access and fail. An
 already-issued signed URL remains usable until its own expiry or separate storage revocation.
 
 For bids this is a **candidate protocol**, not a final lock order: preserve the registration advisory
@@ -945,6 +956,13 @@ two invoice snapshot signatures and PUBLIC-executable increment and outbid trigg
 also confirmed PUBLIC execution of the invoker trigger `refresh_edit_version()`. This is a fresh
 empty synthetic schema, not a rehearsal of data preservation or proof of the complete caller,
 table/column, inherited-privilege and policy manifest. The verifier's pass is not that manifest.
+
+The product owner accepted the audit and information-exposure direction on 2026-11-25; see the
+[feature specification](../../specs/001-tenant-free-transition/spec.md#accepted-audit-and-information-exposure-direction).
+That decision accepts role-appropriate views, preservation and protection of audit history, safe
+bid retries, and controlled recording of security-relevant denials. It does not approve each event's
+fields, denial categories or audience, retention, an exceptional correction/deletion process, or the
+required security review and verification.
 
 For the target audit list, use a positive action-specific allowlist, applied before serialization
 for every role. Common fields are event ID, timestamp, action, actor type and actor user ID,
@@ -1022,6 +1040,124 @@ The application may cache, project, export, or broadcast auction state. Those ar
 
 The bid engine and lot close engine must be recoverable from stored records, not from worker or API process memory, browser state, CloudWatch logs, SQS messages, Redis, or SSE events.
 
+#### Assessment of external PostgreSQL feedback
+
+The user supplied an expert review of the 001–074 synthetic baseline; reviewer identity, review date,
+methods and inspected evidence were not supplied. Treat it as substantive feedback, not a named
+approval of a replacement. This assessment updates the earlier handoff; replacement controls,
+barrier tests and restoration remain unimplemented and unverified.
+
+**Blocking transaction findings.** The catalog establishes conflicting acquisition orders: bid
+holds registration advisory then lot and can subsequently update auction; direct close holds auction
+then lot and later requests the winner advisory lock. The batch also holds a selected lot before
+calling the auction-locking close wrapper. These inversions are a source-level design defect capable
+of deadlock under the documented schedules, although actual blocking and a deadlock have not been
+reproduced. The current bid/close/batch composition is not an acceptable target for implementation;
+retry is a recovery measure, not a substitute for correcting the graph. Review all relevant explicit
+and implicit locks, modes and upgrades; the graph must include staff, revocation, proxy and outbox
+paths, triggers, foreign keys and lock identity. Add declared lock and authorization-boundary
+sequences to the independently specified manifest and check each path's ordered subset against a
+canonical **partial order**, including dynamic and conditional paths. A lexical check cannot prove
+completeness; supplement review with barrier-controlled tests.
+
+The auction-wide transaction advisory root is now the agreed correctness-first direction for both
+closing modes; see the [bid](bid-transaction.md#agreed-auction-lock-direction) and
+[close](lot-closing.md#close-timing-and-shared-lock-review) contracts. The complete protocol is not
+yet approved, implemented or verified. It
+serializes all transactions taking that exclusive key, and only prevents a cycle if every competing
+path takes the same conflicting key before any other shared lock. A per-lot key does not serialize
+two lots competing for the same registration's limit, or a global user revocation by itself. An
+auction root does not serialize a user-wide revocation unless that revocation participates in a
+well-defined shared lock protocol. The proposed example's different row orders are safe only if a
+common exclusive root actually covers every conflicting operation and cannot be bypassed. Preserve
+the required registration advisory lock unless the governing rule is reviewed and changed. Choose
+and human-review key namespaces, acquisition order, cross-auction revocation, fairness and contention;
+measure auction-wide contention under representative load. An auction-row-first alternative must also
+respect that advisory-lock requirement.
+
+Do not retain `close_due_lots` as a lot-locking batch that then enters the existing auction-locking
+wrapper. A narrow non-locking candidate selector followed by a single-lot transaction that takes the
+reviewed locks and rechecks due status is a candidate; overlapping workers may discover the same
+candidate, so prove progress, fairness and exactly one committed outcome. A separate durable claim
+with token and lease is an alternative only if justified and separately designed, including crashes,
+expiry and fencing. The expert's suggestion to store a lot `closing` processing state conflicts
+with the existing derived `finalizing` contract; do not introduce it or a new claim table as part of
+this review. `SKIP LOCKED` is not inherently unsafe, but cannot repair an inverted downstream graph.
+Partition-movement errors are not an established current issue; review them only if partitioning is
+introduced. See PostgreSQL's [explicit locking guidance](https://www.postgresql.org/docs/16/explicit-locking.html).
+
+**Isolation, timing and retries.** Use `READ COMMITTED` as the proposed review baseline, not a claim
+about a verified replacement. After acquiring the corresponding locks, read or re-read current lot,
+leader, registration counts, eligibility and governing auction/deadline state; do not rely on values
+cached before waits or on unrelated unlocked rows staying stable across statements. Capture one
+`clock_timestamp()` after all required decision locks and current deadline reads. Time-dependent
+index predicates or generated values are not a deadline enforcement mechanism; index stored deadlines
+for candidate discovery and recheck time under locks. Higher isolation would require a revised snapshot
+and retry analysis. For `40P01` deadlock and `40001` serialization failures, roll back and retry the
+whole transaction only when safe, bounded and observable, with fresh authorization and decision time;
+distinguish `55P03` lock timeout and `57014` statement cancellation and set an explicit policy.
+Existing functions also raise `40001` for application-defined conditions, so inspect the originating
+operation rather than assuming every such code is an automatic retry. Handle uncertain commits through
+idempotency, not blind replay. Current bid routing retries `40001` and `40P01` once after rollback;
+this observation does not establish the proposed contract. See [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html).
+
+**Definer and privilege gates.** Every replacement application `SECURITY DEFINER` function requires a
+reviewed no-login owner with only necessary privileges, a pinned trusted search path with `pg_temp`
+last, and no effective PUBLIC execute unless an explicit security-reviewed exception is documented.
+Create or replace and set its intended ACL in one transaction as the correct owner; audit existing
+functions without changing legacy controls prematurely. Review schema CREATE rights, schema-qualified
+objects, types/operators, RLS and nested invoker/definer identities. Establish global function default
+privileges for **each actual creating role**, including `SET ROLE` cases, and compare `pg_default_acl`
+as well as explicit ACLs. Per-schema default revokes cannot undo a global PUBLIC grant. Check named
+roles with effective-privilege functions, recursively assess membership and PostgreSQL 16 SET/INHERIT
+options, and inspect PUBLIC grants via expanded ACLs and default ACLs; PUBLIC is a pseudo-role, not an
+ordinary login to assume exists as an argument to `has_function_privilege`. Expand effective column
+and table privileges separately. Reject unclassified functions, policies, callers and privilege
+changes; retain an independently reviewed expected manifest and compare it with generated observed
+catalog state, rather than automatically accepting generated rights as the baseline. Static body
+analysis cannot prove dynamic SQL or nested authorization, so test both allowed and denied paths.
+Sources: [safe SECURITY DEFINER functions](https://www.postgresql.org/docs/16/sql-createfunction.html)
+and [default privileges](https://www.postgresql.org/docs/16/sql-alterdefaultprivileges.html).
+
+For each mutating entry, the manifest must identify the concrete user/access/profile/registration
+lock objects and corresponding revocation paths, not merely an abstract decision point. Disposition
+`fail_settlement_job` and `purge_settlement_jobs` individually: retain with a named caller and tested
+role, or retire/restrict through a reviewed compatible change after checking external consumers and
+historical data. Once authorized purpose-specific email paths replace every caller, remove app access
+to generic enqueue and prove arbitrary recipient/template/payload denial; do not revoke early.
+
+**Pool and maintenance gates.** The current API uses `pg.Pool` and releases connections; no pool
+reset policy was established by this source check. `SET LOCAL` resets on transaction end but does not
+remove session state. Prohibit session-level authorization state and session advisory locks by design;
+test for leaked settings, role, temp objects and locks after commit, rollback, caught errors and
+connection reuse. If the reviewed threat model requires a full physical-session reset, `DISCARD ALL`
+or destroying the connection are candidates: `DISCARD ALL` runs outside transactions and clears
+prepared statements and other session resources, so verify actual pooler mode, driver compatibility,
+reset execution and error handling. Do not assume a `server_reset_query` setting applies to this
+Node pool. No reset command is a replacement for preventing arbitrary SQL with the shared credential.
+See [DISCARD](https://www.postgresql.org/docs/16/sql-discard.html).
+
+Before any approved cutover, enforce and verify an environment-specific barrier against application,
+worker and scheduled connections, drain/terminate or explicitly reconcile existing sessions, and
+prove only the controlled migration/backup access remains before the final snapshot and throughout
+the switch. Revoking CONNECT affects future connections and must account for PUBLIC, membership and
+privileged identities; it does not end current sessions. `ALLOW_CONNECTIONS false` can also prevent
+the migration/restore connection, so an administrator access and recovery plan is required. Neither
+mechanism is selected or authorized here. After any restore, reconciliation of outbox, dedupe,
+provider evidence, proof objects, signed access and other external effects is a **resume gate**.
+When provider evidence or idempotency is unavailable, quarantine uncertain deliveries for a named
+operator decision; do not assume the provider can enumerate sends or deduplicate retries. The
+populated synthetic rehearsal must include valid historical nulls, disabled users and staff, pending
+and in-flight work and linked proof references; deliberately orphaned or inconsistent rows are
+separate preflight-rejection fixtures, not automatically accepted historical data. Compare stable
+records and intended mappings, and explicitly explain permitted differences rather than assuming
+byte-identical rows after schema changes.
+
+**Review state.** Backend/database and auction-domain human approval of a concrete protocol remains
+open, as do security and operations reviews. Obtain reviewer identity, date, source version and
+inspected evidence before recording an acceptance. This supplied feedback strengthens the gates; it
+does not certify a chosen protocol or authorize conversion of any database.
+
 #### Source caller classification and transaction review handoff
 
 The [source catalog](../evidence/2026-11-25-tenant-transition-source-catalog.json) now includes
@@ -1063,8 +1199,9 @@ order:
 The reviewers must also settle first/last-lot auction transitions, applicable lot versus trailing
 auction deadlines and extension caps, lock modes and upgrades, foreign-key and trigger waits, and
 whether any candidate serialization is acceptable under representative contention. A shared auction
-lock that is later upgraded can itself deadlock; a blanket exclusive auction lock could serialize
-bidding. Neither is selected here. Re-read state after waits, include transaction rollback and retry,
+lock that is later upgraded can itself deadlock; a blanket exclusive auction lock serializes
+participating transactions. The transaction-scoped auction advisory lock direction is now agreed;
+its detailed graph and capacity remain to be reviewed and measured. Re-read state after waits, include transaction rollback and retry,
 and test using independent connections with explicit barriers and bounded timeouts. The user-facing
 bid result after a retry must reflect a fresh decision; do not silently replay a previously failed
 transaction as an accepted result. Backend/database and auction-domain approval remains mandatory
@@ -1117,8 +1254,8 @@ lifecycle and retry semantics in both transaction contracts. Security must revie
 revocation, field projections, all effective ACLs, RLS and definer owners; operations must review clock,
 timeouts, worker recovery and migration/restore. Assign named reviewers and record their decisions
 and evidence. These reviews are not yet performed. A compatible order must address both identified
-lock inversions and registration advisory locks without assuming an auction-exclusive lock on every
-bid; verify foreign-key and trigger locks and use barrier-controlled concurrent tests. Only capture
+lock inversions and registration advisory locks under the agreed auction-wide direction; verify
+foreign-key and trigger locks and use barrier-controlled concurrent tests. Only capture
 one `clock_timestamp()` after all required decision locks and fresh deadline reads, as the canonical
 bid contract requires. Do not treat the illustrative order in either legacy contract as approval.
 
@@ -1195,7 +1332,6 @@ though each installation is intended to have one tenant. Examples:
 ```text
 find due lots to close
 claim pending email outbox rows
-idempotency cleanup, only after retention and late-retry review
 detect stuck finalizing lots
 ```
 
@@ -2205,8 +2341,18 @@ SYSTEM_ERROR
 
 #### 12.3 `bid_idempotency_keys`
 
-Proposed dedupe and replay records for bid requests. Retention, expiry behavior and the schema
-needed for concurrent claims remain [open for review](bid-transaction.md#idempotency-retention-and-late-retries).
+**Tenant-free target:** The bid request record has no expiry-date column or expiry constraint.
+Use the unique boundary `(auction_id, lot_id, auction_registration_id, idempotency_key)` and retain
+the original request comparison data and committed result permanently. The bid function and schema
+must change together: the current function explicitly inserts `expires_at`. Verify accepted and
+rejected replay, conflicting and concurrent requests, rollback and existing authorization against a
+disposable PostgreSQL database before treating the migration as complete.
+
+Proposed dedupe and replay records for bid requests. The product owner approved permanent retention
+without expiry on 2026-11-26. The historical tenant-scoped SQL below describes the legacy schema,
+including its required expiry; it is not the tenant-free target. The new schema must remove or make
+expiry non-operative, use the four-part tenant-free boundary, and preserve request comparison and
+original results. Concurrent claims remain [open for review](bid-transaction.md#idempotency-retention-and-late-retries).
 
 ```sql
 create table bid_idempotency_keys (
@@ -2243,8 +2389,8 @@ create table bid_idempotency_keys (
 );
 ```
 
-No cleanup period is approved. Accepted bids, retained attempts and audit events are not
-idempotency records and must not be deleted by any eventual idempotency cleanup.
+Do not routinely expire or clean up committed request records. Accepted bids, retained attempts and
+audit events remain separate records.
 
 ---
 
@@ -2574,7 +2720,6 @@ Examples:
 ```text
 reviewed close discovery and per-lot interfaces (selection remains open)
 claim_email_outbox_batch(p_limit, p_request_id)
-idempotency cleanup (only after retention and late-retry review)
 find_stuck_finalizing_lots(p_limit, p_request_id)
 ```
 
@@ -2902,7 +3047,7 @@ close worker updates winning-lot counts correctly
 close worker writes audit events
 email worker claims rows without double-processing
 worker role cannot perform arbitrary tenant table queries
-reviewed idempotency cleanup preserves required bids, attempts and audit events
+permanent idempotency records support replay without duplicating bids or effects
 ```
 
 ---

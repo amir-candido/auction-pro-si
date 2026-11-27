@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../specs/001-tenant-free-transition/spec.md)
 
 # AuctionPro `place_bid(...)` Transaction Specification
 
@@ -219,11 +219,26 @@ request_received_at
 
 ### 6. Response Contract
 
+**Product direction accepted 2026-11-25:** A matching authorized retry reports the original
+accepted or rejected decision without repeating the bid, extension or notification. Present that
+decision separately from the latest authoritative price, leading status, next required amount and
+deadline; do not label decision-time values as current. For example, an accepted $100 bid may be
+followed by a current $120 bid and an outbid status. Reauthorize before disclosing a stored result.
+
+If the outcome is uncertain, say it is being checked, not that it failed, and check or retry the
+same request identity and amount without automatically creating a new bid. Distinguish actionable
+business rejections from system failures; claim definite failure only when established, and offer a
+safe next step and a support reference where available. If a current snapshot cannot be verified,
+mark information potentially stale and disable bidding until freshness is restored. Retain committed request identities, request comparison data and original results permanently
+without expiry, alongside bidding history. An old request whose prior outcome cannot be established
+must not silently become a new bid. This decision is not implementation
+or verification evidence.
+
 A replay confirms the original decision. Stored amounts, leadership and close information describe
 that decision and may no longer represent the lot. The planned bidder journey requires a separate
 authoritative snapshot for current bid, leadership and next required amount; if freshness cannot be
 established, show the position may be out of date, offer retry and disable bidding until restored.
-Response names and this contract require review with the implementation. The examples below are
+Response field names and the implementation require review. The examples below are
 historical response shapes: fields named `current` and close/count values describe the original
 decision, not a promise of current state. Do not copy those names as an approved response design.
 
@@ -372,6 +387,36 @@ third-party notification APIs
 The examples in this section illustrate individual protections. A complete lock order requires review. The [registration locking review](#registration-state-and-locking-review) must resolve
 their coordination with closing and staff changes before implementation.
 
+#### Agreed auction lock direction
+
+The product owner agreed to a correctness-first direction for both shared and individual soft close:
+serialize auction-changing transactions with an exclusive transaction-scoped advisory lock keyed to
+the auction. Bids, close, withdrawal, auction lifecycle and configuration changes, and relevant
+auction-specific staff and registration decisions must participate before taking conflicting auction
+business locks. Advisory locks are cooperative: every competing path, including workers and nested
+functions, must be inventoried and follow the protocol. Key namespace, collision handling, complete
+lock modes and order, implicit trigger and foreign-key locks, and permitted interfaces require review.
+This direction is agreed; the detailed protocol is not approved, implemented or verified.
+
+The proposed bid sequence is: establish trusted transaction-local context; acquire the auction lock;
+lock and freshly recheck the actor's authorization against revocation; check permanent idempotency;
+then acquire the reviewed lot, registration advisory and affected-registration row locks, using a
+deterministic order where multiple rows are needed. Re-read eligibility, counts, current leader and
+applicable deadline after waits. Capture one wall-clock decision time, apply the existing bid and
+soft-close rules, and commit state, audit, outbox and retained request result atomically. An authorized
+replay returns its retained result without a new decision or side effects; a changed request conflicts.
+The exact placement and order of all locks and idempotency claims require the complete review; this
+sequence is a design direction, not executable pseudocode.
+
+Global user revocation cannot be protected by one auction lock. Its authorization boundary must
+serialize against mutations without taking a user lock and then waiting for an auction lock while a
+bid holds those locks in the reverse order. Review multi-auction operations, stable auction ordering,
+implicit locks and authorization locking before selecting the complete graph. Transaction
+retries must be bounded and restart after rollback with fresh authorization and decision time; an
+unknown commit is resolved with the original idempotency key. Use `READ COMMITTED` as the review
+baseline. Measure lock waits, throughput and near-deadline outcomes under representative load; finer
+granularity is a future reviewed optimization, not an assumed safe replacement.
+
 #### 9.1 Lock the lot row
 
 The lot row is the serialization point for bids on the same lot.
@@ -398,7 +443,7 @@ After resolving the bidder's auction registration, acquire a transaction-scoped 
 perform pg_advisory_xact_lock(hashtextextended(v_new_registration_id::text, 0));
 ```
 
-This serializes bid attempts by the same auction registration across different lots without locking the entire auction.
+This serializes bid attempts by the same auction registration across different lots; it does not replace the agreed auction-wide lock direction.
 
 Project rules require a transaction-scoped advisory lock for same-registration bidding across
 lots. Its placement and coordination with other operations remain subject to the shared review.
@@ -435,6 +480,11 @@ READ COMMITTED + explicit row locks + bidder-registration advisory locks
 
 Review isolation, retry behavior and contention together as part of the locking protocol.
 
+> **Review update:** The effective bid, close and batch paths have conflicting lock orders that must
+> be replaced before the target protocol is implemented. The [external feedback assessment](database-and-rls.md#assessment-of-external-postgresql-feedback)
+> records the proposed isolation and retry baseline, limits of the advisory-root and claim suggestions,
+> and remaining human review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
+
 #### Registration state and locking review
 
 Resolving a registration's identity before locking does not make its count, limit or eligibility
@@ -463,6 +513,18 @@ decision time to determine soft-close eligibility. A decision made before the de
 afterward; closing must wait for the transaction and then evaluate its committed state, including
 any extension. An idempotent replay returns the original decision and makes no new timing decision
 or extension. Record the decision time distinctly from transaction-start timestamps.
+
+**Agreed product outcomes (2026-11-25):** Decide a bid atomically against current eligibility,
+lot state, applicable deadline, amount and winning limit; commit its accepted effects together or
+none. Resolve competing bids, closing and relevant staff changes in a consistent order, with each
+later decision observing the earlier committed result. If revocation takes effect first, reject the
+subsequent bid; revocation after an eligible accepted bid does not erase it. The reviewed protocol
+must enforce these outcomes in both shared and individual closing modes.
+
+If a bidder's result cannot be established after a communication or system failure, present it as
+unknown, not failed, and offer refresh or a safe retry with the same request identity. A replay must
+not create another bid or extension; replay access remains subject to the separate authorization
+review. Explain the decision-time rule to bidders and test peak-load delays near closing.
 
 The agreed [auction lifecycle](auction-rules.md#7-auction-open-rules) permits an eligible open lot to accept bids
 while its auction is `open` or `closing`, before the lot's own effective deadline. `closing` begins
@@ -607,24 +669,16 @@ A bidder account alone never grants permission to bid in every auction.
 
 #### Step 4: Claim or read idempotency record
 
-After resolving `auction_registration_id`, idempotency is scoped as:
+After resolving `auction_registration_id`, the tenant-free target scopes the stable bid request
+identifier (the idempotency key) to:
 
 ```text
-tenant_id + auction_id + lot_id + auction_registration_id + idempotency_key
+auction_id + lot_id + auction_registration_id + idempotency_key
 ```
 
-Canonical unique constraint:
-
-```sql
-create unique index bid_idempotency_keys_unique_idx
-on bid_idempotency_keys (
-  tenant_id,
-  auction_id,
-  lot_id,
-  auction_registration_id,
-  idempotency_key
-);
-```
+The existing implementation still includes `tenant_id` until its reviewed replacement is in place.
+Enforce uniqueness on the four target fields. The separately assigned `request_id` is for tracing a
+network attempt; a retry must reuse the original bid's idempotency key.
 
 Proposed claim pattern, subject to review of concurrent requests, rollback and the schema (the
 illustrative table above does not yet represent a processing state):
@@ -637,10 +691,9 @@ if the request differs, reject key reuse without mutating bid state
 coordinate concurrent claims and failed or rolled-back claims under the reviewed protocol
 ```
 
-The idempotency record should store:
+The target idempotency record should store:
 
 ```text
-tenant_id
 auction_id
 lot_id
 auction_registration_id
@@ -650,7 +703,6 @@ result_status
 bid_id if accepted
 bid_attempt_id if rejected and retained
 response_payload
-expires_at
 created_at
 completed_at
 ```
@@ -665,18 +717,21 @@ This prevents accidental reuse of a key for a different amount.
 
 #### Idempotency retention and late retries
 
-The five-part boundary applies to concurrent duplicate requests as well as retries. A matching
-replay confirms the original decision and must not create another accepted bid or repeat side
-effects. Reuse with a materially different request must be rejected. The concurrency and storage
-mechanism requires backend/database review, including how a request waits for or recovers from an
-unfinished or rolled-back claim.
+The four-part tenant-free boundary applies to concurrent duplicate requests and retries. On
+2026-11-26 the product owner decided to retain committed request identifiers, the information needed
+to compare requests, and original accepted or rejected results permanently, without expiration or
+routine cleanup, just like bidding history. A matching authorized replay returns the original
+decision without repeating effects; materially different reuse is rejected. Keep access protected
+and minimize stored personal or sensitive information while retaining the data needed for replay.
+Any exceptional deletion or retention obligation must be resolved explicitly; it is not a routine
+expiry mechanism. The existing schema's required `expires_at` is legacy; remove the column and its constraint in the
+reviewed tenant-free implementation, together with the bid function's explicit expiry write. The
+target schema requires no expiry date.
 
-No retention duration, cleanup policy or behavior after expiry has been approved. Review how late
-retries are identified, whether and how duplicate acceptance is prevented or bounded after cleanup,
-which accepted bids, rejected attempts, audit and request records survive, and how any retention
-window is configured and communicated. The accepted-bid uniqueness constraint alone does not
-resolve replay of rejected decisions or changed requests. Record the decision here and align the
-schema, cleanup and client contract before implementation.
+The concurrent claim, rollback and unknown-outcome protocol remains subject to database and
+security review, including unfinished claims. Verify concurrent duplicates, changed requests,
+replay of accepted and rejected outcomes after long intervals and restarts, and denial after
+revocation. Never treat an unresolvable old request as a new bid silently.
 
 For current bid, leading status and next required amount, obtain a separate authoritative lot
 snapshot. If freshness cannot be established, show that the position may be out of date, offer a
@@ -1133,7 +1188,6 @@ bid_id
 bid_attempt_id
 response_payload
 completed_at
-expires_at
 ```
 
 If the transaction commits but the API response fails to reach the client, the client can retry with the same idempotency key and receive the original result.
@@ -1424,7 +1478,10 @@ return SYSTEM_ERROR from the API layer when safe
 
 Structured operational reporting must not include proof contents, payment evidence, private URLs,
 credentials or other sensitive data. A separate durable error record, if needed, requires review;
-the rolled-back transaction cannot create it.
+the rolled-back transaction cannot create it. Do not represent an unexpected failure as a committed
+business rejection or report a definite failed bid when the commit outcome is unknown. Provide a
+safe next step and a support reference where available; investigate and report operational failures
+separately without changing the auction decision.
 
 If an error occurs after the transaction commits but before the API response reaches the client:
 
@@ -1680,11 +1737,11 @@ The lists below are future verification requirements. Before implementation, sub
 auction-domain reviewers, with security review for authorization and RLS and operational review
 for clock monitoring, errors and recovery. Review the shared bid/close/staff lock order, fresh reads,
 applicable deadlines and lifecycle transitions; extension configuration; idempotency storage,
-retention and late retries; response semantics; and atomic audit/outbox and error handling. Record
+permanent retention and late-retry enforcement; response semantics; and atomic audit/outbox and error handling. Record
 decisions in the relevant contract sections. Reviewers and owners remain unassigned.
 
 After those decisions, implementation verification must cover the scenarios below and the following
-boundary cases. Record environment, version, results and failures in the roadmap or linked evidence;
+boundary cases. Record environment, version, results and failures in the active feature or linked evidence;
 do not mark a case passed from its presence in this list.
 
 - Decision exactly at the deadline rejects; a lock wait crossing it rejects; a pre-deadline

@@ -8,7 +8,7 @@ sidebar_position: 10.5
 
 Maya sees a clock snapshot at 100 units. Lee then bids. The snapshot was a valid response when read, but it cannot by itself prove Maya's display is still current. PostgreSQL owns the state; a refresh hint can prompt an authoritative HTTP read, but the hint is not an auction decision.
 
-**Implemented:** `apps/bidder-web/src/ui/lot-refresh.ts` assigns each refresh a generation. A later request supersedes an earlier one, and results after disposal are ignored. A failed load publishes an error; a later successful load can recover. `apps/bidder-web/tests/lot-refresh.test.ts` tests these controller cases. This mechanism does not establish that no committed change was missed or that the browser is fresh within a bound. The roadmap still lists browser verification for bidder refresh.
+**Implemented:** `apps/bidder-web/src/ui/lot-refresh.ts` assigns each refresh a generation. A later request supersedes an earlier one, and results after disposal are ignored. A failed load publishes an error; a later successful load can recover. `apps/bidder-web/tests/lot-refresh.test.ts` tests these controller cases. This mechanism does not establish that no committed change was missed or that the browser is fresh within a bound. The historical journey record leaves open browser verification for bidder refresh.
 
 ## The agreed direction is broader
 
@@ -25,4 +25,4 @@ If evidence expires, a hint may have been missed, or a snapshot fails, the agree
 
 **Check:** can an open SSE socket prove a stalled dispatcher delivered all earlier changes? No. **Does ignoring an older HTTP response prove no hint was lost?** No; it solves response ordering, a narrower problem.
 
-Checked against `docs/architecture/live-updates.md`, the refresh code and tests, and the roadmap on 2026-11-17. The checkpoint protocol and release acceptance remain open.
+Checked against `docs/architecture/live-updates.md`, the refresh code and tests, and the active feature and historical evidence on 2026-11-17. The checkpoint protocol and release acceptance remain open.

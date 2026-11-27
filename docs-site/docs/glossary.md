@@ -17,4 +17,4 @@ sidebar_position: 13
 - **Snapshot / refresh hint:** an authoritative HTTP read / a notification prompting another read. A hint alone is not authoritative state.
 - **WAL:** PostgreSQL's write-ahead log; an appropriate retained archive participates in recovery from a backup.
 
-For current work and evidence, start with `roadmap/roadmap.md`. Read the status and precedence guide in `docs/Architecture.md`, then the relevant file in `docs/architecture/`, the current code and later migrations, tests, and linked evidence. Each answers a different question; see [status labels](./reading-the-guide.md). Paths are relative to the repository root.
+For current work and evidence, start with `specs/001-tenant-free-transition/spec.md`. Read the status and precedence guide in `docs/Architecture.md`, then the relevant file in `docs/architecture/`, the current code and later migrations, tests, and linked evidence. Each answers a different question; see [status labels](./reading-the-guide.md). Paths are relative to the repository root.

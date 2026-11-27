@@ -21,7 +21,7 @@ rg -n 'SET LOCAL|rollback|commit' packages/db/tests/tenant-context.test.js
 rg -n 'idempot|concurr|rollback' packages/db/tests/place-bid-function.test.js
 ```
 
-Choose one test from each file. Write its fixture, actor, action, assertion and a scenario it does not establish. Expected observation: tenant-context tests cover context after both commit and rollback. Compare a bid test with the still-open timing and locking work in the roadmap. Reading a test does not mean it has passed in your environment. **Cleanup:** none.
+Choose one test from each file. Write its fixture, actor, action, assertion and a scenario it does not establish. Expected observation: tenant-context tests cover context after both commit and rollback. Compare a bid test with the still-open timing and locking work in the active feature and historical evidence. Reading a test does not mean it has passed in your environment. **Cleanup:** none.
 
 ## Lab 3: run a focused test without a database
 

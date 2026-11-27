@@ -16,7 +16,7 @@ Imagine a fictional auction house, Cedar Auctions. Its staff prepare an auction 
 4. **Bid:** an eligible bidder submits an amount. The system checks the current authoritative state before accepting or rejecting the request.
 5. **Close:** once a lot reaches its effective deadline, late bids must be rejected. A worker records its final outcome, such as sold or passed.
 
-These are intended product steps, not a claim that the full browser journey has been demonstrated. The repository roadmap identifies several screens and checks as partly complete or planned.
+These are intended product steps, not a claim that the full browser journey has been demonstrated. The active Spec Kit feature identifies several screens and checks as partly complete or planned.
 
 ## Why readiness matters
 
@@ -38,8 +38,8 @@ The principal records have distinct purposes:
 
 **Maya can sign in. Can we conclude she can bid?** No. Identity is only one input; registration and applicable readiness and auction checks still matter.
 
-**A worker has not recorded a final result after the deadline. May Lee bid?** The intended rule rejects a late bid even if the close worker is delayed. Detailed bid and close implementation and verification remain under review; consult the current roadmap before relying on an implementation claim.
+**A worker has not recorded a final result after the deadline. May Lee bid?** The intended rule rejects a late bid even if the close worker is delayed. Detailed bid and close implementation and verification remain under review; consult the active feature and historical evidence before relying on an implementation claim.
 
 ## Trace and go deeper
 
-Checked against the working tree on 2026-11-17. Start with `docs/architecture/auction-rules.md` for domain rules, `docs/architecture/lot-closing.md` for closing and `roadmap/roadmap.md` for implementation and verification status. `docs-site/LEARNING_MAP.md` identifies further code and tests. The source paths are repository-relative; they are not links in a deployed version of this local guide.
+Checked against the working tree on 2026-11-17. Start with `docs/architecture/auction-rules.md` for domain rules, `docs/architecture/lot-closing.md` for closing and `specs/001-tenant-free-transition/spec.md` for implementation and verification status. `docs-site/LEARNING_MAP.md` identifies further code and tests. The source paths are repository-relative; they are not links in a deployed version of this local guide.

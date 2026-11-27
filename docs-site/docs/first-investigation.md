@@ -21,7 +21,7 @@ rg -n 'listPublicAuctions|setPublicTenantContext|resolvePublicTenant' apps/api/s
 2. Open `apps/api/src/public-tenant.ts`. What input identifies the public host? Where is that host resolved against server-side data? Find the conditions for a local host override and explain why they are not production host-trust evidence.
 3. Open `apps/api/src/public-auctions.ts`. Locate the transaction-local context and the query. What data is returned to the route?
 4. Read `apps/api/tests/public-auctions.test.js` and `apps/api/tests/public-tenant.test.js`. Choose one assertion from each and write down what it proves and what it does not prove.
-5. Check the current `roadmap/roadmap.md`: what related integration or browser checks remain open?
+5. Check the current `specs/001-tenant-free-transition/spec.md`: what related integration or browser checks remain open?
 
 You should find tenant resolution before the tenant-scoped read, then a transaction, context setup, query and commit, with rollback on failure. The route returns a snapshot; it does not grant permission to bid. Follow the actual code if it changes and report discrepancies rather than assuming this explanation is current.
 

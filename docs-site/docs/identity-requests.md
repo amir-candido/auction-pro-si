@@ -38,7 +38,7 @@ Both flows use database context in a transaction. Missing context and access fro
 
 ## Status and questions
 
-These are code trails checked against the working tree on 2026-11-17, not evidence of a completed browser journey. The roadmap records connected-screen and browser gaps. Local synthetic identity does not verify production Cognito, sessions or host trust.
+These are code trails checked against the working tree on 2026-11-17, not evidence of a completed browser journey. Historical evidence records connected-screen and browser gaps. Local synthetic identity does not verify production Cognito, sessions or host trust.
 
 **If a staff user's credential is valid but membership is inactive, should access succeed?** No. Authentication and active tenant membership are separate requirements.
 

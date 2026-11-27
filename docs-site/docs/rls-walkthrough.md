@@ -22,7 +22,7 @@ identity → application checks membership or bidder relationship → transactio
 
 In `packages/db/tests/tenant-test-records-rls.test.js`, the test for Tenant A creates synthetic records for A and B through an app-role client and asserts that an A-context read returns only A's label. Separate tests assert that no context returns no rows and rejects an insert, and that an A-context transaction cannot insert a B row. Test setup obtains fixture IDs using a migrator connection; the access being checked uses the app connection. The cleanup and rollback in those tests matter because fixtures are database writes.
 
-These are tests of a deliberately small test table and its context, not proof that every business table has correct policies or every API route authorizes correctly. `packages/db/tests/tenant-context.test.js` separately checks that context clears after commit and rollback. The roadmap links a historical local baseline; a historical run is not a current release acceptance.
+These are tests of a deliberately small test table and its context, not proof that every business table has correct policies or every API route authorizes correctly. `packages/db/tests/tenant-context.test.js` separately checks that context clears after commit and rollback. Historical evidence links a historical local baseline; a historical run is not a current release acceptance.
 
 ## Try it on paper
 
@@ -30,4 +30,4 @@ These are tests of a deliberately small test table and its context, not proof th
 2. Predict whether the foreign key alone prevents an authenticated A user from seeing another A user's data. It does not; same-tenant relationships do not establish individual authorization.
 3. Explain why a passing test for the test table does not prove proof-document privacy. The latter also depends on its own policies, application authorization and private object access, each requiring relevant tests and review.
 
-These are read-only investigations. Running the database tests creates and removes synthetic records and must only target an explicitly established disposable local database; see `packages/db/README.md`. No database tests were run for this lesson. Checked against the working tree and roadmap on 2026-11-17; subject review remains open.
+These are read-only investigations. Running the database tests creates and removes synthetic records and must only target an explicitly established disposable local database; see `packages/db/README.md`. No database tests were run for this lesson. Checked against the working tree and feature artifacts on 2026-11-17; subject review remains open.

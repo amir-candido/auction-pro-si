@@ -6,7 +6,7 @@ sidebar_position: 7
 
 This lesson describes the current legacy implementation. The approved target removes the tenant
 model; replacement authorization and database boundaries remain under review. Existing controls
-must remain effective until their replacements are implemented and verified. See `roadmap/roadmap.md`.
+must remain effective until their replacements are implemented and verified. See `specs/001-tenant-free-transition/spec.md`.
 
 **After this lesson:** you can explain the main record relationships and why application checks and PostgreSQL row-level security (RLS) both matter.
 
@@ -36,7 +36,7 @@ Continue with [a concrete tenant-boundary walkthrough](./rls-walkthrough.md) to 
 1. Read the entity and RLS sections of `docs/architecture/database-and-rls.md`, remembering its status guidance in `docs/Architecture.md`.
 2. Search `packages/db/migrations` for the table, policy or function, including later replacements and grants.
 3. Read `packages/db/tests/tenant-context.test.js` and the relevant table's tests. Identify setup, actor, action and asserted result.
-4. Check `roadmap/roadmap.md` for what has actually been verified and what still needs review.
+4. Check `specs/001-tenant-free-transition/spec.md` for what has actually been verified and what still needs review.
 
 **What if the request supplies another tenant's ID?** A client-supplied ID is not authority. Application membership checks and RLS are intended to prevent unauthorized access.
 

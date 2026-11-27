@@ -18,7 +18,7 @@ If Maya and Lee bid at the same time, both cannot independently become the final
 
 ## Time and the worker
 
-The agreed rule uses the decision time after required locks: at or after the applicable deadline the bid is late; a decision before the deadline may commit later. A qualifying soft-close extension uses that same decision time. The implementation, lock protocol and boundary tests remain open in the roadmap; a request arriving before close is not automatically an accepted pre-close decision.
+The agreed rule uses the decision time after required locks: at or after the applicable deadline the bid is late; a decision before the deadline may commit later. A qualifying soft-close extension uses that same decision time. The implementation, lock protocol and boundary tests remain open in the active feature and historical evidence; a request arriving before close is not automatically an accepted pre-close decision.
 
 When a lot remains open in storage after its deadline, its display can derive **finalizing**. The bid path must reject late bids even before the close worker records sold or passed. The agreed worker direction processes one lot per transaction, but its detailed selection, permissions, locking and verification remain open. Retry must not create duplicate outcomes.
 
@@ -30,4 +30,4 @@ Continue with [closing and failure recovery](./closing-worker.md) for a code-to-
 
 **Does an email failure reverse an accepted bid?** It must not. The transaction records an outbox entry; delivery is separate.
 
-Checked against the working tree on 2026-11-17. Read `docs/architecture/bid-transaction.md` section 10, `docs/architecture/lot-closing.md` section 6, `packages/db/tests/place-bid-function.test.js`, `packages/db/tests/lot-closing-functions.test.js` and the roadmap. These references have different scopes; neither the contract nor this lesson establishes release acceptance.
+Checked against the working tree on 2026-11-17. Read `docs/architecture/bid-transaction.md` section 10, `docs/architecture/lot-closing.md` section 6, `packages/db/tests/place-bid-function.test.js`, `packages/db/tests/lot-closing-functions.test.js` and the active feature and historical evidence. These references have different scopes; neither the contract nor this lesson establishes release acceptance.

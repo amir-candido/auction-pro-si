@@ -78,7 +78,7 @@ prototype, not a demonstration of tenant authorization, auction state, or produc
 ### Verification and remaining work
 
 The prototype still needs browser visual and click-through verification, including responsive layouts
-and both color modes. Consult `roadmap/roadmap.md` for current verification status.
+and both color modes. Consult `docs/evidence/2026-11-20-connected-journey.md` and the active feature for current verification status.
 
 Next, review the prototype in a browser and continue the staff screens one workflow at a time.
 Connecting real data or implementing staff actions requires the appropriate product, authorization,

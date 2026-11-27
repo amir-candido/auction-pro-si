@@ -84,7 +84,7 @@ decisions are traceable, and staff can recognize and address operational problem
 requires verified user journeys and operational readiness, not just a long list of features.
 
 This document describes intended product outcomes, not a claim that they are implemented or
-verified. [Current status](../roadmap/roadmap.md) identifies the active task, risks and verification
+verified. [Active feature](../specs/001-tenant-free-transition/spec.md) identifies the active task, risks and verification
 state; the canonical auction and transaction specifications own detailed behavior.
 
 The [architecture](Architecture.md) records technical decisions, specifications and open design questions.

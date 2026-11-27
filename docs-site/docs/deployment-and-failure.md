@@ -29,4 +29,4 @@ Continue with [notification delivery](./outbox-and-email.md) and [recovery](./re
 
 **Why retain RLS in a single-client installation?** Separate installations do not remove the existing authorization and data-isolation safeguards or establish complete infrastructure isolation.
 
-Checked against `docs/Architecture.md` and `roadmap/roadmap.md` in the working tree on 2026-11-17. Consult both before treating a detail as current; no deployment, recovery capability or release acceptance is established by this lesson.
+Checked against `docs/Architecture.md` and `specs/001-tenant-free-transition/spec.md` in the working tree on 2026-11-17. Consult both before treating a detail as current; no deployment, recovery capability or release acceptance is established by this lesson.

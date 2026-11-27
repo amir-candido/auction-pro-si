@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../specs/001-tenant-free-transition/spec.md)
 
 # AuctionPro Lot Closing Transaction Specification
 
@@ -616,7 +616,21 @@ and staff mutations until the shared locking protocol has been reviewed.
 The shared order for lot, auction, advisory and registration locks remains open for review.
 Do not update counts without the protections determined by the shared review.
 
+> **Review update:** The effective bid, close and batch paths have conflicting lock orders that must
+> be replaced before the target protocol is implemented. The [external feedback assessment](database-and-rls.md#assessment-of-external-postgresql-feedback)
+> records the proposed isolation and retry baseline, limits of the advisory-root and claim suggestions,
+> and remaining human review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
+
 #### Close timing and shared lock review
+
+The agreed [auction lock direction](bid-transaction.md#agreed-auction-lock-direction) uses the same
+exclusive transaction-scoped advisory lock for bids, closing and other participating auction changes
+in both soft-close modes. Discover candidates without retaining a conflicting lot lock; for each
+candidate, start a separate transaction, acquire the auction lock first, then acquire the reviewed
+lot and registration locks and re-read state and the applicable deadline. Finalize the outcome,
+counts, lifecycle, audit and outbox atomically only if still due; otherwise safely skip. Concurrent
+workers may discover the same candidate and must recheck. Review progress, fairness, all implicit
+locks, access boundaries and retries; this direction is not a complete approved implementation.
 
 After acquiring all locks required by the reviewed protocol, close must re-read current lot and
 auction state and the applicable deadline and evaluate due status using appropriate database time.
@@ -1317,7 +1331,7 @@ needed as applicable; owners and reviewers remain unassigned. Record decisions i
 contract sections and reconcile the bid contract where shared.
 
 After review, verify the cases below and record environment, version, results, failures and skipped
-checks in the roadmap or linked evidence. In particular, require evidence for:
+checks in the active feature or linked evidence. In particular, require evidence for:
 
 - Independent per-lot commits with multiple due lots and one failure, progress past skipped and
   repeatedly failing candidates, fairness under backlog, bounded work and safe shutdown.

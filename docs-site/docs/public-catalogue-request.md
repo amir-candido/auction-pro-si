@@ -33,7 +33,7 @@ The list test in `apps/api/tests/public-auctions.test.js` asserts that tenant Aâ
 
 ## When something goes wrong
 
-An unrecognized or invalid host cannot safely select a public tenant. A database failure can prevent a snapshot from loading. The browser should communicate unavailable or stale information rather than imply that a bidder is authorized to act. The current lot refresh implementation has focused tests, but its browser checks remain open in the roadmap.
+An unrecognized or invalid host cannot safely select a public tenant. A database failure can prevent a snapshot from loading. The browser should communicate unavailable or stale information rather than imply that a bidder is authorized to act. The current lot refresh implementation has focused tests, but its browser checks remain open in the active feature and historical evidence.
 
 ## Check your understanding
 
@@ -41,4 +41,4 @@ An unrecognized or invalid host cannot safely select a public tenant. A database
 
 **Does the returned list become the source of truth?** No. It is a response derived from database state at a point in time. PostgreSQL owns the durable auction state.
 
-For the architecture and open decisions, see `docs/Architecture.md`; for observed integration and verification status, see `roadmap/roadmap.md` in the repository.
+For the architecture and open decisions, see `docs/Architecture.md`; for observed integration and verification status, see `specs/001-tenant-free-transition/spec.md` in the repository.

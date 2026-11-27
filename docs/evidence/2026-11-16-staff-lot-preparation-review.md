@@ -1,6 +1,6 @@
 # Staff lot preparation review — 2026-11-16
 
-Task 12 is a source review; no new runtime or browser tests were run. It does not approve staff access, lifecycle changes or a release capability. The [roadmap](../../roadmap/roadmap.md) records the connected auction view and its outstanding browser checks.
+Task 12 is a source review; no new runtime or browser tests were run. It does not approve staff access, lifecycle changes or a release capability. The [historical journey evidence](2026-11-20-connected-journey.md) records the connected auction view and its outstanding browser checks.
 
 ## Existing boundaries
 
@@ -15,7 +15,7 @@ Task 12 is a source review; no new runtime or browser tests were run. It does no
 
 ## Next increments and review
 
-1. [Task 13](../../roadmap/roadmap.md) can connect the existing read-only lot list to the selected auction using the existing membership authorization. Display only returned fields; handle empty, denied, failure, tenant/auction switching and request races. Leave create, import, publish, open, edit and prototype-only metrics unavailable. Browser review uses an isolated synthetic database and existing bypass, with fixture provenance and cleanup recorded. Read-only work neither changes staff access nor proves action authorization.
+1. The former Task 13 can connect the existing read-only lot list to the selected auction using the existing membership authorization. Display only returned fields; handle empty, denied, failure, tenant/auction switching and request races. Leave create, import, publish, open, edit and prototype-only metrics unavailable. Browser review uses an isolated synthetic database and existing bypass, with fixture provenance and cleanup recorded. Read-only work neither changes staff access nor proves action authorization.
 2. Before any connected lot-create action, obtain human review of a concrete server-side role and auction-state policy, including allowed roles, whether creation is permitted after publication/opening, races with lifecycle operations, and audit/rollback behavior. Candidate role policy is owner/manager only, following the approved draft-auction policy, but that earlier approval does not automatically authorize lot access changes. Review implementation and tests before changing staff access, database roles, RLS, schema or lifecycle. Test allowed and denied active roles, inactive membership, wrong tenant, invalid state/time/amount, duplicate, concurrent transition, transaction rollback and unchanged audit/state on denial; verify draft persistence and matching audit in the same isolated synthetic browser journey. Provide safe uncertain-outcome handling without automatic create retry.
 3. Review publication/open separately, including frozen configuration and revision, readiness, roles, transaction and audit, conflict UX and product scope. Verify positive/negative cases and browser plus database evidence. Never bypass configuration, eligibility, audit or transaction controls to complete the journey.
 
