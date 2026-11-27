@@ -3853,6 +3853,67 @@ test(
   },
 );
 
+test('close waiting on a pre-deadline bid rechecks the deadline and winner',
+  { todo: 'T025: source close uses transaction time after lock waits' }, async (t) => {
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (setup) => {
+      const fixture = (await createFixture(setup)).tenantA;
+      await withTransaction(setup, {
+        actorType: 'system', tenantId: fixture.tenantId, requestId: 'bid-close-setup',
+      }, async () => {
+        await setup.query('update auctions set soft_close_enabled = false where tenant_id = $1 and id = $2', [fixture.tenantId, fixture.auctionId]);
+        await setup.query(`
+          update lots set scheduled_close_at = now() + interval '2 seconds',
+                          effective_close_at = now() + interval '2 seconds'
+          where tenant_id = $1 and id = $2
+        `, [fixture.tenantId, fixture.lotId]);
+      });
+      await withClient(connectionStringFor('DATABASE_URL'), async (bidder) => {
+        await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (closer) => {
+          await bidder.query('begin');
+          let pending;
+          try {
+            await bidder.query("set local statement_timeout = '8s'");
+            await setLocalTenantContext(bidder, {
+              actorType: 'bidder', actorUserId: fixture.bidderUserId,
+              tenantId: fixture.tenantId, requestId: 'bid-close-bid',
+            });
+            const bid = await placeBid(bidder, fixture, {
+              idempotencyKey: 'bid-close-bid', requestId: 'bid-close-bid',
+            });
+            assert.equal(bid.status, 'accepted');
+            const pid = (await closer.query('select pg_backend_pid() as pid')).rows[0].pid;
+            pending = withTransaction(closer, {
+              actorType: 'system', tenantId: fixture.tenantId, requestId: 'bid-close-close',
+            }, async () => {
+              await closer.query("set local statement_timeout = '8s'");
+              return (await closer.query('select close_lot($1, $2, $3) as result', [
+                fixture.auctionId, fixture.lotId, 'bid-close-close',
+              ])).rows[0].result;
+            });
+            pending.catch(() => {});
+            let blocked = false;
+            for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+              blocked = (await setup.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+              if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(blocked, true, 'close must wait for the bid transaction');
+            const timing = await bidder.query('select clock_timestamp() < effective_close_at as before_deadline from lots where id = $1', [fixture.lotId]);
+            assert.equal(timing.rows[0].before_deadline, true);
+            await bidder.query('select pg_sleep(greatest(0, extract(epoch from (effective_close_at - clock_timestamp())) + 0.1)) from lots where id = $1', [fixture.lotId]);
+            await bidder.query('commit');
+            const result = await pending;
+            t.diagnostic(JSON.stringify({ status: result.status, reason: result.reason }));
+            assert.equal(result.status, 'sold');
+            assert.equal(result.winnerAuctionRegistrationId, fixture.registrationId);
+          } finally {
+            await bidder.query('rollback').catch(() => {});
+            if (pending) await pending.catch(() => {});
+          }
+        });
+      });
+    });
+  });
+
 test('candidate revocation gate orders in-flight and subsequent synthetic transactions', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (first) => {
     const fixture = (await createFixture(first)).tenantA;
