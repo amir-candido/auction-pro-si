@@ -233,6 +233,41 @@ test('staff tenant authorization rechecks a user suspended after identity resolu
   });
 });
 
+test('staff tenant authorization rejects membership removed after identity resolution', async () => {
+  const fixtures = await currentFixtures();
+  const resolvedBeforeRemoval = staffUser(fixtures.users.active);
+  await withClient(migratorDatabaseUrl, async (client) => {
+    await client.query('begin');
+    try {
+      await setTenantContext(client, fixtures.tenants['api-staff-authz-active-a'], 'remove-membership');
+      await client.query(
+        "update staff_memberships set status = 'removed' where user_id = $1",
+        [fixtures.users.active],
+      );
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    }
+  });
+  await withClient(appDatabaseUrl, async (client) => {
+    await client.query('begin');
+    try {
+      await assert.rejects(
+        authorizeStaffTenantContext(resolvedBeforeRemoval, {
+          client,
+          requestId: 'staff-authz-removed-membership',
+          selectedTenantId: fixtures.tenants['api-staff-authz-active-a'],
+        }),
+        (error: unknown) =>
+          error instanceof StaffTenantContextError && error.code === 'staff_tenant_membership_inactive',
+      );
+    } finally {
+      await client.query('rollback');
+    }
+  });
+});
+
 async function assertStaffTenantError(
   client: Client,
   userId: string,
