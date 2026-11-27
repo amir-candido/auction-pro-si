@@ -661,6 +661,26 @@ transaction. Candidate discovery must not retain a lot lock while waiting for th
 after acquisition, re-read current due status and outcome, and finalize once or skip. This candidate
 does not yet verify the complete lock graph, worker interface, timing, retries or either closing mode.
 
+**Worker interface review, 2026-11-27 (agent).** The current worker calls
+`close_due_lots(limit, request_id)` once, and its returned summary drives metrics and broadcast
+wakeups. The function selects up to 50 due lots `FOR UPDATE SKIP LOCKED` and invokes `close_lot`
+inside the same transaction. Its per-lot exception blocks do not commit successful lots separately:
+an outer rollback undoes the whole batch. A replacement that only changes the worker's loop to
+call this function with a limit of one would still take a lot lock before the auction lock, and
+could repeatedly choose a failing candidate. It would not establish the reviewed lock order or
+fair progress.
+
+The replacement interface must instead discover bounded candidate identifiers without retaining
+lot locks, attempt each candidate in a separate transaction, and recheck due state after the
+shared gate and auction lock. A candidate that fails or is skipped must not be selected repeatedly
+within the same invocation; bound attempts and retain a visible failure for later retry. Preserve
+the summary's counts, per-lot results, overdue signal and request attribution. Publish wakeups
+only for results whose transaction committed; a lost response requires durable state-based recovery
+and idempotent outbox delivery. Preserve worker-only execution and audit the change to discovery
+privileges. Tests must cover one failed candidate followed by another, rollback after an earlier
+commit, overlapping workers, extension between discovery and close, bounded repeated failure and
+wakeup behavior. This is an interface proposal, not an implemented or verified replacement.
+
 ---
 
 ### 13. Skip Conditions
