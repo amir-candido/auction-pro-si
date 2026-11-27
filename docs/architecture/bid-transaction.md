@@ -483,6 +483,16 @@ insert waiting, then released the lock and observed the insert complete; both tr
 back. This confirms one source-schema wait edge, not an end-to-end deadlock or replacement proof.
 Exercise the actual replacement with barrier tests and effective privilege checks.
 
+The source paths must be transitioned together with the bid path: staff registration decisions
+and winning-limit changes lock the registration row directly and call readiness recalculation;
+staff proof review uses a joined `FOR UPDATE OF` proof and registration; bidder proof completion
+also locks its upload intent and updates registration state. These source statements do not acquire
+the proposed auction advisory lock. A joined locking statement does not by itself demonstrate the
+candidate's required ordering across row classes. Before enabling a shared protocol, review each
+transaction's full call chain and implicit locks, ensure the gate and auction lock precede its
+business locks, and test competing review, upload and limit changes against bids and closing. This
+source inspection identifies coordination work, not a reproduced deadlock.
+
 | Participating path | Required gate / auction coordination | Particular checks |
 | --- | --- | --- |
 | New bid and replay | Shared gate, target auction key; identity and current registration rechecked. | Permanent request identity, cross-lot limits, all affected registrations and proxies, post-lock decision time; replay must not rerun a bid. |
