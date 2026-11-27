@@ -611,6 +611,27 @@ test('staff bid-attempt API exposes only retained tenant attempts to authorized 
         'api-staff-bid-attempt-finance-denied',
         { authorization: `Bearer ${staffBidAttemptToken}` },
       );
+      await client.query('begin');
+      try {
+        await setTenantContext(client, fixture.tenantAId, 'api-staff-bid-attempt-remove-access');
+        await client.query(
+          "update staff_memberships set role = 'auction_manager', status = 'removed' where tenant_id = $1 and user_id = $2",
+          [fixture.tenantAId, fixture.managerUserId],
+        );
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      }
+      const revokedDenied = await requestJson(
+        api.port, 'GET', `/staff/tenants/${fixture.tenantAId}/bid-attempts`,
+        'api-staff-bid-attempt-revoked', { authorization: `Bearer ${staffBidAttemptToken}` },
+      );
+      await client.query("update users set status = 'suspended' where id = $1", [fixture.managerUserId]);
+      const suspendedDenied = await requestJson(
+        api.port, 'GET', `/staff/tenants/${fixture.tenantAId}/bid-attempts`,
+        'api-staff-bid-attempt-suspended', { authorization: `Bearer ${staffBidAttemptToken}` },
+      );
 
       assert.equal(list.statusCode, 200);
       assert.equal(list.body.bidAttempts.length, 1);
@@ -643,7 +664,11 @@ test('staff bid-attempt API exposes only retained tenant attempts to authorized 
         error: 'staff_bid_attempt_forbidden',
         request_id: 'api-staff-bid-attempt-finance-denied',
       });
-      assertNoForbiddenTerms([list.body, detail.body, crossTenantDetail.body, financeDenied.body]);
+      assert.equal(revokedDenied.statusCode, 403);
+      assert.equal(revokedDenied.body.error, 'staff_tenant_membership_inactive');
+      assert.equal(suspendedDenied.statusCode, 403);
+      assert.equal(suspendedDenied.body.error, 'staff_user_suspended');
+      assertNoForbiddenTerms([list.body, detail.body, crossTenantDetail.body, financeDenied.body, revokedDenied.body, suspendedDenied.body]);
     } finally {
       api.apiProcess.kill();
       await cleanupStaffBidAttemptRows(client);
