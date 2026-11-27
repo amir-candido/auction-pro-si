@@ -79,6 +79,30 @@ async function verifyProtectedTables(client, expected = protectedTables) {
   }
 }
 
+async function verifyRoleAttributes(client) {
+  const rolesResult = await client.query(`
+    select rolname, rolcanlogin, rolcreatedb, rolcreaterole, rolbypassrls, rolsuper
+    from pg_roles
+    where rolname in (
+      'auctionpro_app', 'auctionpro_migrator',
+      'auctionpro_system_functions', 'auctionpro_worker'
+    )
+    order by rolname
+  `);
+  assert.deepEqual(
+    rolesResult.rows.map((row) => row.rolname),
+    ['auctionpro_app', 'auctionpro_migrator', 'auctionpro_system_functions', 'auctionpro_worker'],
+  );
+  for (const role of rolesResult.rows) {
+    assert.equal(role.rolcanlogin, role.rolname !== 'auctionpro_system_functions',
+      `${role.rolname} login capability mismatch`);
+    assert.equal(role.rolcreatedb, false, `${role.rolname} should not create databases`);
+    assert.equal(role.rolcreaterole, false, `${role.rolname} should not create roles`);
+    assert.equal(role.rolsuper, false, `${role.rolname} should not be a superuser`);
+    assert.equal(role.rolbypassrls, false, `${role.rolname} should not bypass RLS`);
+  }
+}
+
 async function verifyRoles() {
   loadDotEnv();
 
@@ -92,33 +116,7 @@ async function verifyRoles() {
   await client.connect();
 
   try {
-    const rolesResult = await client.query(`
-      select rolname, rolcanlogin, rolcreatedb, rolcreaterole, rolbypassrls
-      from pg_roles
-      where rolname in (
-        'auctionpro_app',
-        'auctionpro_migrator',
-        'auctionpro_system_functions',
-        'auctionpro_worker'
-      )
-      order by rolname
-    `);
-
-    assert.deepEqual(
-      rolesResult.rows.map((row) => row.rolname),
-      ['auctionpro_app', 'auctionpro_migrator', 'auctionpro_system_functions', 'auctionpro_worker'],
-    );
-
-    for (const role of rolesResult.rows) {
-      assert.equal(
-        role.rolcanlogin,
-        role.rolname !== 'auctionpro_system_functions',
-        `${role.rolname} login capability mismatch`,
-      );
-      assert.equal(role.rolcreatedb, false, `${role.rolname} should not create databases`);
-      assert.equal(role.rolcreaterole, false, `${role.rolname} should not create roles`);
-      assert.equal(role.rolbypassrls, false, `${role.rolname} should not bypass RLS`);
-    }
+    await verifyRoleAttributes(client);
 
     const schemaPrivilegesResult = await client.query(`
       select
@@ -208,4 +206,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { verifyProtectedTables };
+module.exports = { verifyProtectedTables, verifyRoleAttributes };

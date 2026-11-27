@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 const { loadDotEnv } = require('../../../scripts/db-env');
-const { verifyProtectedTables } = require('../../../scripts/db-verify-roles');
+const { verifyProtectedTables, verifyRoleAttributes } = require('../../../scripts/db-verify-roles');
 
 loadDotEnv();
 
@@ -70,6 +70,24 @@ test('worker entry points deny app execution and worker direct outbox reads', as
       await assert.rejects(client.query(`select * from ${table} limit 1`), { code: '42501' });
     }
   });
+});
+
+test('role verifier rejects superusers even without the BYPASSRLS attribute', async () => {
+  const names = ['auctionpro_app', 'auctionpro_migrator', 'auctionpro_system_functions', 'auctionpro_worker'];
+  const rows = names.map((rolname) => ({
+    rolname, rolcanlogin: rolname !== 'auctionpro_system_functions', rolcreatedb: false,
+    rolcreaterole: false, rolbypassrls: false, rolsuper: false,
+  }));
+  const client = { query: async (sql) => {
+    assert.match(sql, /\brolsuper\b/);
+    return { rows };
+  } };
+  await verifyRoleAttributes(client);
+  for (const role of rows) {
+    role.rolsuper = true;
+    await assert.rejects(verifyRoleAttributes(client), new RegExp(`${role.rolname} should not be a superuser`));
+    role.rolsuper = false;
+  }
 });
 
 test('role verifier detects missing protections, unsafe ownership and worker column access without tenant_id', async () => {
