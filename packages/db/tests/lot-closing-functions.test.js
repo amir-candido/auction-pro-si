@@ -1063,6 +1063,60 @@ serialTest(
   },
 );
 
+serialTest('concurrent direct closes finalize the same sold lot only once', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (first) => {
+    const fixture = await createFixture(first, 'concurrent-direct');
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (second) => {
+      await first.query('begin');
+      await second.query('begin');
+      let pending;
+      try {
+        await first.query("set local statement_timeout = '8s'");
+        await second.query("set local statement_timeout = '8s'");
+        await setLocalTenantContext(first, {
+          actorType: 'system', requestId: 'close-concurrent-first', tenantId: fixture.tenantAId,
+        });
+        await setLocalTenantContext(second, {
+          actorType: 'system', requestId: 'close-concurrent-second', tenantId: fixture.tenantAId,
+        });
+        const firstResult = await closeLot(first, fixture.auctionAId, fixture.soldLotId, 'close-concurrent-first');
+        assert.equal(firstResult.status, 'sold');
+        const pid = (await second.query('select pg_backend_pid() as pid')).rows[0].pid;
+        pending = closeLot(second, fixture.auctionAId, fixture.soldLotId, 'close-concurrent-second');
+        pending.catch(() => {});
+        let blocked = false;
+        for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+          blocked = (await first.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+          if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(blocked, true, 'second close should wait for the first transaction');
+        await first.query('commit');
+        const secondResult = await pending;
+        assert.equal(secondResult.status, 'skipped');
+        assert.equal(secondResult.reason, 'LOT_ALREADY_FINAL');
+        await second.query('commit');
+      } finally {
+        await first.query('rollback').catch(() => {});
+        if (pending) await pending.catch(() => {});
+        await second.query('rollback').catch(() => {});
+      }
+    });
+    await withTransaction(first, {
+      actorType: 'system', requestId: 'close-concurrent-read', tenantId: fixture.tenantAId,
+    }, async () => {
+      const result = await first.query(`
+        select (select count(*)::int from email_outbox where tenant_id = $1 and dedupe_key = $2) as emails,
+               (select count(*)::int from audit_events where tenant_id = $1 and lot_id = $3 and action = 'lot.sold') as sold_audits,
+               (select sold_lot_count from auction_registrations where tenant_id = $1 and id = $4) as sold_count,
+               (select status from lots where tenant_id = $1 and id = $3) as status
+      `, [fixture.tenantAId,
+        `lot_sold_winner:${fixture.tenantAId}:${fixture.auctionAId}:${fixture.soldLotId}:${fixture.registrationAId}`,
+        fixture.soldLotId, fixture.registrationAId]);
+      assert.deepEqual(result.rows[0], { emails: 1, sold_audits: 1, sold_count: 1, status: 'sold' });
+    });
+  });
+});
+
 serialTest(
   'close_lot queues auction closed summary exactly once when final lot closes auction',
   async () => {
