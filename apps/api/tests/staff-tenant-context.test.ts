@@ -142,6 +142,30 @@ test('staff tenant authorization rejects missing, invalid, and unknown tenant co
   });
 });
 
+test('staff transaction context is cleared after rollback on a reused connection', async () => {
+  const fixtures = await currentFixtures();
+
+  await withClient(appDatabaseUrl, async (client) => {
+    await client.query('begin');
+    await authorizeStaffTenantContext(staffUser(fixtures.users.active), {
+      client,
+      requestId: 'staff-authz-rollback-reset',
+      selectedTenantId: fixtures.tenants['api-staff-authz-active-a'],
+    });
+    await client.query('rollback');
+
+    const settings = await client.query(`
+      select current_setting('app.current_tenant_id', true) as tenant_id,
+             current_setting('app.current_actor_type', true) as actor_type,
+             current_setting('app.current_actor_user_id', true) as actor_user_id,
+             current_setting('app.current_request_id', true) as request_id
+    `);
+    for (const value of Object.values(settings.rows[0])) {
+      assert.ok(value === '' || value === null);
+    }
+  });
+});
+
 test('staff tenant authorization rejects no membership and cross-tenant access', async () => {
   const fixtures = await currentFixtures();
 

@@ -84,6 +84,26 @@ test('subscription denies an inactive registration or membership result', async 
   assert.match(response.body || '', /websocket_subscription_forbidden/);
 });
 
+test('each subscription rechecks access and denies a later request after revocation', async () => {
+  let active = true;
+  let subscriptions = 0;
+  const handler = createWebSocketHandler({
+    authorizeSubscription: async () => active,
+    registry: {
+      getConnection: async () => connection,
+      subscribe: async () => {
+        subscriptions += 1;
+      },
+    } as never,
+  });
+  const request = event('subscribe', { auction_id: 'auction-1', channel: 'auction' });
+
+  assert.equal((await handler(request)).statusCode, 200);
+  active = false;
+  assert.equal((await handler(request)).statusCode, 403);
+  assert.equal(subscriptions, 1);
+});
+
 test('tenant switch requires reconnect because an existing connection cannot change auction context', async () => {
   const handler = createWebSocketHandler({
     authorizeSubscription: async () => true,

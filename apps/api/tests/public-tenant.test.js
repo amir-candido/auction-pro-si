@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publicHostnameFromHeaders } from '../src/public-tenant.ts';
+import { publicHostnameFromHeaders, resolvePublicTenant } from '../src/public-tenant.ts';
 
 const apiTestDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(apiTestDir, '..', '..', '..');
@@ -231,6 +231,44 @@ test('public host override is gated to local/test or explicitly enabled dev', ()
     }),
     'execute-api.example.test',
   );
+});
+
+test('public host resolution rejects invalid or reserved hosts before querying', async () => {
+  let queries = 0;
+  let queriedHostname;
+  const client = {
+    query: async (_query, values) => {
+      queries += 1;
+      queriedHostname = values[0];
+      return { rowCount: 0, rows: [] };
+    },
+  };
+
+  for (const [host, code] of [
+    ['bad..example.test', 'invalid_public_host'],
+    ['app.example.test', 'reserved_public_host'],
+  ]) {
+    await assert.rejects(
+      resolvePublicTenant({ client, env: { APP_ENV: 'production' }, headers: { host } }),
+      (error) => error.code === code,
+    );
+  }
+  assert.equal(queries, 0);
+
+  await assert.rejects(
+    resolvePublicTenant({
+      client,
+      env: { APP_ENV: 'production', AUCTIONPRO_ENABLE_DEV_PUBLIC_HOST_OVERRIDE: 'true' },
+      headers: {
+        host: 'unknown.example.test',
+        'x-auctionpro-public-host': 'tenant-a.example.test',
+        'x-forwarded-host': 'tenant-a.example.test',
+      },
+    }),
+    (error) => error.code === 'public_tenant_not_found',
+  );
+  assert.equal(queries, 1);
+  assert.equal(queriedHostname, 'unknown.example.test');
 });
 
 test('GET /public/tenant supports the public host override in explicitly enabled dev', async () => {

@@ -47,6 +47,30 @@ async function assertRejectsWithSavepoint(client, queryPromiseFactory, expectedE
   }
 }
 
+test('worker entry points deny app execution and worker direct outbox reads', async () => {
+  const entries = [
+    'close_due_lots(integer,text)',
+    'claim_email_outbox_batch(integer,text)',
+    'claim_broadcast_outbox_event(text)',
+    'claim_settlement_jobs(integer,integer)',
+  ];
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
+    for (const signature of entries) {
+      const result = await client.query(
+        `select has_function_privilege('auctionpro_app', $1, 'execute') as app_execute,
+                has_function_privilege('auctionpro_worker', $1, 'execute') as worker_execute`,
+        [signature],
+      );
+      assert.deepEqual(result.rows[0], { app_execute: false, worker_execute: true }, signature);
+    }
+  });
+  await withClient(connectionStringFor('WORKER_DATABASE_URL'), async (client) => {
+    for (const table of ['email_outbox', 'broadcast_outbox', 'settlement_jobs']) {
+      await assert.rejects(client.query(`select * from ${table} limit 1`), { code: '42501' });
+    }
+  });
+});
+
 test('migration 001 creates pgcrypto and canonical tenants table', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
     const extension = await client.query("select 1 from pg_extension where extname = 'pgcrypto'");
