@@ -482,6 +482,17 @@ need the auction lock but must reauthorize per request; an already-running read 
 link retain the specified revocation limitations. Compare this candidate to every current writer and
 the effective catalog before concluding that the graph is complete.
 
+Outbox work needs explicit treatment in that comparison. The current email and broadcast status
+triggers insert audit rows that reference auctions and lots, so a worker transition can acquire
+implicit foreign-key locks after it has locked an outbox row. Bid and close transactions can lock
+auction/lot rows and enqueue outbox records. This is a possible reverse-order interaction, not a
+reproduced deadlock. For a worker operation that can interact with an auction transaction, discover
+the candidate and its auction without retaining an outbox row lock, acquire the gate and auction key,
+then recheck and claim or transition the row in a short transaction; do not send a message while
+holding these locks. Review claim/recovery batches, global operations, null-auction records,
+deduplication conflicts and trigger/FK waits individually, and use barriers to establish whether
+this ordering or another bounded interface is safe before changing worker grants.
+
 For an eligible new bid, extension uses the same post-lock decision time and cannot shorten the
 current deadline. The implementation review must settle a no-increase outcome and its counter/audit
 behavior, validate trigger-window and extension values and the configured cap, and specify which
