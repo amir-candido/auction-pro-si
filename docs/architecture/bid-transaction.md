@@ -478,7 +478,10 @@ registration is not a lock-free step. The candidate ordering above must account 
 referenced-key changes, trigger and uniqueness waits, and every writer before it can be accepted.
 The shared auction lock may serialize participating transactions, but it does not establish safety
 against a writer outside that protocol. The catalog inspection does not prove a deadlock or settle
-the final ordering; exercise the actual replacement with barrier tests and effective privilege checks.
+the final ordering. A synthetic barrier test held a lot `FOR UPDATE`, observed a request-identity
+insert waiting, then released the lock and observed the insert complete; both transactions rolled
+back. This confirms one source-schema wait edge, not an end-to-end deadlock or replacement proof.
+Exercise the actual replacement with barrier tests and effective privilege checks.
 
 | Participating path | Required gate / auction coordination | Particular checks |
 | --- | --- | --- |

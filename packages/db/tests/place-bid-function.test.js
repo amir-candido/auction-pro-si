@@ -3914,6 +3914,53 @@ test('close waiting on a pre-deadline bid rechecks the deadline and winner',
     });
   });
 
+test('request identity insertion waits for a conflicting lot row lock', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
+    const fixture = (await createFixture(locker)).tenantA;
+    await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (claimant) => {
+      await locker.query('begin');
+      await claimant.query('begin');
+      let pending;
+      try {
+        await locker.query("set local statement_timeout = '8s'");
+        await claimant.query("set local statement_timeout = '8s'");
+        await setLocalTenantContext(locker, {
+          actorType: 'system', tenantId: fixture.tenantId, requestId: 'claim-parent-lock',
+        });
+        await setLocalTenantContext(claimant, {
+          actorType: 'system', tenantId: fixture.tenantId, requestId: 'claim-parent-insert',
+        });
+        const expiryColumn = await claimant.query(`select exists (
+          select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'bid_idempotency_keys' and column_name = 'expires_at'
+        ) as present`);
+        await locker.query('select id from lots where tenant_id = $1 and id = $2 for update', [fixture.tenantId, fixture.lotId]);
+        const pid = (await claimant.query('select pg_backend_pid() as pid')).rows[0].pid;
+        const expiryName = expiryColumn.rows[0].present ? ', expires_at' : '';
+        const expiryValue = expiryColumn.rows[0].present ? ", now() + interval '1 day'" : '';
+        pending = claimant.query(`
+          insert into bid_idempotency_keys
+            (tenant_id, auction_id, lot_id, auction_registration_id, idempotency_key, result_status${expiryName})
+          values ($1, $2, $3, $4, 'claim-parent-test', 'processing'${expiryValue})
+        `, [fixture.tenantId, fixture.auctionId, fixture.lotId, fixture.registrationId]);
+        pending.catch(() => {});
+        let blocked = false;
+        for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+          blocked = (await locker.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+          if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(blocked, true, 'the foreign-key check must wait for the lot lock');
+        await locker.query('rollback');
+        assert.equal((await pending).rowCount, 1);
+      } finally {
+        await locker.query('rollback').catch(() => {});
+        if (pending) await pending.catch(() => {});
+        await claimant.query('rollback').catch(() => {});
+      }
+    });
+  });
+});
+
 test('candidate revocation gate orders in-flight and subsequent synthetic transactions', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (first) => {
     const fixture = (await createFixture(first)).tenantA;
