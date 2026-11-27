@@ -466,6 +466,20 @@ than acquiring an earlier class out of order. Audit, outbox and retained result 
 same transaction. This is an order to validate against actual foreign-key and trigger waits, not a
 claim that the existing functions follow it.
 
+**Foreign-key lock review increment, 2026-11-26 (agent).** On a disposable PostgreSQL 16 build
+with migrations 001–074, the catalog shows non-deferrable foreign keys from
+`bid_idempotency_keys` to lots and registrations, and from its completed result to bids or bid
+attempts. Bids and attempts in turn reference lots, registrations, auctions, profiles and users;
+lots reference current and final registrations and profiles. Audit and outbox records also
+reference auction and lot rows, and email outbox records can reference registrations, profiles and
+invoices. Inserting or changing references may therefore take implicit parent key-share locks before
+the next explicit `FOR UPDATE`. In particular, claiming a new request before locking the lot and
+registration is not a lock-free step. The candidate ordering above must account for those checks,
+referenced-key changes, trigger and uniqueness waits, and every writer before it can be accepted.
+The shared auction lock may serialize participating transactions, but it does not establish safety
+against a writer outside that protocol. The catalog inspection does not prove a deadlock or settle
+the final ordering; exercise the actual replacement with barrier tests and effective privilege checks.
+
 | Participating path | Required gate / auction coordination | Particular checks |
 | --- | --- | --- |
 | New bid and replay | Shared gate, target auction key; identity and current registration rechecked. | Permanent request identity, cross-lot limits, all affected registrations and proxies, post-lock decision time; replay must not rerun a bid. |
