@@ -984,6 +984,24 @@ design and review before cutover. Lock ordering for bid revocation, exact staff 
 the source-version catalog/caller manifest remain unresolved implementation inputs; do not infer
 that this proposal has passed authorization or transition tests.
 
+**T004 security review contract (agent, 2026-11-26).** The context and projection choices in this
+section and the following two sections are the design input for replacement work, not evidence of
+enforcement. Before each affected legacy safeguard is retired, review its exact implementation and
+record tests for these boundaries:
+
+| Boundary | Required decision and verification |
+| --- | --- |
+| Trusted context | Derive actor and user from the verified issuer, pool, subject and identity kind; never accept a request-supplied user or role. Initialize actor, user and request values within each transaction; check commit, rollback, exceptions, nested overrides and reused connections. Test forged HTTP identity separately from the known arbitrary-SQL shared-role limitation. |
+| Staff projection | Resolve active user and installation access on each private request; authorize each operation and select only its permitted fields. Test O/M/F full readiness and S triage as specified below, including exports, action responses, alternate reads and unknown audit events. Deny withheld data rather than substituting unrestricted metadata. |
+| Bidder ownership | Check active user, owned active profile, registration and auction relationship for each permitted resource operation; enforce old and new row ownership and immutable links on mutations. Test another bidder, mismatched relationships, direct database access, proof intent/completion and signed-link access. |
+| Revocation | Serialize each mutation's fresh access decision with the relevant revocation path. A revocation that commits first denies the mutation; an already authorized mutation can finish before revocation completes. Reads started before revocation and issued signed links retain the separately stated limits. Use barrier tests for both orderings; do not assume a final bid lock order before T009. |
+| Replay | Freshly authorize the same active user, owned active profile and registration before returning the stored result. An authorized matching replay has no new bid, deadline decision, extension, notification or business audit; changed input conflicts. A denied replay neither reveals nor overwrites the stored result. Test concurrent replay, revocation and connection reuse. |
+
+The detailed role/field matrix, signed-link lifetime and concrete lock graph still require decisions
+and implementation-level security review. The agent may conduct that review under the constitution;
+record its author, reasoning and evidence and stop if a critical safeguard cannot be preserved or
+verified. No test or replacement control is claimed by this design review.
+
 #### Accepted access direction and proposed detailed projections
 
 On 2026-11-25 the product owner accepted the access direction recorded in the
