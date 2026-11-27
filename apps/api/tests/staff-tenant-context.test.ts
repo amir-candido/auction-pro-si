@@ -268,6 +268,37 @@ test('staff tenant authorization rejects membership removed after identity resol
   });
 });
 
+test('staff tenant authorization reads the current role after identity resolution', async () => {
+  const fixtures = await currentFixtures();
+  const resolvedBeforeRoleChange = staffUser(fixtures.users.active);
+  await withClient(migratorDatabaseUrl, async (client) => {
+    await client.query('begin');
+    try {
+      await setTenantContext(client, fixtures.tenants['api-staff-authz-active-a'], 'change-role');
+      await client.query("update staff_memberships set role = 'support_operator' where user_id = $1", [
+        fixtures.users.active,
+      ]);
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    }
+  });
+  await withClient(appDatabaseUrl, async (client) => {
+    await client.query('begin');
+    try {
+      const context = await authorizeStaffTenantContext(resolvedBeforeRoleChange, {
+        client,
+        requestId: 'staff-authz-changed-role',
+        selectedTenantId: fixtures.tenants['api-staff-authz-active-a'],
+      });
+      assert.equal(context.role, 'support_operator');
+    } finally {
+      await client.query('rollback');
+    }
+  });
+});
+
 async function assertStaffTenantError(
   client: Client,
   userId: string,
