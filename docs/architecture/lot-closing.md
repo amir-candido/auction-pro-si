@@ -619,7 +619,7 @@ Do not update counts without the protections determined by the shared review.
 > **Review update:** The effective bid, close and batch paths have conflicting lock orders that must
 > be replaced before the target protocol is implemented. The [external feedback assessment](database-and-rls.md#assessment-of-external-postgresql-feedback)
 > records the proposed isolation and retry baseline, limits of the advisory-root and claim suggestions,
-> and remaining human review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
+> and remaining review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
 
 #### Close timing and shared lock review
 
@@ -639,7 +639,7 @@ to commit or roll back, then observe its committed bid and any extension; a bid 
 until the deadline or later is rejected. Coordinate concurrent workers, withdrawals, configuration
 changes and first/last lot status transitions under the same protocol.
 
-Backend/database and auction-domain human review must decide lock acquisition order, fresh reads,
+Backend/database and auction-domain review must decide lock acquisition order, fresh reads,
 lot and auction trailing deadlines, database clock semantics, timeouts and retries across bid,
 close and staff paths. Record the resulting protocol here and in the [bid contract](bid-transaction.md#bid-timing-and-lifecycle-questions-for-review).
 PostgreSQL `now()` is transaction-start time: it cannot be assumed to represent time after a lock
@@ -1148,7 +1148,7 @@ repeat count changes, audit events or notifications. For sold, passed and author
 commit the applicable outcome, counts, readiness, auction status, audit and required deterministic
 outbox entries atomically. Roll them back together on failure. An outbox insertion failure prevents
 commit; later email delivery failure cannot alter the committed outcome. Never send email inside
-the transaction. Exact mutation and lock interfaces remain subject to human review.
+the transaction. Exact mutation and lock interfaces remain subject to review.
 
 #### 19.1 Sold lot integrity
 
@@ -1324,10 +1324,9 @@ changes. A safe executable replacement depends on the shared timing, locking and
 
 ### 24. Required Tests
 
-These are future review and verification requirements. Before implementation, obtain human review of the close contract, narrow selection and per-lot interfaces,
+These are future review and verification requirements. Before implementation, review the close contract, narrow selection and per-lot interfaces,
 ownership and grants, tenant context, shared bid/close/staff locks and deadlines, lifecycle changes,
-audit, outbox and recovery. Backend/database, auction-domain, security and operations reviewers are
-needed as applicable; owners and reviewers remain unassigned. Record decisions in the corresponding
+audit, outbox and recovery. Cover backend/database, auction-domain, security and operations perspectives as applicable; the agent may review under the constitution. Record decisions, authorship and evidence in the corresponding
 contract sections and reconcile the bid contract where shared.
 
 After review, verify the cases below and record environment, version, results, failures and skipped

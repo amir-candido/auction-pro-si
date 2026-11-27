@@ -483,7 +483,7 @@ Review isolation, retry behavior and contention together as part of the locking 
 > **Review update:** The effective bid, close and batch paths have conflicting lock orders that must
 > be replaced before the target protocol is implemented. The [external feedback assessment](database-and-rls.md#assessment-of-external-postgresql-feedback)
 > records the proposed isolation and retry baseline, limits of the advisory-root and claim suggestions,
-> and remaining human review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
+> and remaining review and concurrency tests. The auction-wide direction is agreed; no complete replacement protocol is approved or verified.
 
 #### Registration state and locking review
 
@@ -494,7 +494,7 @@ remove one from the previous leader. These decisions and their updates must rema
 concurrent bids on the same and different lots, close outcomes, withdrawals and staff limit or
 eligibility changes.
 
-Backend/database and auction-domain human review must establish the complete acquisition order,
+Backend/database and auction-domain review must establish the complete acquisition order,
 advisory-lock scope, deterministic locking of all affected registrations, fresh reads, timeout and
 retry behavior, and coordination with staff and close paths. The examples above do not resolve those
 choices. Record the reviewed protocol here and in the [close contract](lot-closing.md#6-worker-architecture), and
@@ -541,9 +541,8 @@ exact boundary, delayed commit, soft-close windows, replays, failure and concurr
 
 #### Bid timing and lifecycle questions for review
 
-The decision-time rule does not settle the following. Backend/database and auction-domain human
-review is required before implementation; security and operations review applies to permissions and
-clock/failure handling. Reviewers and owners have not yet been assigned. Record resulting decisions
+The decision-time rule does not settle the following. Backend/database and auction-domain review is required for the protocol; security and operations review applies to permissions and
+clock/failure handling. The agent may perform these reviews under the constitution. Record resulting decisions
 in this contract and, where shared, the [close-worker contract](lot-closing.md#6-worker-architecture).
 
 - **Shared locks and fresh state:** Determine the complete lock order across bids, closing and
@@ -1733,12 +1732,12 @@ Unexpected SYSTEM_ERROR spike
 
 ### 23. Required Test Scenarios
 
-The lists below are future verification requirements. Before implementation, submit the reconciled bid contract for human review by backend/database and
-auction-domain reviewers, with security review for authorization and RLS and operational review
+The lists below are future verification requirements. Before implementation, review the reconciled bid contract from backend/database and
+auction-domain perspectives, with security review for authorization and RLS and operational review
 for clock monitoring, errors and recovery. Review the shared bid/close/staff lock order, fresh reads,
 applicable deadlines and lifecycle transitions; extension configuration; idempotency storage,
 permanent retention and late-retry enforcement; response semantics; and atomic audit/outbox and error handling. Record
-decisions in the relevant contract sections. Reviewers and owners remain unassigned.
+decisions, authorship and evidence in the relevant contract sections; agent review is permitted subject to the constitution’s stop conditions.
 
 After those decisions, implementation verification must cover the scenarios below and the following
 boundary cases. Record environment, version, results and failures in the active feature or linked evidence;

@@ -93,6 +93,10 @@ mapping or upgrading old datasets is not a feature requirement. This decision do
 or authorize a particular destructive operation. Future operating installations still require
 the separately determined backup, recovery, privacy and audit safeguards.
 
+## Autonomous delivery decision
+
+On 2026-11-26 the product owner authorized autonomous technical review, bounded design decisions, local implementation and verification for this transition. Named reviewer assignment and advance human review are not prerequisites. Record the reasoning, evidence, tests and remaining risks; never represent an agent review as human approval. Preserve existing controls until their replacements are reviewed, implemented and tested. The constitution’s stop conditions, architecture and scope decisions, production and real-data restrictions, and separate release acceptance remain binding. Ask for a concrete human decision only when those conditions apply or the work cannot otherwise proceed.
+
 ## Requirements
 
 - **FR-001** Preserve the protections and relationships currently provided by tenant context, keys, policies and grants until tested replacements exist.
@@ -101,14 +105,14 @@ the separately determined backup, recovery, privacy and audit safeguards.
 - **FR-004** Append reviewed migrations to the existing checksum-protected history; support a clean synthetic build and revise fixtures and role verification.
 - **FR-005** Support a clean installation without requiring preservation or conversion of existing development data.
 - **FR-006** Verify source and target effective privileges, function ownership, policies, callers and context, including indirect and worker paths.
-- **FR-007** Record decisions, evidence, tests and named human reviews; distinguish design proposals from approved or verified controls.
+- **FR-007** Record decisions, review authorship, evidence and tests; distinguish agent review, human decisions, proposals and verified controls.
 - **FR-008** Account for both first-release soft-close modes in the reviewed bid and close protocol and verification; do not treat their product selection as evidence of implementation or acceptance.
 
 ## Open decisions and constraints
 
 The product owner agreed to a correctness-first direction: serialize auction-changing transactions using an auction-wide transaction-scoped advisory lock in both closing modes, and measure contention before considering finer-grained concurrency. The detailed lock graph, revocation coordination, deadline protocol, implementation and verification remain outstanding; this direction does not constitute approval of a complete protocol. See the [bid](../../docs/architecture/bid-transaction.md#agreed-auction-lock-direction) and [close](../../docs/architecture/lot-closing.md#close-timing-and-shared-lock-review) contracts.
 
-Extension configuration and intervention rules, detailed action and field permissions, effective intended privilege manifest and named security and operations reviews remain open. Source evidence indicates lock-order inversion and `now()` deadline behavior; candidate schedules and the detailed protocol require reproduction and review. The access direction is accepted; replacement controls are not yet implemented or verified. Production, real client data, destructive changes and deployed AWS operations remain subject to constitution safeguards.
+Extension configuration and intervention rules, detailed action and field permissions, effective intended privilege manifest and security and operations review findings remain open. Source evidence indicates lock-order inversion and `now()` deadline behavior; candidate schedules and the detailed protocol require reproduction and review. The access direction is accepted; replacement controls are not yet implemented or verified. Production, real client data, destructive changes and deployed AWS operations remain subject to constitution safeguards.
 
 ## Evidence
 

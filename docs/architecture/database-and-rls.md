@@ -1014,8 +1014,8 @@ The review must enumerate all locks, implicit foreign-key/trigger locks and wait
 close, withdrawal, lifecycle, status revocation and staff changes, including the dynamic rewrites.
 It must choose compatible lock modes and retry/timeout rules, prove no cyclic wait in the proposed
 graph, and test the graph with barriers on two or more connections. The bid specification requires
-backend/database and auction-domain human review before implementation, plus security and operations
-review. Record named reviewers, decisions and evidence in both bid and close contracts. Until that
+backend/database and auction-domain review before implementation, plus security and operations
+review. The agent may perform these reviews under the constitution. Record authorship, decisions and evidence in both bid and close contracts. Until that
 review, the candidate is not an implementation-ready approved lock order.
 
 The current non-test API source calls `recalculate_registration_readiness(uuid)` directly from
@@ -1046,7 +1046,7 @@ Run the full migration history at each relevant baseline, reconcile pre/post cou
 and test migration failure, restore and forward-fix as described above. No stage may use an
 existing database without a separately reviewed preservation decision. Record exact versions,
 commands and observed results; a planned test is not a passed test. The bid lock and decision-time
-design also remains subject to the human reviews identified in the bid transaction specification.
+design also remains subject to the reviews identified in the bid transaction specification.
 
 ---
 
@@ -1171,10 +1171,10 @@ separate preflight-rejection fixtures, not automatically accepted historical dat
 records and intended mappings, and explicitly explain permitted differences rather than assuming
 byte-identical rows after schema changes.
 
-**Review state.** Backend/database and auction-domain human approval of a concrete protocol remains
-open, as do security and operations reviews. Obtain reviewer identity, date, source version and
-inspected evidence before recording an acceptance. This supplied feedback strengthens the gates; it
-does not certify a chosen protocol or authorize conversion of any database.
+**Review state.** Complete review of a concrete protocol remains open, as do security and
+operations reviews. The 2026-11-26 autonomous delivery decision permits the agent to conduct these
+reviews; record authorship, date, source version and evidence. This supplied feedback does not
+certify a chosen protocol or authorize conversion of any database.
 
 #### Source caller classification and transaction review handoff
 
@@ -1222,8 +1222,8 @@ participating transactions. The transaction-scoped auction advisory lock directi
 its detailed graph and capacity remain to be reviewed and measured. Re-read state after waits, include transaction rollback and retry,
 and test using independent connections with explicit barriers and bounded timeouts. The user-facing
 bid result after a retry must reflect a fresh decision; do not silently replay a previously failed
-transaction as an accepted result. Backend/database and auction-domain approval remains mandatory
-before implementation, with security and operations review of the adjacent controls.
+transaction as an accepted result. Backend/database and auction-domain review remains required
+before implementation, with security and operations review of the adjacent controls; the agent may perform it under the constitution.
 
 #### Source baseline evidence and shared-lock review, 2026-11-25
 
@@ -1266,16 +1266,29 @@ the complete durable audit record; projections and durable retention are separat
 baseline is subject to security and product review of actual roles, each event and field, and equivalent
 exports and alternate routes. Unknown audit actions receive common fields only until reviewed.
 
-**Required human reviews and release gates:** backend/database and auction-domain reviewers must
-approve a single shared bid/close/withdrawal/staff/revocation lock graph, deadline interactions,
+**Required reviews and release gates:** backend/database and auction-domain review must cover a single shared bid/close/withdrawal/staff/revocation lock graph, deadline interactions,
 lifecycle and retry semantics in both transaction contracts. Security must review principal derivation,
 revocation, field projections, all effective ACLs, RLS and definer owners; operations must review clock,
-timeouts, worker recovery and migration/restore. Assign named reviewers and record their decisions
-and evidence. These reviews are not yet performed. A compatible order must address both identified
+timeouts, worker recovery and migration/restore. The agent may perform these reviews under the constitution; record authorship, decisions
+and evidence. Complete protocol review remains outstanding. A compatible order must address both identified
 lock inversions and registration advisory locks under the agreed auction-wide direction; verify
 foreign-key and trigger locks and use barrier-controlled concurrent tests. Only capture
 one `clock_timestamp()` after all required decision locks and fresh deadline reads, as the canonical
 bid contract requires. Do not treat the illustrative order in either legacy contract as approval.
+
+**T002 review responsibilities:** The product owner authorized autonomous technical review on
+2026-11-26. Named assignments are not a prerequisite; record the author, decision, evidence and
+remaining risks for each review. Agent review is not human approval, and the constitution’s stop
+conditions and separate release acceptance still apply.
+
+| Perspective | Decisions and checks |
+| --- | --- |
+| Auction domain / product | Bid, close and withdrawal behavior in both closing modes; deadlines, extensions, lifecycle, interventions and retries. |
+| PostgreSQL / backend | Complete shared lock graph, revocation coordination, post-lock decision time, retry protocol and transaction evidence, including implicit locks. |
+| Security | Trusted principal and context, authorization and revocation, effective privileges, RLS and function ownership, proof access, audit fields and projections. |
+| Operations | Clock and timeouts, contention and capacity, worker recovery, migration and restoration procedures, and operational readiness evidence. |
+
+These are required review perspectives, not claims that the underlying reviews or verification are complete.
 
 **Transition rehearsal plan:** after the reviews and replacement design are ready, use a new disposable
 synthetic instance, capture source version and checksums, role/catalog snapshot and representative

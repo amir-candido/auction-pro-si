@@ -2,12 +2,12 @@
 
 **Inputs**: [spec.md](spec.md), [plan.md](plan.md), [source review](../../docs/architecture/database-and-rls.md#source-baseline-evidence-and-shared-lock-review-2026-11-25), [lock-review evidence](../../docs/evidence/2026-11-25-postgresql-lock-review.md). The three active stories below map to the scenarios in the specification. No optional data model, contracts or research artifacts were supplied.
 
-**Safeguards**: Preserve existing tenant controls until replacements are reviewed, implemented and tested. This task list does not authorize conversion or deletion of an existing database, use of real client data, production changes, or agent-operated deployed AWS verification. Named reviewers make their own decisions; a task cannot treat an agent's proposal as their approval.
+**Safeguards**: Preserve existing tenant controls until replacements are reviewed, implemented and tested. This task list does not authorize conversion or deletion of an existing database, use of real client data, production changes, or agent-operated deployed AWS verification. The agent may review and make bounded decisions autonomously under the constitution. Record review authorship and evidence; do not claim human approval or bypass an explicit stop condition.
 
 ## Phase 1: Setup
 
 - [x] T001 Record the synthetic PostgreSQL baseline, permitted scope and how to run the existing role verifier in `docs/architecture/database-and-rls.md`; do not modify any existing database without authorization. Documentation review only; no database accessed or modified.
-- [ ] T002 Identify domain, PostgreSQL, security and operations reviewers and the decisions each must make in `docs/architecture/database-and-rls.md`.
+- [x] T002 Identify domain, PostgreSQL, security and operations review responsibilities and decisions in `docs/architecture/database-and-rls.md`; named assignment is not a prerequisite. Responsibilities recorded under the 2026-11-26 autonomous delivery decision; substantive reviews remain open.
 
 ## Phase 2: Foundational review
 
@@ -17,7 +17,7 @@
 - [ ] T006 Define and add focused audit and redaction cases in `apps/api/tests/staff-audit-events.test.js` for the reviewed projection, including applicable replay and revocation events; run against replacements before removing existing protections.
 - [ ] T007 Add trusted-host and route-boundary verification in `apps/api/tests/public-tenant.test.js` and `apps/api/tests/staff-tenant-context.test.ts`; cover indirect, worker and current or legacy stream entry points identified by T003 in appropriate tests under `apps/api/tests/` and `packages/db/tests/`.
 - [ ] T008 Add synthetic barrier cases for observed bid, close and revocation schedules in `packages/db/tests/place-bid-function.test.js` and `packages/db/tests/lot-closing-functions.test.js`; record observed results in `docs/architecture/database-and-rls.md`.
-- [ ] T009 Develop the agreed auction-wide transaction-scoped advisory lock direction for both closing modes, including all participating paths, cross-auction revocation, deadline interaction, settings, interventions and staggered scheduling. Obtain named PostgreSQL and auction-domain review of the complete lock graph, post-lock decision time and retry protocol; measure representative contention and near-deadline delays. Record decisions and evidence in the bid and close contracts. The direction is agreed; the detailed protocol and its verification are not complete.
+- [ ] T009 Develop the agreed auction-wide transaction-scoped advisory lock direction for both closing modes, including all participating paths, cross-auction revocation, deadline interaction, settings, interventions and staggered scheduling. Review the complete lock graph from PostgreSQL and auction-domain perspectives, post-lock decision time and retry protocol; measure representative contention and near-deadline delays. Record decisions and evidence in the bid and close contracts. The direction is agreed; the detailed protocol and its verification are not complete.
 - [x] T010 Superseded: the product owner confirmed existing development data need not be preserved; no preserved-data transition is required.
 
 **Checkpoint**: Review evidence and decisions needed for an implementation increment must be recorded before that increment changes the corresponding safeguard. Synthetic test preparation may proceed before all reviews; human approval cannot be assumed.
@@ -78,12 +78,12 @@ The product owner has decided existing development data can be discarded. The fo
 
 ## Dependencies and execution order
 
-- T001–T002 precede substantive review. T003–T010 produce shared evidence, tests and decisions; T008 can investigate before T009, but its results do not themselves constitute approval.
+- T001–T002 establish the baseline and review responsibilities. T003–T010 produce shared evidence, tests and decisions; T008 can investigate before T009, but its results do not themselves constitute approval.
 - T011–T014 can be designed incrementally after relevant review; T015 requires the integrated replacements from US2 and US3. US1 is a synthetic baseline milestone, not a releasable feature by itself.
 - T016–T018 and T006 precede their respective replacement tasks T019 and T020–T022. Each replacement requires its applicable review and passing tests before retiring the corresponding legacy controls. T023 depends on the replacement access path.
 - T024–T025 precede T026 and T027; those changes require the T003 manifest and T009 protocol review. T028 requires T005–T006 and coordinated bid/close changes. T029 requires T003 and T012. T030 verifies the integrated result.
 - T010 and T031–T034 are superseded by the existing-data decision.
-- T035–T037 follow the relevant implementations, verification and named reviews. Test tasks can identify defects requiring iterative changes to preceding tasks.
+- T035–T037 follow the relevant implementations, verification and recorded reviews. Test tasks can identify defects requiring iterative changes to preceding tasks.
 
 ## Parallel examples and implementation strategy
 
