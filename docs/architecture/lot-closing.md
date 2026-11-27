@@ -646,6 +646,15 @@ PostgreSQL `now()` is transaction-start time: it cannot be assumed to represent 
 wait. Timestamp assignments in outcome examples have a different purpose and require contextual
 review; they are not automatically deadline decisions.
 
+**Synthetic bid/close timing evidence, 2026-11-26 (agent).** With migrations 001–074 and soft
+close disabled, a bid decided before the lot deadline was held uncommitted while a direct close
+started and blocked. After the deadline, the bid committed; the waiting close returned
+`LOT_NOT_DUE`, leaving finalization for a later attempt. The source close checks the deadline with
+transaction-start `now()`. The barrier case in `place-bid-function.test.js` expects the close to
+observe the committed winner and finalize using post-lock time and remains TODO on the source
+implementation. This is evidence for that timing requirement, not verification of either
+soft-close mode, batch selection, or the proposed shared lock graph.
+
 The [bid protocol review increment](bid-transaction.md#agreed-auction-lock-direction) proposes a
 shared installation-wide revocation gate followed by the exclusive auction lock for each close
 transaction. Candidate discovery must not retain a lot lock while waiting for the auction lock;
