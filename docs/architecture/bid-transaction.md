@@ -428,8 +428,10 @@ proceed concurrently. Every revocation path and relevant mutation must participa
 and administrative entry points; a writer that bypasses the gate invalidates the guarantee.
 
 After the shared gate, take the auction's exclusive transaction advisory lock before any auction,
-lot, registration or idempotency row lock. For multiple auctions, acquire distinct auction keys in
-stable UUID order. Then acquire and recheck the actor and access records and the auction, lot and
+lot, registration or idempotency row lock. For multiple auctions, derive the actual advisory keys,
+deduplicate them and acquire them in a single stable numeric key order. Ordering UUIDs before hashing
+is insufficient: a collision can make two transactions acquire the same physical keys in opposite
+orders. Then acquire and recheck the actor and access records and the auction, lot and
 affected registration records in one documented order; order multiple registrations by UUID. A
 revocation holding the exclusive gate updates the relevant access records and commits without waiting
 for an auction lock. No external network operation belongs inside either locked transaction. Reserve
@@ -455,7 +457,7 @@ the bid and close paths use it. A local advisory-lock microbenchmark and its lim
 in [database review evidence](database-and-rls.md#protocol-contention-probe-2026-11-26).
 
 **Candidate participation and row order.** Discover identifiers without retaining business locks,
-then acquire the global gate and sorted auction advisory keys. Resolve and lock/recheck the
+then acquire the global gate and sorted, deduplicated physical auction advisory keys. Resolve and lock/recheck the
 authenticated user and applicable access/profile rows in stable identity order, claim or lock the
 request identity, then lock auction rows, lot rows in UUID order, registration advisory keys and
 registration rows in UUID order, and finally affected proxy and other dependent rows. Collect the
