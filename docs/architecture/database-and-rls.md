@@ -957,6 +957,24 @@ also confirmed PUBLIC execution of the invoker trigger `refresh_edit_version()`.
 empty synthetic schema, not a rehearsal of data preservation or proof of the complete caller,
 table/column, inherited-privilege and policy manifest. The verifier's pass is not that manifest.
 
+**T001 baseline and permitted scope.** This observation is historical, not a claim about the
+current state of that container or any deployment. The permitted work is local review and
+verification with fictional data on a new, isolated disposable PostgreSQL cluster. Do not modify,
+reset or remove an existing database or cluster without authorization; role setup changes
+cluster-wide roles. Existing development data need not be preserved, but that decision does not
+authorize its deletion. Real customer data and deployed AWS verification are outside this task.
+
+For a fresh synthetic baseline, follow [local development setup](../local-development.md#create-a-disposable-postgresql-cluster),
+including inspection of environment and dotenv settings, creation of a new cluster, role setup and
+the migration chain. After migrations, set `DB_ADMIN_URL` to that cluster's administrator
+connection and run `npm run db:verify:roles` from the repository root. The verifier reads the
+catalog and reports `Local database roles verified.` on success; investigate failures before
+continuing. It checks role attributes, selected schema and database privileges, and ownership and
+worker table privileges for tables discovered by `tenant_id`. It does not establish a complete
+privilege or policy manifest, and those table checks become ineffective if the column is removed;
+T011–T012 track replacement coverage. This documentation update did not connect to or modify a
+database or repeat the historical verification.
+
 The product owner accepted the audit and information-exposure direction on 2026-11-25; see the
 [feature specification](../../specs/001-tenant-free-transition/spec.md#accepted-audit-and-information-exposure-direction).
 That decision accepts role-appropriate views, preservation and protection of audit history, safe

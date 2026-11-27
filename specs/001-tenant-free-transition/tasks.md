@@ -6,7 +6,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Record the synthetic PostgreSQL baseline, permitted scope and how to run the existing role verifier in `docs/architecture/database-and-rls.md`; do not modify any existing database without authorization.
+- [x] T001 Record the synthetic PostgreSQL baseline, permitted scope and how to run the existing role verifier in `docs/architecture/database-and-rls.md`; do not modify any existing database without authorization. Documentation review only; no database accessed or modified.
 - [ ] T002 Identify domain, PostgreSQL, security and operations reviewers and the decisions each must make in `docs/architecture/database-and-rls.md`.
 
 ## Phase 2: Foundational review
