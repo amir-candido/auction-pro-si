@@ -44,6 +44,7 @@
 **Independent test**: With synthetic identities and a reused connection, staff revocation, insufficient privilege, cross-bidder access and private-proof access all fail or succeed as specified, without relying on tenant selection.
 
 - [ ] T016 [P] [US2] Add active, inactive, revoked and insufficient-role authorization cases to `apps/api/tests/staff-auth.test.ts` and `apps/api/tests/staff-identity.test.ts`.
+  - Increment: staff tenant context now rechecks the current user status inside its transaction; a synthetic test verifies denial when suspension commits after identity resolution but before context lookup. The context suite passed 7/7, audit API suite passed 8 tests, and API typecheck passed. The later concurrent-revocation window, installation-wide replacement, and remaining role cases remain open.
 - [ ] T017 [P] [US2] Add cross-bidder registration and proof access cases to `apps/api/tests/auction-registration.test.js` and `apps/api/tests/bidder-proof-upload.test.js`.
 - [ ] T018 [US2] Add transaction-local context reset and role/policy coverage to `packages/db/tests/bidder-registration-schema.test.js` and `packages/db/tests/proof-deposit-schema.test.js`.
 - [ ] T019 [US2] Implement reviewed transaction-local context and connection reset in `apps/api/src/staff-tenant-context.ts` and appended migrations under `packages/db/migrations/`; satisfy T018 before retiring corresponding controls.

@@ -745,14 +745,23 @@ kind and applicable access checks. A `platform_admin` identity must not acquire 
 without an explicit active staff record and required permission. Preserve referenced inactive users
 for audit and historical records.
 
-The routes examined resolve staff or bidder identity before the business transaction starts. The
-staff context function checks the already-returned user status and then reads membership in the
-transaction; several bidder routes similarly resolve user first, then set bidder context. A user
+The routes examined resolve staff or bidder identity before the business transaction starts. At
+the original review, the staff context function checked the already-returned user status and then
+read membership in the transaction; several bidder routes similarly resolve user first, then set
+bidder context. A user
 could therefore be suspended between the initial read and a later operation unless that operation
 performs an effective fresh check. The bid decision function in migration 039 does read user and
 bidder profile status again, but does so before later advisory and row locks; dynamic historical
 rewrites and the final effective function must be examined before concluding what happens if a bid
-waits while status changes. These are source-level timing observations, not reproduced races.
+waits while status changes. Those were source-level observations; later synthetic barrier results
+are recorded below.
+
+**Staff context increment, 2026-11-26.** Staff context now re-reads the user's active status with
+the tenant and membership lookup inside the transaction. A synthetic test resolves an active user,
+commits suspension, then verifies that the stale identity object is denied; all seven context tests,
+the staff audit API suite and API typecheck passed. This closes that particular pre-transaction
+staleness window but does not lock or serialize the check against a suspension that occurs afterward;
+the shared transaction protocol and its barrier tests remain necessary.
 
 The target contract must establish a decision point for revocation and concurrent work. For each
 mutating operation, check the active user and applicable membership/profile and role inside the

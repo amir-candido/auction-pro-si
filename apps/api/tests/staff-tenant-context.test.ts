@@ -207,6 +207,32 @@ test('staff tenant authorization rejects inactive memberships and inactive tenan
   });
 });
 
+test('staff tenant authorization rechecks a user suspended after identity resolution', async () => {
+  const fixtures = await currentFixtures();
+  const resolvedBeforeSuspension = staffUser(fixtures.users.active);
+  await withClient(migratorDatabaseUrl, async (migrator) => {
+    await migrator.query("update users set status = 'suspended' where id = $1", [
+      fixtures.users.active,
+    ]);
+  });
+  await withClient(appDatabaseUrl, async (client) => {
+    await client.query('begin');
+    try {
+      await assert.rejects(
+        authorizeStaffTenantContext(resolvedBeforeSuspension, {
+          client,
+          requestId: 'staff-authz-stale-user',
+          selectedTenantId: fixtures.tenants['api-staff-authz-active-a'],
+        }),
+        (error: unknown) =>
+          error instanceof StaffTenantContextError && error.code === 'staff_user_inactive',
+      );
+    } finally {
+      await client.query('rollback');
+    }
+  });
+});
+
 async function assertStaffTenantError(
   client: Client,
   userId: string,

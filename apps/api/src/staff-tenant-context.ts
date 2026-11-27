@@ -13,6 +13,7 @@ interface StaffTenantRow {
   slug: string;
   tenant_id: string;
   tenant_status: string;
+  user_status: string | null;
 }
 
 interface QueryClient {
@@ -103,10 +104,12 @@ export async function authorizeStaffTenantContext(
       t.slug,
       t.company_name,
       t.status as tenant_status,
+      u.status as user_status,
       sm.id::text as membership_id,
       sm.role,
       sm.status as membership_status
     from tenants t
+    left join users u on u.id = $2
     left join staff_memberships sm
       on sm.tenant_id = t.id
       and sm.user_id = $2
@@ -120,6 +123,10 @@ export async function authorizeStaffTenantContext(
   }
 
   const row = result.rows[0];
+
+  if (row.user_status !== 'active') {
+    throw new StaffTenantContextError('staff_user_inactive');
+  }
 
   if (row.tenant_status !== 'active') {
     throw new StaffTenantContextError('staff_tenant_inactive');
