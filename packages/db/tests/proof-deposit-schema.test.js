@@ -620,6 +620,16 @@ test('bidder proof upload RLS allows only own registration metadata', async () =
           await appClient.query('rollback').catch(() => {});
           throw error;
         }
+        const resetContext = await appClient.query(`
+          select current_setting('app.current_tenant_id', true) as tenant_id,
+                 current_setting('app.current_actor_type', true) as actor_type,
+                 current_setting('app.current_actor_user_id', true) as actor_user_id,
+                 current_setting('app.current_request_id', true) as request_id
+        `);
+        for (const value of Object.values(resetContext.rows[0])) {
+          assert.ok(value === '' || value === null);
+        }
+        assert.deepEqual((await appClient.query('select id from proof_uploads')).rows, []);
       });
     } finally {
       await cleanupRows(migratorClient);
