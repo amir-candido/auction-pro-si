@@ -11,7 +11,7 @@
 
 ## Phase 2: Foundational review
 
-- [ ] T003 Inventory trusted-host validation, route families, source callers, indirect and external consumers, function ownership, grants, policies, worker paths, and current or legacy stream entry points in `docs/architecture/database-and-rls.md`; for each applicable path record its expected principal, authorization boundary, effective privilege and verification method, including unresolved dynamic or external consumers.
+- [x] T003 Inventory trusted-host validation, route families, source callers, indirect and external consumers, function ownership, grants, policies, worker paths, and current or legacy stream entry points in `docs/architecture/database-and-rls.md`; for each applicable path record its expected principal, authorization boundary, effective privilege and verification method, including unresolved dynamic or external consumers. Source catalog and signature-level boundary inventory recorded; unknown consumers and exact replacement grants remain open for the affected changes.
 - [ ] T004 Specify target trusted transaction-local context, staff projections, ownership and replay/revocation rules in `docs/architecture/database-and-rls.md` and identify required security review.
 - [ ] T005 Review and document action-specific audit fields and redaction rules, including replay and revocation events, in `docs/architecture/database-and-rls.md`; identify required reviewer decisions before implementation.
 - [ ] T006 Define and add focused audit and redaction cases in `apps/api/tests/staff-audit-events.test.js` for the reviewed projection, including applicable replay and revocation events; run against replacements before removing existing protections.
@@ -28,7 +28,7 @@
 **Independent test**: Run the full migration chain and revised fixture on a new disposable synthetic database; role verification checks the expected policies, ownership and grants and operation requires no tenant selection. Story completion depends on the shared reviewed replacements in US2 and US3.
 
 - [ ] T011 [US1] Add role-verifier regression coverage that detects missing protection, ownership or worker restrictions even without a `tenant_id` column in `packages/db/tests/tenants-migration.test.js` and `scripts/db-verify-roles.js`.
-- [ ] T012 [US1] Update the protected-object inventory and effective privilege checks in `scripts/db-verify-roles.js` to match the reviewed manifest from T003.
+- [ ] T012 [US1] Develop the explicit replacement privilege manifest from the T003 inventory and update the protected-object inventory and effective privilege checks in `scripts/db-verify-roles.js` to match it; verify actual callers and resolve affected unknown consumers before narrowing grants.
 - [ ] T013 [US1] Add a single-installation synthetic fixture and update seed coverage in `packages/db/seeds/dev-tenants.sql` and `packages/db/tests/dev-tenants-seed.test.js`, preserving legacy fixtures until reviewed replacements work.
 - [ ] T014 [US1] Append reviewed fresh-build migration changes under `packages/db/migrations/` and update the migration and seed commands in `scripts/db-migrate.js` and `scripts/db-seed.js` as needed, without modifying applied migration history.
 - [ ] T015 [US1] Verify a clean synthetic build and role checks; record commands and outcomes in `docs/local-development.md`.

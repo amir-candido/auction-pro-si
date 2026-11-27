@@ -866,8 +866,93 @@ caller candidates. These are historical observations, not an independently verif
 | Legacy WebSocket | Bidder and staff ticket routes issue scoped tickets; the authorizer validates the signed, expiring ticket, and the handler checks subscriptions against database registration or membership state. Registry and broadcast paths use separate infrastructure. | Use `websocket-*.test.ts` and `broadcast-worker.test.ts` as starting points; test ticket, subscription, revocation, stale connection and delivery boundaries. No `text/event-stream` or `EventSource` entry was found in the searched API and web source; this does not establish deployed routing or implement the planned SSE replacement. |
 | Debug and external consumers | Debug routes are gated to local/test in source. Dynamic SQL, operator scripts, external database clients, schedulers and deployed routing cannot be fully established by lexical source or catalog inspection. | Test debug denial outside local/test; inventory actual consumers before changing a corresponding privilege. An unresolved caller blocks only the affected removal, not independent work. |
 
-T003 remains open until the per-signature intended rights and verification are reconciled with
-actual callers, including indirect and external consumers. No database was accessed for this increment.
+**Signature-level entry inventory.** The table reproduces effective EXECUTE from the captured
+001–074 catalog, including PUBLIC and memberships as measured there; `system` is the no-login
+function-owner role, not an HTTP principal. `invoker` executes with the calling identity, while
+`definer` runs as its recorded owner. The intent labels below are review conclusions for the
+replacement boundary, not grants to apply mechanically. Exact target signatures, owners, effective
+ACLs and direct helper use remain to be designed and verified with their replacements; never revoke
+a source grant solely on this inventory. Production source references, trigger attachments, policies,
+ACLs and lexical nested callers per signature are in the linked catalog. Unknown external and dynamic
+callers remain unresolved, including schedulers and old adapters.
+
+| Intent | Expected principal and verification method |
+| --- | --- |
+| staff | Verified, active staff through an operation-authorized API path; test each role, revoked identity, direct entry and nested rights, lifecycle and audit rollback in staff/API and database tests. |
+| host | Trusted ingress through the public app path; test invalid/untrusted hosts, reserved names and override gating in `public-tenant.test.js` and T007. Host must not imply private authority. |
+| bid | Verified, eligible bidder through the app bid transaction; `bid-placement.test.js` and `place-bid-function.test.js` must cover direct/indirect denial, replay, deadline and concurrency. |
+| internal | Only the legitimate enclosing authorized operation or trigger should reach the helper; some currently have direct app or PUBLIC execution and some are invoked directly by staff services. Trace and replace each caller before narrowing; test direct denial and nested execution under actual owners, including readiness, invoice, outbox and bid/close tests. |
+| worker | Worker adapter through a bounded function entry; validate state and claim/lease where applicable. Use corresponding close, email, broadcast and settlement worker and database tests, plus effective-role direct-table and nested-function denial. Provider bounce/complaint sources require separate authentication. |
+| legacy | Worker-accessible but no captured production source caller: establish external/scheduled/older adapter usage; retain or provide a fenced compatible path until safely retired. Verify both allow/deny and claim/retry behavior; no-caller search is not evidence of absence. |
+| trigger | Database trigger invoked by its table operation, with function owner or invoker identity as shown and attachment in the catalog; test authorized and denied underlying writes, trigger effects, audit/outbox and rollback. PUBLIC execution where observed must be assessed, not blindly revoked. |
+
+| Captured signature | Owner / execution mode | Effective EXECUTE | Intended boundary |
+| --- | --- | --- | --- |
+| `approve_invoice(uuid,text)` | system_functions / definer | app, system | staff |
+| `approve_invoices_for_auction(uuid,integer,text)` | system_functions / definer | app, system | staff |
+| `assert_claimed_settlement_job(uuid,uuid)` | system_functions / definer | worker, system | internal |
+| `auction_increment_for_amount(uuid,numeric,numeric)` | system_functions / definer | app, worker, system, migrator, public | internal |
+| `audit_broadcast_outbox_event()` | system_functions / definer | system, migrator | trigger |
+| `audit_email_outbox_event()` | system_functions / definer | system, migrator | trigger |
+| `broadcast_outbox_operational_counts()` | system_functions / definer | worker, system | worker |
+| `claim_broadcast_outbox_event(text)` | system_functions / definer | worker, system | worker |
+| `claim_email_outbox_batch(integer,text)` | system_functions / definer | worker, system | worker |
+| `claim_settlement_jobs(integer,integer)` | system_functions / definer | worker, system | worker |
+| `close_due_lots(integer,text)` | system_functions / definer | worker, system | worker |
+| `close_lot(uuid,uuid,text)` | migrator / definer | worker, system, migrator | worker |
+| `close_lot_without_broadcast(uuid,uuid,text)` | migrator / invoker | system, migrator | internal |
+| `complete_settlement_job(uuid,uuid)` | system_functions / definer | worker, system | legacy |
+| `edit_staff_draft(uuid,uuid,uuid,jsonb)` | system_functions / definer | app, system | staff |
+| `email_outbox_operational_counts()` | system_functions / definer | worker, system | worker |
+| `enforce_auction_settlement_configuration_lifecycle()` | system_functions / definer | app, system, migrator | trigger |
+| `enforce_global_trailing_close_lot_schedule()` | migrator / invoker | migrator | trigger |
+| `enforce_proof_upload_intent_immutability()` | migrator / invoker | migrator | trigger |
+| `enqueue_settlement_job_after_auction_close()` | system_functions / definer | system | trigger |
+| `fail_settlement_job(uuid,uuid,text,text)` | system_functions / definer | worker, system | legacy |
+| `link_invoice_outbox_from_payload()` | system_functions / definer | system | trigger |
+| `load_claimed_invoice_email_snapshot(uuid)` | system_functions / definer | worker, system | worker |
+| `load_invoice_email_snapshot(uuid,uuid)` | system_functions / definer | worker, system | legacy |
+| `lock_staff_draft_auction_for_lot_creation(uuid)` | system_functions / definer | app, system | staff |
+| `mark_broadcast_outbox_delivered(uuid,uuid,text)` | system_functions / definer | worker, system | worker |
+| `mark_broadcast_outbox_failed(uuid,uuid,text,text)` | system_functions / definer | worker, system | worker |
+| `mark_broadcast_outbox_retrying(uuid,uuid,text,text)` | system_functions / definer | worker, system | worker |
+| `mark_email_outbox_bounced(uuid,uuid,text)` | system_functions / definer | worker, system | worker |
+| `mark_email_outbox_complained(uuid,uuid,text)` | system_functions / definer | worker, system | worker |
+| `mark_email_outbox_failed(uuid,uuid,text)` | system_functions / definer | worker, system | worker |
+| `mark_email_outbox_retrying(uuid,uuid,text,integer,integer)` | system_functions / definer | worker, system | worker |
+| `mark_email_outbox_sent(uuid,uuid,timestamp with time zone)` | system_functions / definer | worker, system | worker |
+| `open_staff_auction(uuid)` | system_functions / definer | app, system | staff |
+| `place_bid(uuid,uuid,uuid,numeric,text,text,jsonb)` | migrator / definer | app, migrator | bid |
+| `place_bid_decide(uuid,uuid,uuid,numeric,text,text,jsonb)` | migrator / definer | migrator | internal |
+| `place_bid_without_broadcast(uuid,uuid,uuid,numeric,text,text,jsonb)` | migrator / definer | migrator | internal |
+| `prevent_invoice_immutable_mutation()` | migrator / definer | migrator | trigger |
+| `prevent_invoice_line_mutation()` | migrator / definer | migrator | trigger |
+| `process_claimed_settlement_job(uuid,uuid,text)` | system_functions / definer | worker, system | worker |
+| `publish_auction_with_settlement_configuration(uuid,bigint)` | system_functions / definer | app, system | staff |
+| `publish_staff_lot(uuid,uuid)` | system_functions / definer | app, system | staff |
+| `purge_settlement_jobs(interval,integer)` | system_functions / definer | worker, system | legacy |
+| `purge_terminal_broadcast_outbox(integer)` | system_functions / definer | worker, system | worker |
+| `queue_broadcast_outbox(uuid,uuid,uuid,text,jsonb,text)` | system_functions / definer | system, migrator | internal |
+| `queue_email_outbox(uuid,uuid,uuid,uuid,uuid,citext,text,jsonb,text)` | system_functions / definer | app, system, migrator | internal |
+| `queue_invoice_winner_email(uuid,uuid)` | system_functions / definer | system | internal |
+| `queue_outbid_email_from_bid()` | system_functions / definer | app, worker, system, migrator, public | trigger |
+| `recalculate_registration_readiness(uuid)` | migrator / invoker | app, system, migrator | internal |
+| `recover_stale_broadcast_outbox_processing(integer)` | system_functions / definer | worker, system | worker |
+| `recover_stale_email_outbox_processing(integer,integer)` | system_functions / definer | worker, system | worker |
+| `recover_stale_settlement_jobs(integer)` | system_functions / definer | worker, system | worker |
+| `refresh_edit_version()` | migrator / invoker | app, worker, system, migrator, public | trigger |
+| `resolve_public_tenant_by_host(text)` | migrator / definer | app, migrator | host |
+| `retry_settlement_job(uuid,uuid,text,text)` | system_functions / definer | worker, system | worker |
+| `settlement_configuration_readiness(uuid)` | system_functions / definer | app, system | internal |
+| `settlement_job_operational_counts()` | system_functions / definer | worker, system | worker |
+| `validate_auction_increment_schedule(uuid)` | migrator / invoker | app, system, migrator | internal |
+| `void_invoice(uuid,text,text)` | system_functions / definer | app, system | staff |
+
+This inventory does not establish the final privilege manifest or prove execution of candidate callers.
+T012 must express the reviewed replacement manifest and verify it against fresh catalogs, including
+schema, relation, column, function and inherited/PUBLIC rights; T007 and the operation-specific tests
+must execute the relevant allow and deny cases. The unresolved external paths above block only changes
+to their affected interfaces. No database was accessed for this inventory increment.
 
 #### Chosen context and policy contract for implementation
 
