@@ -585,6 +585,13 @@ expected foreign-key lock interaction for this path and fixture, but does not pr
 wait graph, safety of the weaker lock for auction changes, behavior for lots, failure/retry,
 null references or either replacement protocol.
 
+The probe was extended and renamed to `email terminal audit foreign keys respond to auction and lot
+row lock modes`. On another fresh synthetic PostgreSQL 16 build with migrations 001–074, it passed
+for both parent types: the sent transition waited for the specific transaction holding `FOR UPDATE`
+and completed under `FOR NO KEY UPDATE`. The worker transaction was rolled back each time. This
+does not establish a deadlock or determine which lock mode is safe for auction transactions; other
+terminal paths, null references and the complete graph remain open.
+
 For an eligible new bid, extension uses the same post-lock decision time and cannot shorten the
 current deadline. The implementation review must settle a no-increase outcome and its counter/audit
 behavior, validate trigger-window and extension values and the configured cap, and specify which
