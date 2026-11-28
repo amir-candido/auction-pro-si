@@ -2,7 +2,7 @@
 
 AuctionPro is a timed-auction application: one provider-operated installation and database per client. The target has no tenant model; retain existing tenant controls until reviewed replacements are implemented and tested. This extraction is not production-ready. Use only synthetic data; see the [local development guide](docs/local-development.md). The central product question is: can this bidder safely and correctly participate in this auction right now?
 
-Do not read or modify `docs-site/` unless the user explicitly authorizes it in the current session. Preserve existing uncommitted work.
+Preserve existing uncommitted work.
 
 ## Golden rules
 

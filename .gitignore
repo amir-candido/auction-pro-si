@@ -9,9 +9,6 @@ coverage/
 .vite/
 cdk.out/
 
-# Generated Docusaurus input; authored documentation lives in docs/.
-apps/docs-site/docs/
-
 .env
 .env.*
 !.env.example

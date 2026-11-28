@@ -2,6 +2,5 @@ node_modules/
 dist/
 build/
 coverage/
-apps/docs-site/.docusaurus/
 docs/**/*.md
 prompts/**/*.md
