@@ -575,6 +575,16 @@ lock modes, including retry exhaustion and null references; inspect other trigge
 test batch claim and recovery fairness and multi-auction ordering. The global graph and replacement
 remain open.
 
+**Synthetic lock-mode probe (agent).** On a fresh PostgreSQL 16 installation with migrations
+001–074, `email terminal audit foreign key responds to auction row lock mode` in
+`packages/db/tests/place-bid-function.test.js` passed. With an email referencing an auction and lot,
+the worker's sent transition waited while another transaction held that auction `FOR UPDATE`, then
+completed when the lock was released. The same transition completed while the auction was held
+`FOR NO KEY UPDATE`; the worker transaction was rolled back in each case. This supports the
+expected foreign-key lock interaction for this path and fixture, but does not prove the complete
+wait graph, safety of the weaker lock for auction changes, behavior for lots, failure/retry,
+null references or either replacement protocol.
+
 For an eligible new bid, extension uses the same post-lock decision time and cannot shorten the
 current deadline. The implementation review must settle a no-increase outcome and its counter/audit
 behavior, validate trigger-window and extension values and the configured cap, and specify which

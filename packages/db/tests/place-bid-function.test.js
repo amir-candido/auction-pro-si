@@ -3914,6 +3914,53 @@ test('close waiting on a pre-deadline bid rechecks the deadline and winner',
     });
   });
 
+test('email terminal audit foreign key responds to auction row lock mode', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
+    const fixture = (await createFixture(locker)).tenantA;
+    const outboxId = await withTransaction(locker, {
+      actorType: 'system', tenantId: fixture.tenantId, requestId: 'worker-lock-setup',
+    }, async () => {
+      const queued = await locker.query(`select queue_email_outbox(
+        $1, $2, $3, null, null, 'synthetic@example.test', 'test_template', '{}'::jsonb,
+        'worker-lock-audit') as id`, [fixture.tenantId, fixture.auctionId, fixture.lotId]);
+      await locker.query("update email_outbox set status = 'processing', processing_started_at = now() where tenant_id = $1 and id = $2", [fixture.tenantId, queued.rows[0].id]);
+      return queued.rows[0].id;
+    });
+    await withClient(connectionStringFor('WORKER_DATABASE_URL'), async (worker) => {
+      for (const [mode, shouldWait] of [['update', true], ['no key update', false]]) {
+        let pending;
+        await locker.query('begin');
+        await worker.query('begin');
+        try {
+          await locker.query("set local statement_timeout = '8s'");
+          await worker.query("set local statement_timeout = '8s'");
+          await setLocalTenantContext(locker, {
+            actorType: 'system', tenantId: fixture.tenantId, requestId: 'worker-parent-lock',
+          });
+          await locker.query(`select id from auctions where tenant_id = $1 and id = $2 for ${mode}`, [fixture.tenantId, fixture.auctionId]);
+          const pid = (await worker.query('select pg_backend_pid() as pid')).rows[0].pid;
+          pending = worker.query('select mark_email_outbox_sent($1, $2, now()) as marked', [fixture.tenantId, outboxId]);
+          pending.catch(() => {});
+          if (shouldWait) {
+            let blocked = false;
+            for (let attempt = 0; attempt < 100 && !blocked; attempt += 1) {
+              blocked = (await locker.query('select cardinality(pg_blocking_pids($1)) > 0 as blocked', [pid])).rows[0].blocked;
+              if (!blocked) await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            assert.equal(blocked, true, 'terminal audit must wait for the conflicting parent lock');
+            await locker.query('rollback');
+          }
+          assert.equal((await pending).rows[0].marked, true);
+        } finally {
+          await locker.query('rollback').catch(() => {});
+          if (pending) await pending.catch(() => {});
+          await worker.query('rollback').catch(() => {});
+        }
+      }
+    });
+  });
+});
+
 test('request identity insertion waits for a conflicting lot row lock', async () => {
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (locker) => {
     const fixture = (await createFixture(locker)).tenantA;
