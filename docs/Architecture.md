@@ -1,6 +1,6 @@
 # AuctionPro Architecture
 
-This overview links the deployment direction, proposed SSE design, database and isolation design, auction engine rules, and bid and close transaction specifications. The active Spec Kit feature owns current work and verification status. Implementation, approvals and reconciliation remain tracked separately.
+This overview links the deployment direction, proposed SSE design, database and isolation design, auction engine rules, and bid and close transaction specifications. The transition ledger and, once mapped, GitHub issues track current work and verification status. Implementation, approvals and reconciliation remain tracked separately.
 
 **Transition in progress:** The target is one installation and database per client without a tenant
 model. The implementation and detailed specifications still contain tenant assumptions and have not

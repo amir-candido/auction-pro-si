@@ -3,22 +3,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const documents = {
-  'AGENTS.md': ['# AuctionPro agent instructions'],
-  '.specify/memory/constitution.md': ['# AuctionPro Constitution', '# 19. High-Risk Areas and Stop Conditions'],
+  'AGENTS.md': ['# AuctionPro agent instructions', '## Golden rules', '## Workflow', '## Current work and issue tracker', '## Testing', '## Stop conditions', '## Deployed AWS verification', '## Secret Safety'],
+  'specs/001-tenant-free-transition/spec.md': ['# '],
+  'specs/001-tenant-free-transition/plan.md': ['# '],
+  'specs/001-tenant-free-transition/tasks.md': ['# '],
   'docs/release-readiness.md': ['# First-release readiness'],
 };
 let failed = false;
-const agents = fs.readFileSync('AGENTS.md', 'utf8');
-const activeFeature = agents.match(/\]\((specs\/[^)]+\/spec\.md)\)/);
-if (!activeFeature) {
-  console.error('AGENTS.md: missing active feature specification link');
-  failed = true;
-} else {
-  const dir = path.dirname(activeFeature[1]);
-  for (const name of ['spec.md', 'plan.md', 'tasks.md']) {
-    documents[path.join(dir, name)] = ['# '];
-  }
-}
 for (const [file, required] of Object.entries(documents)) {
   if (!fs.existsSync(file)) {
     console.error(`${file}: missing file`);
@@ -42,4 +33,4 @@ for (const [file, required] of Object.entries(documents)) {
   }
 }
 if (failed) process.exit(1);
-console.log('Spec Kit workflow and release-readiness reference: ok');
+console.log('Workflow and release-readiness references: ok');
