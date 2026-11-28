@@ -485,6 +485,20 @@ test(
   },
 );
 
+serialTest('worker closes a lot through the no-login owned wrapper', async () => {
+  await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (migrator) => {
+    const fixture = await createFixture(migrator, 'worker-direct-owner');
+    await withClient(connectionStringFor('WORKER_DATABASE_URL'), async (worker) => {
+      await withTransaction(worker, {
+        actorType: 'system_worker', tenantId: fixture.tenantAId, requestId: 'worker-direct-owner',
+      }, async () => {
+        const result = await closeLot(worker, fixture.auctionAId, fixture.soldLotId, 'worker-direct-owner');
+        assert.equal(result.status, 'sold');
+      });
+    });
+  });
+});
+
 serialTest('lot closing schema prerequisites and worker grants are narrow', async () => {
   // Covers: AE21.7
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
@@ -545,6 +559,12 @@ serialTest('lot closing schema prerequisites and worker grants are narrow', asyn
           as app_can_execute_close_due,
         has_function_privilege('auctionpro_app', 'close_lot(uuid, uuid, text)', 'execute')
           as app_can_execute_close_lot,
+        has_function_privilege('auctionpro_worker', 'close_lot_without_broadcast(uuid, uuid, text)', 'execute')
+          as worker_can_execute_inner,
+        has_function_privilege('auctionpro_app', 'close_lot_without_broadcast(uuid, uuid, text)', 'execute')
+          as app_can_execute_inner,
+        pg_get_userbyid((select proowner from pg_proc where oid = 'close_lot(uuid,uuid,text)'::regprocedure))
+          as close_lot_owner,
         has_table_privilege('auctionpro_worker', 'lots', 'select') as worker_can_select_lots,
         has_table_privilege('auctionpro_worker', 'lots', 'update') as worker_can_update_lots,
         has_table_privilege('auctionpro_worker', 'email_outbox', 'insert') as worker_can_insert_outbox,
@@ -577,11 +597,14 @@ serialTest('lot closing schema prerequisites and worker grants are narrow', asyn
     assert.deepEqual(grants.rows[0], {
       app_can_execute_close_due: false,
       app_can_execute_close_lot: false,
+      app_can_execute_inner: false,
       close_due_config: 'search_path=public, pg_temp',
       close_due_owner: 'auctionpro_system_functions',
       close_due_owner_is_no_login: true,
+      close_lot_owner: 'auctionpro_system_functions',
       worker_can_execute_close_due: true,
       worker_can_execute_close_lot: true,
+      worker_can_execute_inner: false,
       worker_can_insert_audit: false,
       worker_can_insert_outbox: false,
       worker_can_select_lots: false,
