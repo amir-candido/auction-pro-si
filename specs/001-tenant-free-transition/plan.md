@@ -6,7 +6,7 @@ Use the existing TypeScript applications and PostgreSQL migration chain. Preserv
 
 ## Sequence
 
-1. Develop and review the agreed auction-wide transaction advisory lock direction for both closing modes; reproduce relevant lock schedules on the synthetic baseline. Complete and review the lock graph, revocation, post-lock deadline and retry protocol, and measure contention. Track auctioneer selection and bidder visibility as first-release dependencies.
+1. Develop and review the agreed auction-row locking direction for both closing modes; reproduce relevant lock schedules on the synthetic baseline. Complete and review the lock graph, revocation, post-lock deadline and retry protocol, and measure contention. Track auctioneer selection and bidder visibility as first-release dependencies.
 2. Complete the effective caller and intended privilege manifest, including indirect and worker entry points, and review context, policies, staff projections, revocation and audit fields.
 3. Design and implement installation-wide authorization and ownership controls, with focused tests before retiring tenant-dependent controls.
 4. Append reviewed schema/function transitions and adapt bid, close, audit, outbox and worker boundaries; verify migrations, permissions and transaction concurrency.

@@ -395,7 +395,12 @@ review below. Acquire it before conflicting lot, registration and request locks.
 ordering, authorization coordination, effective privileges and competing paths still require
 review and verification before this is a working safeguard.
 
-The product owner agreed to a correctness-first direction for both shared and individual soft close:
+The following advisory-lock direction and candidate were reviewed before the 2026-11-27 decision;
+they are historical evidence, not the selected auction-lock protocol. In particular, references below
+to auction advisory keys and their ordering must be replaced by a reviewed auction-row protocol.
+The separate installation-wide revocation gate remains a candidate, not an approved implementation.
+
+The product owner previously agreed to a correctness-first direction for both shared and individual soft close:
 serialize auction-changing transactions with an exclusive transaction-scoped advisory lock keyed to
 the auction. Bids, close, withdrawal, auction lifecycle and configuration changes, and relevant
 auction-specific staff and registration decisions must participate before taking conflicting auction
@@ -537,6 +542,38 @@ then recheck and claim or transition the row in a short transaction; do not send
 holding these locks. Review claim/recovery batches, global operations, null-auction records,
 deduplication conflicts and trigger/FK waits individually, and use barriers to establish whether
 this ordering or another bounded interface is safe before changing worker grants.
+
+**Worker source review increment (agent).** The effective email claim in migration 065 locks up to
+100 eligible outbox rows with `FOR UPDATE SKIP LOCKED` before changing them to `processing`;
+the broadcast claim in migration 054 does the same for one row. The audit triggers in migrations
+035 and 054 do not insert an audit record for the transition to `processing`: they audit enqueue
+and the respective sent/delivered and failed transitions. Therefore the audit foreign-key wait
+identified above must not be attributed to claim itself on that evidence. The sent/delivered and
+failed transitions still need analysis with their actual callers, row locks and parent references.
+Email batch claim and both recovery paths also need review for multi-auction ordering, fairness and
+bounded progress under the selected auction-row direction. This source inspection does not establish
+a deadlock, rule out other triggers or wait edges, or verify the replacement.
+
+**Terminal worker transitions, source review (agent).** The email worker calls the migration 029
+sent, failed and retry functions after its send attempt; the retry function can itself transition to
+failed. The broadcast worker similarly calls the migration 054 delivered, failed or retry function
+after fan-out, and retry can transition to failed. These functions update a single processing outbox
+row; the corresponding `AFTER UPDATE` trigger inserts an audit row for sent/delivered or failed,
+including failure reached by retry exhaustion. That insert references the auction and lot when present
+(migration 005), so parent foreign-key checks can follow the outbox row update. The application
+worker source issues the delivery and database calls separately and contains no explicit transaction
+around them; this observation does not cover other callers or connection wrappers.
+
+Email bounce and complaint functions (migration 034) also update individual outbox rows, but the
+migration 035 audit trigger does not insert an event for those statuses. Email recovery changes
+processing rows to retrying and broadcast recovery changes them to pending in batches of up to 100;
+those transitions likewise do not match the respective terminal audit branches. This identifies
+specific source paths and potential wait edges, not a demonstrated deadlock: whether a foreign-key
+check waits depends on the actual parent row lock mode and whether referenced values are null.
+Before choosing worker coordination, test terminal transitions against the selected auction and lot
+lock modes, including retry exhaustion and null references; inspect other triggers and callers, and
+test batch claim and recovery fairness and multi-auction ordering. The global graph and replacement
+remain open.
 
 For an eligible new bid, extension uses the same post-lock decision time and cannot shorten the
 current deadline. The implementation review must settle a no-increase outcome and its counter/audit
