@@ -95,6 +95,26 @@ test('role verifier detects unsafe or missing worker function privileges', async
   });
 });
 
+test('role verifier detects unsafe inner close function privileges and execution mode', async () => {
+  await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
+    await withRollback(client, async () => {
+      const signature = 'public.close_lot_without_broadcast(uuid,uuid,text)';
+      await verifyWorkerFunctions(client);
+      await client.query(`grant execute on function ${signature} to auctionpro_worker`);
+      await assert.rejects(verifyWorkerFunctions(client), /worker must not execute inner close/);
+      await client.query(`revoke execute on function ${signature} from auctionpro_worker`);
+      await client.query(`grant execute on function ${signature} to public`);
+      await assert.rejects(verifyWorkerFunctions(client), /app must not execute inner close/);
+      await client.query(`revoke execute on function ${signature} from public`);
+      await client.query(`revoke execute on function ${signature} from auctionpro_system_functions`);
+      await assert.rejects(verifyWorkerFunctions(client), /system role must execute inner close/);
+      await client.query(`grant execute on function ${signature} to auctionpro_system_functions`);
+      await client.query(`alter function ${signature} security definer`);
+      await assert.rejects(verifyWorkerFunctions(client), /inner close function must use SECURITY INVOKER/);
+    });
+  });
+});
+
 test('role verifier rejects superusers even without the BYPASSRLS attribute', async () => {
   const names = ['auctionpro_app', 'auctionpro_migrator', 'auctionpro_system_functions', 'auctionpro_worker'];
   const rows = names.map((rolname) => ({

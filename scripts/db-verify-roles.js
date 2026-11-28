@@ -84,6 +84,27 @@ async function verifyWorkerFunctions(client) {
     assert.ok(row.settings?.includes('search_path=public, pg_temp'),
       `worker function ${signature} must set the expected search_path`);
   }
+
+  // This invoker function is an implementation detail of the no-login-owned wrapper.
+  const inner = 'close_lot_without_broadcast(uuid,uuid,text)';
+  const result = await client.query(`
+    select to_regprocedure($1) is not null as present,
+      has_function_privilege('auctionpro_app', to_regprocedure($1), 'execute') as app_execute,
+      has_function_privilege('auctionpro_worker', to_regprocedure($1), 'execute') as worker_execute,
+      has_function_privilege('auctionpro_system_functions', to_regprocedure($1), 'execute') as system_execute,
+      (select pg_get_userbyid(proowner) from pg_proc where oid = to_regprocedure($1)) as owner,
+      (select prosecdef from pg_proc where oid = to_regprocedure($1)) as security_definer,
+      (select proconfig from pg_proc where oid = to_regprocedure($1)) as settings
+  `, [`public.${inner}`]);
+  const row = result.rows[0];
+  assert.equal(row.present, true, `missing inner close function ${inner}`);
+  assert.equal(row.app_execute, false, 'app must not execute inner close function');
+  assert.equal(row.worker_execute, false, 'worker must not execute inner close function');
+  assert.equal(row.system_execute, true, 'system role must execute inner close function');
+  assert.equal(row.owner, 'auctionpro_migrator', 'unexpected inner close function owner');
+  assert.equal(row.security_definer, false, 'inner close function must use SECURITY INVOKER');
+  assert.ok(row.settings?.includes('search_path=public, pg_temp'),
+    'inner close function must set the expected search_path');
 }
 
 async function verifyProtectedTables(client, expected = protectedTables) {
