@@ -107,6 +107,34 @@ async function verifyWorkerFunctions(client) {
     'inner close function must set the expected search_path');
 }
 
+async function verifyBidFunctions(client) {
+  const argumentsList = 'uuid,uuid,uuid,numeric,text,text,jsonb';
+  for (const [name, appAllowed] of [
+    ['place_bid', true],
+    ['place_bid_without_broadcast', false],
+    ['place_bid_decide', false],
+  ]) {
+    const signature = `${name}(${argumentsList})`;
+    const result = await client.query(`
+      select to_regprocedure($1) is not null as present,
+        has_function_privilege('auctionpro_app', to_regprocedure($1), 'execute') as app_execute,
+        has_function_privilege('auctionpro_worker', to_regprocedure($1), 'execute') as worker_execute,
+        (select pg_get_userbyid(proowner) from pg_proc where oid = to_regprocedure($1)) as owner,
+        (select prosecdef from pg_proc where oid = to_regprocedure($1)) as security_definer,
+        (select proconfig from pg_proc where oid = to_regprocedure($1)) as settings
+    `, [`public.${signature}`]);
+    const row = result.rows[0];
+    assert.equal(row.present, true, `missing bid function ${signature}`);
+    assert.equal(row.app_execute, appAllowed, `unexpected app execute privilege on ${signature}`);
+    assert.equal(row.worker_execute, false, `worker must not execute bid function ${signature}`);
+    // This is the legacy owner, not the target no-login design.
+    assert.equal(row.owner, 'auctionpro_migrator', `unexpected owner for bid function ${signature}`);
+    assert.equal(row.security_definer, true, `bid function ${signature} must use SECURITY DEFINER`);
+    assert.ok(row.settings?.includes('search_path=public, pg_temp'),
+      `bid function ${signature} must set the expected search_path`);
+  }
+}
+
 async function verifyProtectedTables(client, expected = protectedTables) {
   const rules = new Map(expected.map((entry) => [entry.name, entry]));
   const result = await client.query(
@@ -283,6 +311,7 @@ async function verifyRoles() {
 
     await verifyProtectedTables(client);
     await verifyWorkerFunctions(client);
+    await verifyBidFunctions(client);
 
     console.log('Local database roles verified.');
   } finally {
@@ -298,4 +327,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, workerOnlyFunctions };
+module.exports = { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, verifyBidFunctions, workerOnlyFunctions };

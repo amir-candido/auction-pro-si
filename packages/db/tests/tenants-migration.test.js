@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 const { loadDotEnv } = require('../../../scripts/db-env');
-const { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, workerOnlyFunctions } = require('../../../scripts/db-verify-roles');
+const { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, verifyBidFunctions, workerOnlyFunctions } = require('../../../scripts/db-verify-roles');
 
 loadDotEnv();
 
@@ -111,6 +111,25 @@ test('role verifier detects unsafe inner close function privileges and execution
       await client.query(`grant execute on function ${signature} to auctionpro_system_functions`);
       await client.query(`alter function ${signature} security definer`);
       await assert.rejects(verifyWorkerFunctions(client), /inner close function must use SECURITY INVOKER/);
+    });
+  });
+});
+
+test('role verifier detects bid wrapper bypass and missing application access', async () => {
+  await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
+    await withRollback(client, async () => {
+      const args = '(uuid,uuid,uuid,numeric,text,text,jsonb)';
+      await verifyBidFunctions(client);
+      for (const name of ['place_bid_without_broadcast', 'place_bid_decide']) {
+        await client.query(`grant execute on function public.${name}${args} to auctionpro_app`);
+        await assert.rejects(verifyBidFunctions(client), /unexpected app execute privilege/);
+        await client.query(`revoke execute on function public.${name}${args} from auctionpro_app`);
+      }
+      await client.query(`grant execute on function public.place_bid${args} to auctionpro_worker`);
+      await assert.rejects(verifyBidFunctions(client), /worker must not execute bid function/);
+      await client.query(`revoke execute on function public.place_bid${args} from auctionpro_worker`);
+      await client.query(`revoke execute on function public.place_bid${args} from auctionpro_app`);
+      await assert.rejects(verifyBidFunctions(client), /unexpected app execute privilege/);
     });
   });
 });
