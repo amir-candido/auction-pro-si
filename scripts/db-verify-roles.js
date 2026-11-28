@@ -70,12 +70,22 @@ async function verifyWorkerFunctions(client) {
     const result = await client.query(`
       select to_regprocedure($1) is not null as present,
         has_function_privilege('auctionpro_app', to_regprocedure($1), 'execute') as app_execute,
-        has_function_privilege('auctionpro_worker', to_regprocedure($1), 'execute') as worker_execute
+        has_function_privilege('auctionpro_worker', to_regprocedure($1), 'execute') as worker_execute,
+        (select pg_get_userbyid(proowner) from pg_proc where oid = to_regprocedure($1)) as owner,
+        (select prosecdef from pg_proc where oid = to_regprocedure($1)) as security_definer,
+        (select proconfig from pg_proc where oid = to_regprocedure($1)) as settings
     `, [`public.${signature}`]);
     const row = result.rows[0];
     assert.equal(row.present, true, `missing worker function ${signature}`);
     assert.equal(row.app_execute, false, `app must not execute worker function ${signature}`);
     assert.equal(row.worker_execute, true, `worker must execute worker function ${signature}`);
+    // Source exception only: this wrapper must move to a reviewed no-login owner in T029.
+    const expectedOwner = signature === 'close_lot(uuid,uuid,text)'
+      ? 'auctionpro_migrator' : 'auctionpro_system_functions';
+    assert.equal(row.owner, expectedOwner, `unexpected owner for worker function ${signature}`);
+    assert.equal(row.security_definer, true, `worker function ${signature} must use SECURITY DEFINER`);
+    assert.ok(row.settings?.includes('search_path=public, pg_temp'),
+      `worker function ${signature} must set the expected search_path`);
   }
 }
 

@@ -79,6 +79,16 @@ test('role verifier detects unsafe or missing worker function privileges', async
       await client.query(`revoke execute on function ${signature} from public`);
       await client.query(`revoke execute on function ${signature} from auctionpro_worker`);
       await assert.rejects(verifyWorkerFunctions(client), /worker must execute worker function claim_broadcast/);
+      await client.query(`grant execute on function ${signature} to auctionpro_worker`);
+      await client.query(`alter function ${signature} owner to auctionpro_migrator`);
+      await assert.rejects(verifyWorkerFunctions(client), /unexpected owner for worker function claim_broadcast/);
+      await client.query(`alter function ${signature} owner to auctionpro_system_functions`);
+      await client.query(`alter function ${signature} security invoker`);
+      await assert.rejects(verifyWorkerFunctions(client), /must use SECURITY DEFINER/);
+      await client.query(`alter function ${signature} security definer`);
+      await client.query(`alter function ${signature} reset search_path`);
+      await assert.rejects(verifyWorkerFunctions(client), /must set the expected search_path/);
+      await client.query(`alter function ${signature} set search_path = public, pg_temp`);
       await client.query(`alter function ${signature} rename to claim_broadcast_outbox_event_test_hidden`);
       await assert.rejects(verifyWorkerFunctions(client), /missing worker function claim_broadcast/);
     });
