@@ -34,6 +34,51 @@ const protectedTables = [
   { name: 'tenant_test_records', forceRls: true },
 ];
 
+// Source-baseline worker entry points; update only after reviewing replacement callers and grants.
+const workerOnlyFunctions = [
+    'broadcast_outbox_operational_counts()',
+    'email_outbox_operational_counts()',
+    'close_due_lots(integer,text)',
+    'close_lot(uuid,uuid,text)',
+    'claim_email_outbox_batch(integer,text)',
+    'claim_broadcast_outbox_event(text)',
+    'claim_settlement_jobs(integer,integer)',
+    'complete_settlement_job(uuid,uuid)',
+    'fail_settlement_job(uuid,uuid,text,text)',
+    'load_claimed_invoice_email_snapshot(uuid)',
+    'load_invoice_email_snapshot(uuid,uuid)',
+    'mark_broadcast_outbox_delivered(uuid,uuid,text)',
+    'mark_broadcast_outbox_failed(uuid,uuid,text,text)',
+    'mark_broadcast_outbox_retrying(uuid,uuid,text,text)',
+    'mark_email_outbox_bounced(uuid,uuid,text)',
+    'mark_email_outbox_complained(uuid,uuid,text)',
+    'mark_email_outbox_failed(uuid,uuid,text)',
+    'mark_email_outbox_retrying(uuid,uuid,text,integer,integer)',
+    'mark_email_outbox_sent(uuid,uuid,timestamp with time zone)',
+    'process_claimed_settlement_job(uuid,uuid,text)',
+    'purge_settlement_jobs(interval,integer)',
+    'purge_terminal_broadcast_outbox(integer)',
+    'recover_stale_broadcast_outbox_processing(integer)',
+    'recover_stale_email_outbox_processing(integer,integer)',
+    'recover_stale_settlement_jobs(integer)',
+    'retry_settlement_job(uuid,uuid,text,text)',
+    'settlement_job_operational_counts()',
+  ];
+
+async function verifyWorkerFunctions(client) {
+  for (const signature of workerOnlyFunctions) {
+    const result = await client.query(`
+      select to_regprocedure($1) is not null as present,
+        has_function_privilege('auctionpro_app', to_regprocedure($1), 'execute') as app_execute,
+        has_function_privilege('auctionpro_worker', to_regprocedure($1), 'execute') as worker_execute
+    `, [`public.${signature}`]);
+    const row = result.rows[0];
+    assert.equal(row.present, true, `missing worker function ${signature}`);
+    assert.equal(row.app_execute, false, `app must not execute worker function ${signature}`);
+    assert.equal(row.worker_execute, true, `worker must execute worker function ${signature}`);
+  }
+}
+
 async function verifyProtectedTables(client, expected = protectedTables) {
   const rules = new Map(expected.map((entry) => [entry.name, entry]));
   const result = await client.query(
@@ -209,6 +254,7 @@ async function verifyRoles() {
     }
 
     await verifyProtectedTables(client);
+    await verifyWorkerFunctions(client);
 
     console.log('Local database roles verified.');
   } finally {
@@ -224,4 +270,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { verifyProtectedTables, verifyRoleAttributes };
+module.exports = { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, workerOnlyFunctions };

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 const { loadDotEnv } = require('../../../scripts/db-env');
-const { verifyProtectedTables, verifyRoleAttributes } = require('../../../scripts/db-verify-roles');
+const { verifyProtectedTables, verifyRoleAttributes, verifyWorkerFunctions, workerOnlyFunctions } = require('../../../scripts/db-verify-roles');
 
 loadDotEnv();
 
@@ -49,37 +49,8 @@ async function assertRejectsWithSavepoint(client, queryPromiseFactory, expectedE
 }
 
 test('worker entry points deny app execution and worker direct outbox reads', async () => {
-  const entries = [
-    'broadcast_outbox_operational_counts()',
-    'email_outbox_operational_counts()',
-    'close_due_lots(integer,text)',
-    'close_lot(uuid,uuid,text)',
-    'claim_email_outbox_batch(integer,text)',
-    'claim_broadcast_outbox_event(text)',
-    'claim_settlement_jobs(integer,integer)',
-    'complete_settlement_job(uuid,uuid)',
-    'fail_settlement_job(uuid,uuid,text,text)',
-    'load_claimed_invoice_email_snapshot(uuid)',
-    'load_invoice_email_snapshot(uuid,uuid)',
-    'mark_broadcast_outbox_delivered(uuid,uuid,text)',
-    'mark_broadcast_outbox_failed(uuid,uuid,text,text)',
-    'mark_broadcast_outbox_retrying(uuid,uuid,text,text)',
-    'mark_email_outbox_bounced(uuid,uuid,text)',
-    'mark_email_outbox_complained(uuid,uuid,text)',
-    'mark_email_outbox_failed(uuid,uuid,text)',
-    'mark_email_outbox_retrying(uuid,uuid,text,integer,integer)',
-    'mark_email_outbox_sent(uuid,uuid,timestamp with time zone)',
-    'process_claimed_settlement_job(uuid,uuid,text)',
-    'purge_settlement_jobs(interval,integer)',
-    'purge_terminal_broadcast_outbox(integer)',
-    'recover_stale_broadcast_outbox_processing(integer)',
-    'recover_stale_email_outbox_processing(integer,integer)',
-    'recover_stale_settlement_jobs(integer)',
-    'retry_settlement_job(uuid,uuid,text,text)',
-    'settlement_job_operational_counts()',
-  ];
   await withClient(connectionStringFor('MIGRATOR_DATABASE_URL'), async (client) => {
-    for (const signature of entries) {
+    for (const signature of workerOnlyFunctions) {
       const result = await client.query(
         `select has_function_privilege('auctionpro_app', $1, 'execute') as app_execute,
                 has_function_privilege('auctionpro_worker', $1, 'execute') as worker_execute`,
@@ -92,6 +63,25 @@ test('worker entry points deny app execution and worker direct outbox reads', as
     for (const table of ['email_outbox', 'broadcast_outbox', 'settlement_jobs']) {
       await assert.rejects(client.query(`select * from ${table} limit 1`), { code: '42501' });
     }
+  });
+});
+
+test('role verifier detects unsafe or missing worker function privileges', async () => {
+  await withClient(connectionStringFor('DB_ADMIN_URL'), async (client) => {
+    await withRollback(client, async () => {
+      const signature = 'public.claim_broadcast_outbox_event(text)';
+      await verifyWorkerFunctions(client);
+      await client.query(`grant execute on function ${signature} to auctionpro_app`);
+      await assert.rejects(verifyWorkerFunctions(client), /app must not execute worker function claim_broadcast/);
+      await client.query(`revoke execute on function ${signature} from auctionpro_app`);
+      await client.query(`grant execute on function ${signature} to public`);
+      await assert.rejects(verifyWorkerFunctions(client), /app must not execute worker function claim_broadcast/);
+      await client.query(`revoke execute on function ${signature} from public`);
+      await client.query(`revoke execute on function ${signature} from auctionpro_worker`);
+      await assert.rejects(verifyWorkerFunctions(client), /worker must execute worker function claim_broadcast/);
+      await client.query(`alter function ${signature} rename to claim_broadcast_outbox_event_test_hidden`);
+      await assert.rejects(verifyWorkerFunctions(client), /missing worker function claim_broadcast/);
+    });
   });
 });
 
