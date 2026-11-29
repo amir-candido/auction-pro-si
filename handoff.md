@@ -12,17 +12,12 @@ product owner approved this workflow and asked to begin the decision inventory a
 
 ## Next action
 
-Continue `grill-me` with the tenant-free transition first, focusing on unresolved product decisions
-and conflicts rather than reopening accepted decisions or asking the owner to investigate technical
-facts. Ask up to 20 questions per round; a single "yes" accepts all recommendations in the round.
-Ask only consequential, unresolved choices requiring the owner's judgment. Do not pad rounds or
-seek confirmation of ordinary behavior already implied by the vision or safeguards. Focus on
-ordinary workflows and likely states rather than edge cases; the owner
-does not want the interview bogged down in unlikely or hypothetical outage scenarios. Then return
-to the rest of the first-release journey. Record the owner's answers and
-subsequent open decisions here as the interview progresses; do not treat recommendations as approved
-decisions. When the interview reaches shared understanding, synthesize a versioned spec with agreed
-test seams, then reconcile the ledger and propose a ticket breakdown for review before publishing.
+The product owner accepted the [first-release product spec](specs/002-first-release/spec.md)
+version 0.1 on 2026-11-28. Review the proposed [testing seams, transition mapping and next issue
+group](specs/002-first-release/review.md) with the product owner. Resolve review feedback before
+publishing any issues. The transition ledger
+remains active and owns its unmapped work and evidence; draft issue identifiers are not tracker
+links or a transfer of status. Complete and check mapping as issues are approved and published.
 
 ## Decision inventory
 
@@ -57,6 +52,6 @@ are recorded in [product and architecture decisions](docs/architecture/decisions
 
 Follow [AGENTS.md](AGENTS.md): preserve tenant safeguards until replacements are reviewed,
 implemented and tested; use synthetic data; keep deployed AWS verification user-operated by
-default. Release acceptance is separate. The product spec, GitHub issue breakdown and ledger mapping
-have not yet been completed. The product vision and development workflow were edited in the current
+default. Release acceptance is separate. The product spec is accepted; the initial ledger mapping and next issue group are drafts for review;
+no tracker issues have been published or ownership transferred. The product vision and development workflow were edited in the current
 working tree; check their actual status rather than assuming they have been committed.
