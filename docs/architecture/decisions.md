@@ -5,6 +5,23 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Auction-row locking direction - 2026-11-30
+
+The owner reaffirmed auction-row locking as the accepted direction for coordinating operations
+that change an auction's decision state. Such transactions serialize on that auction's row;
+transactions for different auctions do not contend on that particular row. This direction favors
+a clear correctness boundary while allowing concurrency between auctions.
+
+Decision time remains the database wall clock sampled after the required locks and fresh state
+checks. A request received before a deadline can be rejected if its decision occurs at or after
+the effective deadline. The direction does not promise request arrival order.
+
+The detailed lock graph, participating writers, replay and revocation coordination, worker
+progress and concrete schema remain subject to review. The direction is not evidence of a safe
+implementation or sufficient capacity. Agree workload and latency targets and verify correctness
+and representative performance before acceptance. If measurements show the direction cannot
+meet the agreed targets, present evidence and alternatives for review before changing it.
+
 ## Architecture critique interview decisions - 2026-11-30
 
 The owner accepted the following decisions during the critique interview. They are requirements or

@@ -15,7 +15,8 @@ Reauthorize retries; return the original result without repeating side effects f
 and reject changed payloads. Present the original decision separately from current lot state. If a
 result is uncertain, preserve that uncertainty and safely check or retry the same request.
 
-The accepted auction-row locking direction serializes auction-changing transactions. The complete
+The [accepted auction-row locking direction](decisions.md#auction-row-locking-direction---2026-11-30)
+serializes auction-changing transactions. The complete
 lock graph, revocation coordination, all participating writers, detailed protocol and representative
 contention evidence remain open. The transaction must keep accepted bids, leader and winning counts,
 soft-close effects and required audit/outbox effects consistent. Rejections and rollbacks must not

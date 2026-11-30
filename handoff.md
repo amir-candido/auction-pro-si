@@ -53,4 +53,5 @@ has been reviewed against the current contracts. The [review findings](docs/arch
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker
 progress. Next, develop and review the replay authorization and worker selection contracts, then
 review the concrete schema and lock graph before prototyping. Operator workload targets and
-concurrent test evidence remain open. The candidate is not approved for implementation.
+concurrent test evidence remain open. The owner reaffirmed the [auction-row locking direction](docs/architecture/decisions.md#auction-row-locking-direction---2026-11-30);
+the detailed candidate protocol is not yet approved for implementation.
