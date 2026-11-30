@@ -22,3 +22,6 @@ history and apply role-specific projections and redaction to all access paths.
 The [product spec](../../specs/001-first-release/spec.md) and [decisions](decisions.md) describe accepted outcomes and unresolved review.
 Design the schema and privilege manifest incrementally; use synthetic data and disposable databases
 for verification in an approved isolated environment. The earlier implementation and its evidence are available in Git history.
+
+See the [accepted critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30)
+for additional product and design requirements; detailed implementation and verification remain open.

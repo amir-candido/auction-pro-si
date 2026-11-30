@@ -19,6 +19,16 @@ staff integration modules and the now-unused shared package were removed. Review
 interfaces and accepted product requirements when planning future implementation. Do not build an
 API or database yet. Frontend builds do not establish a usable or secure auction system.
 
+## Architecture critique interview
+
+The user ended the interview and asked to record accepted decisions. See the
+[critique interview decisions](docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30),
+the updated first-release spec and architecture contracts. Questions Q131 onward were not answered. The architecture overview and decision record were
+reconciled for stale identity, replay, recovery and payment wording and broken references.
+The critique is not fully resolved: transaction and SSE protocols, financial details, deployment,
+security, operations, capacity and recovery implementation and evidence still require review. Do not
+resume the interview automatically. No API or database implementation is authorized by this record.
+
 ## Cleanup review
 
 The restart cleanup was reviewed against the accepted first-release spec and recorded decisions.

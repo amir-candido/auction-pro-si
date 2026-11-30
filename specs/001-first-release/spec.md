@@ -1,8 +1,8 @@
 # First-release product specification
 
-**Version:** 0.2, 2026-11-29
+**Version:** 0.3, 2026-11-30
 
-**Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. Acceptance is not evidence of implementation, deployment or release acceptance; the proposed product testing seams and issue breakdown remain subject to review.
+**Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. The owner accepted the additional critique interview decisions in version 0.3 on 2026-11-30. Acceptance is not evidence of implementation, deployment or release acceptance; the proposed product testing seams and issue breakdown remain subject to review.
 
 **Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md) and [architecture](../../docs/architecture/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them.
 
@@ -60,6 +60,14 @@ Each client has a separate provider-operated installation and database. The prod
 
 ### Financial outcomes
 
+- First release uses CAD only, selected and disclosed before publication. Use exact monetary
+  arithmetic, cent precision and nearest-cent rounding with half cents away from zero. Calculate and
+  round buyer premium and seller commission per sold lot. Retain the inputs and line amounts needed
+  to reproduce issued and finalized documents. Reviewed invoice corrections take effect only when
+  finalized, preserve the original and notify the bidder separately. See the
+  [interview decisions](../../docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30)
+  for the accepted proxy bidding, replay, recovery, live-update and financial details.
+
 - The auction business collects payments externally. Set the auction-level buyer premium before publication and disclose it and the business's descriptions of taxes and charges. Staff enter applicable tax and other charges separately; the application does not determine tax law or rates. An issued invoice shows the due date, payment instructions and collection instructions or link. Email failure does not undo issuance.
 - Record actual external payments even if they exceed the balance; show credit separately and do not automatically apply or refund it. Corrections and external refunds are separate entries with reasons and preserve original records. Deposits are never automatically applied or returned. Overdue status does not automatically change the recorded sale.
 - Set an agreed seller commission rate before the first settlement, calculate it from the included sold lot prices, and retain the rate used for each finalized settlement. Show described positive or negative adjustments and any applicable tax separately. Provide the seller statement outside the application; sellers have no portal. Later eligible lots can be settled separately.
@@ -69,7 +77,7 @@ Each client has a separate provider-operated installation and database. The prod
 
 - Separate installations, credentials and storage; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Preserve provider/pool/subject identity, RLS, referential integrity, transaction-local context and narrow worker privileges.
 - Protect private proof with encrypted installation-scoped storage, validation, restricted short-lived access and required access audit. Do not log sensitive evidence, private links, secrets or tokens. Preserve attributable, tamper-resistant business audit history and apply action-specific field restrictions, including exports and alternate paths.
-- Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads, abusive traffic and request-limit blocks. Recovery targets and detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
+- Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads, abusive traffic and request-limit blocks. Initial recovery design targets are 15 minutes of committed data loss and four hours to technical restoration; these are unverified targets, not client commitments. Detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
 
 ### Delivery and environments
 
@@ -97,7 +105,7 @@ Use externally observable behavior at the highest practical existing seam, with 
 - Detailed financial correction and reconciliation workflow, calculations, tax and adjustment handling, and exceptional sale/payment cases.
 - Complete staff action and field matrix, audit event projections, proof-link lifetime and security review.
 - Complete lock graph, revocation ordering, schedule interaction, capacity and near-deadline performance; detailed SSE proof and end-to-end freshness bounds.
-- Provider operational recovery targets, procedures, actual acceptance scenarios and evidence. Schedule design must inform the transaction protocol early; financial workflows require further specification and review.
+- Provider operational recovery commitments, detailed procedures, actual acceptance scenarios and evidence. Schedule design must inform the transaction protocol early; financial workflows require further specification and review.
 - Delivery and environment design: infrastructure tool and resource layout, artifact format, runner capabilities, scoped IAM and trust, application secret delivery, deployment and recovery mechanisms, cost estimates and detailed environment differences. Review the design and a dependency-aware issue breakdown before implementation or provisioning; the delivery decisions do not authorize AWS operations or the API/database rebuild.
 
 ## Exclusions

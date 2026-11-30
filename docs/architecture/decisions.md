@@ -1,9 +1,138 @@
 # Product and architecture decisions
 
-This document records decisions confirmed during the first-release product-spec interview. These
-are product decisions, not evidence of implementation, verification or release acceptance. The
-versioned product spec will synthesize them; reconcile affected architecture contracts when the
-design is reviewed.
+This document records decisions confirmed during the first-release product-spec and architecture
+critique interviews. They are not evidence of implementation, verification or release acceptance.
+The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
+review.
+
+## Architecture critique interview decisions - 2026-11-30
+
+The owner accepted the following decisions during the critique interview. They are requirements or
+initial targets, not evidence of an implemented, reviewed or verified system. The interview ended
+before all critique items were resolved; Q131 onward were not answered. Detailed transaction,
+financial, security, deployment and live-update designs and release evidence remain open.
+
+### Bid and close behavior
+
+- A committed business rejection and its bidder-facing reason are retained with the request identity.
+  An authorized identical retry returns the original decision even if circumstances have changed;
+  a new attempt uses a new key. Scope keys to the bidder within the installation: reuse for a
+  different lot or amount conflicts. Concurrent identical requests wait for the first decision where
+  practical; otherwise report that the outcome is being resolved. Retry rolled-back or uncertain
+  requests safely. Reauthorize every replay, including after closing.
+- Present the submitted amount, decision time, original decision and accepted bid reference where
+  applicable separately from the current authorized lot snapshot. A replay can say an earlier bid was
+  accepted while showing the bidder is now outbid or the lot is closed. A bid being processed must
+  not be displayed as accepted or rejected before its outcome is known.
+- Bidders enter a binding private proxy maximum. The visible price starts at the opening bid and
+  increases only as competition requires, within the winner's maximum. Earlier accepted maximums
+  have priority on equal maxima. Competing maximums must meet the displayed next required bid; a
+  valid maximum can be accepted and immediately outbid. Show that outcome immediately. A bidder
+  already at their winning-lot limit cannot place a new competing bid. A leader may raise their own
+  maximum by any positive CAD amount; that alone does not raise the visible price.
+- For an opening price of $100 and $10 increment: an initial $150 maximum leads at $100; against
+  a $150 maximum a $200 maximum leads at $160; against $155 it leads at $165. With a current price
+  of $140, increment $10 and leader maximum $155, a $160 challenger leads at $160, while a $150
+  challenger loses with the leader at $155. These examples do not replace the still-needed complete
+  increment and proxy algorithm. Retain enough history to explain the price and leader; reveal
+  maximums only to their bidder and appropriately authorized staff. Public history omits identities
+  and maximums. Show opening and increment rules and confirm lot, binding maximum and CAD before
+  submission.
+- Qualifying accepted bids, including a leader's self-raise or a bid immediately outbid, extend
+  the close when the decision time falls in the configured window and the cap permits. Rejections
+  do not extend it. Suspending future bidding permission does not silently erase an accepted bid;
+  any exception needs a separately specified process. Withdrawal stops proxy bidding and updates
+  the affected leading count transactionally. A committed limit increase applies to subsequent
+  coordinated decisions.
+- At the effective deadline, including a shared group's deadline, stop accepting bids and show
+  finalizing until each outcome commits. Closing uses fresh locked state after candidate selection;
+  a postponement must be decided while the lot or group is still open. Process due work in a
+  predictable order with independent lot commits where compatible with shared-group rules. Overlap
+  and retries must not duplicate outcomes. Show overdue work, waiting time and last failure to staff,
+  and alert on prolonged finalizing; thresholds and worker design remain open.
+- Capture bid decision time from the database wall clock after required locks, not the transaction
+  start time. Coordinate bids, closing, withdrawal, postponement, eligibility and limit changes
+  through a reviewed lock graph. Test representative contention and the agreed auction-row locking
+  direction. A protected mutation already past its authorization decision may finish before
+  revocation completes; subsequent private requests are denied. Handle database concurrency aborts
+  with bounded safe retry and preserve uncertain outcomes. Required audit commits with the business
+  change; email remains outside it.
+
+### Recovery, security and operations
+
+- Design initially for at most 15 minutes of committed data loss and four hours from incident
+  detection to technical restoration on a replacement instance. These are test targets, not
+  guarantees or client commitments; client review and authorization to resume are separate.
+  Confirm feasibility, cost and actual support arrangements before real auctions.
+- Require a full replacement-instance restore rehearsal before a real auction, at least annually
+  thereafter and after material backup or recovery changes. Record timing, failures and follow-up.
+  In a synthetic environment verify configuration, access, roles, RLS, audit and representative
+  authorization, bid and close behavior, along with notification reconciliation. Monitor backup and
+  WAL health; alert on failure and identify degraded recovery protection.
+- The provider communicates confirmed impact and uncertainties to designated client contacts,
+  preserves relevant evidence safely where practical, and records the recovery point and suspected
+  loss interval. Suspend affected auctions where correctness is uncertain, reconcile bids, outcomes
+  and notifications against available evidence, and do not silently recreate missing bids. Where an
+  outcome cannot be established, keep the affected lot suspended pending an authorized, audited
+  exception process. The client's authorized representative decides whether affected auctions
+  resume after reviewing the findings; record that decision and notify bidders of revised schedules
+  and required actions. Document primary and backup contacts. Review possible duplicate or missing
+  emails before resuming delivery.
+- Review and test resource limits and scheduling to protect bidding and PostgreSQL from backup and
+  email load. Establish a measured per-installation capacity envelope including concurrent bidders,
+  bid rate, auction size, background work, SSE connections and reconnect surges. Assign critical
+  alerts to responsible roles, delivery routes and escalation paths and exercise them. Reproduce
+  installation infrastructure from reviewed version-controlled definitions, and block incompatible
+  partial deployments with a reviewed recovery or forward-fix process.
+- Treat shared-account administration as a common control point. Require restricted access, MFA,
+  audit and access review; test isolation between installations for application and operational
+  access to databases, private documents, secrets and backups. Design and test actual network paths,
+  TLS, exposure, request limits, timeouts, abuse monitoring and process credential access. Validate
+  trusted hosts and trust forwarding headers only from configured proxies; test spoofing. Do not
+  select a business by host. Review effective application, worker, deployment and operator privileges,
+  including database functions and direct access. Use transaction-local trusted context and test
+  reset on commit and rollback. Closing workers receive only the access their work requires.
+- Keep authenticated API responses and SSE out of shared caches. Design and test stream buffering,
+  timeouts and reconnect behavior. Review SSE authentication compatible with tab-memory sessions,
+  without placing long-lived credentials in URLs. Check per-client service quotas and domain and
+  certificate requirements before provisioning. The direct EC2 API without WAF remains agreed.
+
+### Live updates
+
+- Use SSE as refresh hints and authorized HTTP snapshots as authoritative state. A checkpoint must
+  evidence that relevant earlier committed changes have been handled; a heartbeat alone cannot do
+  so. Handle snapshot/hint races, stalled dispatch, restart, reconnect, backgrounded tabs and slow
+  clients. When freshness cannot be established, show potentially stale state and disable bidding
+  until a fresh snapshot and renewed delivery evidence; browsing may remain available. Scope stale
+  state to affected audiences only when reliably known. Disconnect slow streams rather than permit
+  unbounded backlogs. End private stream access when the applicable session or permissions expire
+  or are revoked; define and test the detection delay.
+- Test initially for changes to appear within two seconds from commit under the tested capacity
+  envelope and for freshness evidence to expire after eight seconds. These are test targets, not
+  measured guarantees; the existing two-second checkpoint interval is a separate target. Prove
+  races, stalled delivery, restart, recovery and representative load before relying on the protocol.
+  If the design cannot meet its requirements, return alternatives for review.
+
+### Currency and finance
+
+- First release supports CAD only. Choose and disclose currency before publication, keep it fixed,
+  and explicitly record and display CAD. Store and calculate amounts exactly, accept at most two
+  decimal places, and round calculations to the nearest cent, with exact half cents away from zero.
+  Calculate buyer premium and seller commission per sold lot, round each to cents, then sum.
+  Financial records retain source amounts, rates, rounding and line amounts needed to reproduce
+  totals. Issued and finalized documents do not silently change when source records change.
+- Owners or finance staff review invoice lots, premiums, taxes, charges, instructions, due date and
+  total before issuance. Staff-entered taxes and charges have descriptions and separate lines. An
+  issued invoice remains available if its email fails; the failure is visible for follow-up.
+- Corrections to issued invoices require authorized review and explicit finalization before changing
+  the balance. Show the original, finalized correction and revised amount due or credit to the bidder;
+  notify the bidder separately, with failures visible. Correct payment records through separate
+  attributable entries, retaining the original, actual payment date, entry time and actor. Financial
+  access restrictions also apply to exports, audit views and documents.
+- Recheck lot eligibility and absence from another finalized settlement when finalizing a draft;
+  conflicting concurrent invoice or settlement actions must not both succeed. A later buyer-payment
+  correction or refund flags the related finalized settlement for finance review and does not
+  automatically change it. Detailed financial correction and reconciliation mechanics remain open.
 
 ## First-client acceptance and sellers
 
@@ -32,7 +161,7 @@ design is reviewed.
   not meet this requirement are rejected.
 
 These decisions add detail to the agreed shared and individual closing directions in the
-[auction rules](auction-rules.md#17-soft-close-rules). The detailed interaction with staggered
+[auction rules](auction-rules.md). The detailed interaction with staggered
 scheduling, implementation and verification remain open except as decided below.
 
 ## Staggered scheduling and shared closing
@@ -251,7 +380,7 @@ scheduling, implementation and verification remain open except as decided below.
   initial 15-minute access and ID tokens and an eight-hour rotating refresh lifetime. Reload or tab
   closure requires sign-in again. Sign-out clears the tab and attempts remote revocation; offline
   verification may not detect Cognito-only revocation until access-token expiry. This direction has
-  not been implemented or accepted for release; see the session design for remaining details.
+  not been implemented or accepted for release; detailed session implementation remains open.
 - Consequential business changes and their required audit and related effects succeed or fail
   together. Audit records include actor, time and relevant resources, with appropriate before/after
   state; ordinary users and workers cannot silently rewrite or delete history.

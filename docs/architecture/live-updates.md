@@ -14,8 +14,9 @@ The product owner approved authenticated live connections using the staff or bid
 server-side audience checks and ending access on credential expiry or revocation. Show “Live” only
 when recent ordered delivery evidence has been reconciled with the authoritative snapshot. Start
 testing with a two-second checkpoint interval and eight-second evidence expiry; these are initial
-test targets, not measured guarantees or an approved end-to-end latency bound. Technical review
-must define and measure the complete commit-to-display and failure-detection bounds.
+test targets, not measured guarantees. The owner also accepted an initial two-second test target
+from commit to display under the tested capacity envelope. Technical review must define and measure
+the complete commit-to-display and failure-detection bounds.
 
 If freshness cannot be established, prominently mark the last displayed information potentially
 stale and disable bidding. Reconnect automatically with backoff, offer manual retry and restore
@@ -50,7 +51,7 @@ contract requires technical review, implementation and release acceptance:
 - Set and verify an end-to-end freshness bound, accounting for commit-to-dispatch lag, buffering,
   checkpoint age, browser delivery and snapshot completion. An old buffered checkpoint must not
   renew confidence. The approved initial test targets are a two-second checkpoint interval and
-  eight-second expiry; end-to-end bound selection and measurement remain open. “Live” means caught up through a
+  eight-second expiry; the two-second commit-to-display test target requires detailed design and measurement. “Live” means caught up through a
   recent checkpoint within the agreed bound.
 - On expired evidence, detected gaps, failed refresh or unhealthy delivery, show potentially stale
   information, offer retry and disable bidding until freshness is restored. Reconnect, tab resume

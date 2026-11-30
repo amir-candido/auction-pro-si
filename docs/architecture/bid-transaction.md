@@ -23,3 +23,6 @@ produce accepted state or extensions. Email is delivered outside the transaction
 
 Use real concurrent synthetic PostgreSQL transactions to verify lock waits, late bids, concurrent
 bidders and limits, revocation ordering, both closing modes, retries, rollback and response loss.
+
+See the [accepted critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30)
+for additional product and design requirements; detailed implementation and verification remain open.

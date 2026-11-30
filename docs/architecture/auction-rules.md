@@ -24,3 +24,6 @@ Accepted state, winning counts and required audit and outbox effects belong in t
 transaction. Email delivery happens outside that transaction. The detailed lock protocol, rules for
 exceptional actions and complete permissions remain open. See the [bid](bid-transaction.md),
 [closing](lot-closing.md) contracts.
+
+See the [accepted critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30)
+for additional product and design requirements; detailed implementation and verification remain open.

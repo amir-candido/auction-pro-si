@@ -21,7 +21,7 @@ same review as other design details.
 | --- | --- |
 | Agreed deployment direction | The single-instance direction records the user’s agreement to the high-level topology; its detailed design and production use still require review. |
 | Detailed database, engine and transaction sections | Reference specifications for their named subjects; historical material is being reconciled for the fresh implementation. Other unresolved differences and detailed decisions require human review. |
-| SSE live-update direction | SSE hints, HTTP snapshots and ordered delivery checkpoints are agreed directions. On lost freshness, show stale information and disable bidding until recovered; two-second checkpoints and eight-second expiry are initial test targets. The detailed protocol, end-to-end bound, implementation and verification require review. |
+| SSE live-update direction | SSE hints, HTTP snapshots and ordered delivery checkpoints are agreed directions. On lost freshness, show stale information and disable bidding until recovered; two-second checkpoints, two-second commit-to-display and eight-second expiry are initial test targets. The detailed protocol, final bounds, implementation and verification require review. |
 | SQL, queries, pseudocode and examples | Illustrations of the accompanying design, subject to correctness, implementation and deployment review. |
 | Feature artifacts and linked evidence | Source for active task order and observed verification; release readiness is recorded separately. |
 
@@ -64,7 +64,7 @@ Feature artifacts and evidence distinguish implementation and verification from 
 - **Bid decision time implementation:** The user agreed to the decision-time rule in the bid
   transaction section. PostgreSQL `now()` is transaction-start time and cannot implement that
   rule. Locking, applicable deadlines, implementation and verification still require review.
-- **Close-worker implementation details:** The operating model in section 6 is agreed. Its narrow
+- **Close-worker implementation details:** The agreed [closing contract](lot-closing.md) describes the operating model. Its narrow
   selection interface and permissions, end-to-end lock order, deadline handling and implementation
   details still require review and verification. The former batch recipes did not establish
   separate commits and have been removed.
@@ -72,7 +72,7 @@ Feature artifacts and evidence distinguish implementation and verification from 
   The agreed checkpoint direction needs a reviewed protocol, bounded delivery and verification.
 - **Idempotent bid responses:** The product owner approved separately presenting the original bid
   decision and a current authoritative snapshot, treating uncertain outcomes as unknown and safely
-  retrying the same request. Permanent retention of committed request identities and results is agreed; response fields, concurrent claims and implementation require review.
+  retrying the same request. Permanent retention of committed request identities and results is agreed. The [recorded decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30) specify initial response fields and concurrent retry behavior; their detailed protocol and implementation require review.
 - **Auction status and soft close implementation:** The product decisions below are agreed; review
   concurrent state changes, extension configuration and implementation against them. Review illustrative designs against the reviewed rules.
 - **Registration state:** The former bid skeleton used registration state read before locking to
@@ -232,15 +232,14 @@ closing a tab clears its credentials; provider sign-in may ease reauthentication
 require current application authorization. Cognito-only revocation may not be visible to offline
 token checks until the access token expires. Sign-out clears the tab and attempts provider revocation;
 do not claim remote revocation succeeded if it failed. These choices are not yet implemented or
-verified; review security and exercise the actual Cognito and browser flows before release. The
-[specific design and acceptance evidence](../evidence/2026-11-15-browser-session-design.md) retain
-open dependency and deployment details.
+verified; review security and exercise the actual Cognito and browser flows before release. The [recorded access and session decisions](decisions.md#access-sessions-and-audit) describe the
+agreed behavior; the detailed implementation and deployment dependencies remain open.
 
 Continue using Cognito for staff and bidder identity, private S3 for proof documents, and SES for
 outbox email, subject to a reviewed per-client resource and IAM design. A separate private S3
-backup location stores database backups and WAL. Decide per-client versus shared identity, DNS,
-email and other AWS resources explicitly; independently enforce access, lifecycle and quotas. Do not use shared pools or buckets merely for convenience without a reviewed
-isolation and recovery model. Review instance profile and container access to instance metadata:
+backup location stores database backups and WAL. The per-client staff and bidder identity pools are already decided. Review the allocation of DNS,
+email and other resources, and independently enforce access, lifecycle and quotas. Do not use shared
+buckets merely for convenience without a reviewed isolation and recovery model. Review instance profile and container access to instance metadata:
 an instance role is not a per-container security boundary. Supply credentials securely and never
 embed them in images, logs, repositories or public configuration.
 
@@ -265,9 +264,9 @@ monitoring and role-specific credentials.
 An unavailable close worker must not allow late bids, and overdue open lots must be visible as
 finalizing. Email failure must leave committed auction state intact and produce a visible backlog.
 Invoicing, payment collection, seller settlement and staggered scheduling are required for the first
-release, but remain to be specified, implemented as needed, verified and accepted. The payment
-collection method is undecided; automatic payment capture remains excluded unless separately
-approved. Keep a reviewed list of integrations and their fallback behavior; investigate the
+release, but remain to be specified, implemented as needed, verified and accepted. The business collects payments externally and staff record them; the particular external payment
+methods and detailed workflow remain open. Automatic payment capture remains excluded unless
+separately approved. Keep a reviewed list of integrations and their fallback behavior; investigate the
 historical SES 403 and verify email delivery in the new system.
 
 ### First-release scope and sequencing
@@ -313,14 +312,14 @@ how exceptional recovery and unusually large storage costs are charged. Final su
 responsibilities, retention, costs and recovery commitments require a client agreement before real
 auctions; acceptance of this direction does not establish an implemented or tested service.
 
-The previous discussion suggested a 15-minute data-loss target and four-hour recovery target.
-These are **unapproved planning candidates**. Select and
-document targets, retention, incident ownership and a client communication and auction-suspension
-procedure. An instance/AZ/volume failure can interrupt auctions and lose bids after the last
-recoverable WAL; no automatic failover is assumed. Define how to reconcile accepted bids and
-outbox events before resuming. Consider safe retry and duplicate email behavior after restore.
-The user has deferred the acceptable downtime and bid-data-loss decisions; they remain a gate
-before real auctions.
+The owner accepted initial design targets of at most 15 minutes of committed data loss and four
+hours from incident detection to technical restoration. These are targets to design and test, not
+measured guarantees or client commitments. Client review and authorization of auction resumption
+are separate. Rehearse full restore at least annually and after material backup or recovery changes;
+the complete procedure, feasibility, cost and support commitments remain open. An instance, AZ or
+volume failure can interrupt auctions and lose bids after the last recoverable WAL; no automatic
+failover is assumed. Reconcile bids, outcomes and notifications before resumption. See the
+[recorded critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30).
 
 Monitor externally reachable application health, PostgreSQL, close/email worker execution,
 finalizing lots, email backlog, disk, memory, CPU credits, backups, WAL age and certificate expiry.
@@ -346,8 +345,8 @@ size. All AWS commands remain user-operated unless explicitly authorized under A
 ### Decisions still needed
 
 Production region, domain onboarding, sender identity, detailed network and resource isolation,
-recovery targets, support availability, capacity, monitoring, credential delivery, worker scheduling,
-deployment and SSE failure behavior require review. The account and separate client resources and
+recovery target feasibility, verification and client commitments, support availability, capacity,
+monitoring, credential delivery, worker scheduling, deployment and SSE failure behavior require review. The account and separate client resources and
 identity pools are already decided above. Inventory actual runtime dependencies for the new system
 before deployment. The removed migrations, roles, workers and tests are historical, not a working
 migration path or evidence of the new system's safeguards.

@@ -17,3 +17,6 @@ data and real concurrent transactions. Both individual and shared close modes ar
 
 The new closing implementation does not yet exist. See the [product spec](../../specs/001-first-release/spec.md)
 for acceptance requirements.
+
+See the [accepted critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30)
+for additional product and design requirements; detailed implementation and verification remain open.
