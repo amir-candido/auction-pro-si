@@ -69,7 +69,7 @@ Each client has a separate provider-operated installation and database. The prod
 
 - Separate installations, credentials and storage; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Preserve provider/pool/subject identity, RLS, referential integrity, transaction-local context and narrow worker privileges.
 - Protect private proof with encrypted installation-scoped storage, validation, restricted short-lived access and required access audit. Do not log sensitive evidence, private links, secrets or tokens. Preserve attributable, tamper-resistant business audit history and apply action-specific field restrictions, including exports and alternate paths.
-- Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads and WAF blocks. Recovery targets and detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
+- Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads, abusive traffic and request-limit blocks. Recovery targets and detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
 
 ### Delivery and environments
 

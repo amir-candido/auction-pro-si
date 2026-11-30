@@ -29,7 +29,10 @@ they still described removed backend components or the former migration. No API 
 
 ## Deployment direction
 
-Initial deployments will use AWS EC2 through CI/CD. The local PostgreSQL Compose scaffold and
+Initial deployments will use S3 and CloudFront for the bidder and staff frontends, and AWS EC2
+for the API, PostgreSQL and required workers, through CI/CD. API requests will reach each public
+EC2 instance directly without WAF; TLS termination, network controls and request limits require
+design and review. The local PostgreSQL Compose scaffold and
 local secret-resolver instructions were removed; no database volume was touched. The disconnected
 web previews and their build tools remain. CI/CD, deployment, secret delivery and isolated synthetic
 verification still need design and review; no pipeline or infrastructure was created. Deployed AWS

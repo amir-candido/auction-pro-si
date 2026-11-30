@@ -149,7 +149,7 @@ Maintain tests proving:
 - proof document access respects ownership and staff permissions.
 
 
-Use structured logs without sensitive content. Monitor critical paths, including bid errors, latency and rejection spikes; API/worker failures; database and connection pressure; closing failures and stuck finalizing lots; email failures and backlog; proof upload failures; and WAF block spikes.
+Use structured logs without sensitive content. Monitor critical paths, including bid errors, latency and rejection spikes; API/worker failures; database and connection pressure; closing failures and stuck finalizing lots; email failures and backlog; proof upload failures; and abusive traffic and request-limit blocks.
 
 ## Stop conditions
 

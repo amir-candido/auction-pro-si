@@ -103,7 +103,8 @@ live-update delivery health and the meaning of stored idempotent responses.
 
 ## Architecture: single-instance client deployment direction
 
-Status: architecture direction agreed by the user, 2026-11-14. Detailed infrastructure, security
+Status: architecture direction agreed by the user, 2026-11-14; frontend hosting and API entry
+point revised 2026-11-30. Detailed infrastructure, security
 and operational reviews remain required before implementation and deployment. The former integration
 proposal remains separate from this design.
 
@@ -115,8 +116,8 @@ This replaces the former ADR-001 deployment topology (CloudFront/S3, API Gateway
 RDS Proxy and EventBridge scheduling) for these installations only, including its prohibition on
 separate client databases. Product, authentication, transaction, audit, privacy, observability and
 scope requirements remain applicable subject to the ongoing design reconciliation. A deployment plan for this
-repository still requires approval. The production WAF and edge-security posture remains
-unresolved; it must be addressed in infrastructure and security review.
+repository still requires approval. The direct API entry point and its security controls require
+detailed infrastructure and security review.
 
 ### Product and ownership
 
@@ -165,15 +166,16 @@ evidence of implementation, verification or approval of a detailed deployment de
 - Keep the database and internal application services inaccessible from the internet. Use named
   administrator access with multifactor authentication and AWS Systems Manager without a public
   administrative login port, subject to detailed access and audit review.
-- Require a reviewed web application firewall and request limits for first release, with monitoring
-  and a process to resolve false blocks promptly. Test sign-in, bidding and live updates. Select
-  a supported front-end and prevent bypass of its protection; review architecture and isolation before selecting it.
+- The product owner decided on 2026-11-30 that API requests will reach each installation's public
+  EC2 instance directly, without WAF. Review request size limits, timeouts and rate limits, monitor
+  abusive traffic and failures, and provide a process to resolve false blocks promptly. Test sign-in,
+  bidding and live updates; rate limits do not replace authentication or authorization.
 - Deploy known, tested versions and record the version per client. Before database changes, check
   backups and recovery readiness and have a tested rollback or forward-fix plan. Schedule disruptive
   updates outside auctions unless an urgent security fix requires otherwise; alert on update and
   certificate renewal failures.
 
-The front-end choice, implementation details, deployment and operational security review, capacity
+The proxy and network details, deployment and operational security review, and capacity
 remain open. No deployed AWS action or production use is authorized by this direction.
 
 ### Proposed application boundaries
@@ -206,12 +208,22 @@ designs must be reconciled before protected behavior changes.
 Initial deployments target AWS EC2 through CI/CD. The pipeline and deployment mechanism require
 design and review; this direction does not authorize deployment.
 
-Each installation has one public-facing EC2 instance running Docker containers for the reverse proxy,
-Node HTTP API, PostgreSQL, and close and email workers. Serve the separate staff
-and bidder builds from the containerized proxy over HTTPS with explicitly configured domains. Persist PostgreSQL on a dedicated
-encrypted EBS volume, separate from container filesystems. Publish only the reverse proxy ports;
-database and API ports are not internet-accessible. Restrict administrative access and use Systems
-Manager or another reviewed path. The instance has outbound access to only the services it needs.
+Serve the separate staff and bidder frontend builds from S3 through CloudFront over HTTPS using
+explicitly configured domains. Keep the S3 origins private and restrict access to CloudFront.
+Review the distribution, bucket, domain and deployment arrangements for installation isolation.
+
+Each installation has one EC2 instance with a public IP, receiving API requests directly over HTTPS,
+and running Docker containers for the Node HTTP API, PostgreSQL, and close and email workers.
+CloudFront serves the frontends and does not filter direct API traffic. WAF is not part of this
+direction; the instance must handle unwanted traffic. Design and review TLS termination, the proxy,
+security groups and request controls; expose only required web ports and keep internal services
+private. A single instance is a point of failure; review capacity and recovery before release.
+Persist PostgreSQL on a dedicated encrypted EBS volume, separate from container filesystems;
+the database is not internet-accessible. Restrict administrative access and use Systems Manager
+or another reviewed path. The instance has outbound access to only the services it needs.
+Configure frontend asset caching and deployments to support compatible releases. Do not cache
+authenticated API responses or SSE streams; review routing, authorization headers, timeouts and
+reconnection, and verify live-update freshness through the deployed path.
 
 **Browser sessions (product direction accepted 2026-11-25):** Use separate staff and bidder
 Cognito sign-in with authorization code and PKCE, and keep browser credentials in tab memory only.
