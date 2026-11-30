@@ -18,7 +18,6 @@ export default [
       '**/build/**',
       'coverage/**',
       'cdk.out/**',
-      'apps/docs-site/.docusaurus/**',
     ],
   },
   js.configs.recommended,

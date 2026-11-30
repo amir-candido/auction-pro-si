@@ -1,10 +1,30 @@
-[Architecture overview](../Architecture.md) | [Roadmap](../../roadmap/roadmap.md)
+[Architecture overview](../Architecture.md) | [Active feature](../../roadmap/restart-open-work.md)
 
 # Architecture: SSE live-update design for review
 
-The user selected SSE and removed periodic polling as a fallback. Existing polling and WebSocket
-code is legacy and awaits replacement. Use synthetic data and obtain the required authorization
+**Status:** The live-update protocol needs design review, implementation and verification for the
+new system.
+
+The user selected SSE and removed periodic polling as a fallback. The former polling and WebSocket implementation was removed in the restart. Use synthetic data and obtain the required authorization
 before deployment or real client data use.
+
+### Accepted product direction — 2026-11-25
+
+The product owner approved authenticated live connections using the staff or bidder session,
+server-side audience checks and ending access on credential expiry or revocation. Show “Live” only
+when recent ordered delivery evidence has been reconciled with the authoritative snapshot. Start
+testing with a two-second checkpoint interval and eight-second evidence expiry; these are initial
+test targets, not measured guarantees or an approved end-to-end latency bound. Technical review
+must define and measure the complete commit-to-display and failure-detection bounds.
+
+If freshness cannot be established, prominently mark the last displayed information potentially
+stale and disable bidding. Reconnect automatically with backoff, offer manual retry and restore
+bidding only after a fresh snapshot and renewed evidence. Apply the same recovery after a tab
+resumes; do not add periodic polling. The server remains authoritative for bid validity and
+deadlines even while the display is live. Test delivery failures, missed or delayed updates,
+sleeping tabs, slow devices, authorization expiry and revocation, restarts, reconnects and
+representative load; alert operators to unhealthy delivery. The detailed proof protocol, its
+implementation and release acceptance remain open.
 
 ### Reviewable implementation proposal
 
@@ -29,8 +49,8 @@ contract requires technical review, implementation and release acceptance:
   during a read, refresh again as needed. Define how stale snapshot responses are discarded.
 - Set and verify an end-to-end freshness bound, accounting for commit-to-dispatch lag, buffering,
   checkpoint age, browser delivery and snapshot completion. An old buffered checkpoint must not
-  renew confidence. A two-second checkpoint interval and eight-second expiry are starting points
-  for evaluation; target approval and measurement remain open. “Live” means caught up through a
+  renew confidence. The approved initial test targets are a two-second checkpoint interval and
+  eight-second expiry; end-to-end bound selection and measurement remain open. “Live” means caught up through a
   recent checkpoint within the agreed bound.
 - On expired evidence, detected gaps, failed refresh or unhealthy delivery, show potentially stale
   information, offer retry and disable bidding until freshness is restored. Reconnect, tab resume
@@ -40,15 +60,18 @@ contract requires technical review, implementation and release acceptance:
 Review and test the complete protocol before implementation, including a maximum time to detect
 failure and a safe response if any bound cannot be maintained.
 
-- Add authorized SSE streams to the local Node API for the actual bidder and staff journeys. Use
-  one multiplexed stream per view where practical. Resolve tenant and audience on the server; public
+- Add authorized SSE streams to the Node API for the actual bidder and staff journeys. Use
+  one multiplexed stream per view where practical. Validate the trusted host and resolve the audience on the server using current resource permissions; public
   hints contain no private bidder, proof or payment information. Review session expiration,
   revocation, origin, credentials and connection limits. Native EventSource cannot send arbitrary
   authorization headers; select a reviewed credential mechanism or fetch streaming.
-- Preserve the bid and close transactions and the existing transactional broadcast enqueue. Review
-  a narrow local dispatcher that consumes committed outbox records, fans hints out to authorized
+  Define and test when an established stream loses access after account disablement, staff
+  revocation, registration changes or credential expiry, including reconnection and any private
+  queued messages. A connection established earlier is not continuing proof of authorization.
+- Design bid and close transactions to record required notifications atomically. Review
+  a narrow dispatcher that consumes committed notification records, fans hints out to authorized
   streams and handles retries, shutdown, worker failures, bounded queues and outbox cleanup. Do not
-  assume the current AWS worker or its delivery status provides browser replay or end-to-end proof.
+  assume a worker delivery status provides browser replay or end-to-end proof.
   Resolve how a process restart or lost event makes every affected client stale or forces resync.
 - Use hints to trigger coalesced authorized HTTP snapshots. Establish the stream before fetching its
   initial snapshot, queue hints while fetching, and refresh again if a hint arrives during the read;
@@ -61,13 +84,10 @@ failure and a safe response if any bound cannot be maintained.
   delayed hints, failed reads, suspended tabs and authorization expiry. Document what users can do
   while the stream is unavailable; no periodic polling fallback.
 - Configure the reviewed proxy for streaming, no buffering, timeouts and heartbeats. Test connection
-  limits, slow clients, reconnect storms, cross-tenant and private-data isolation, committed bid and
+  limits, slow clients, reconnect storms, installation separation and private-data authorization, committed bid and
   close delivery, rollback, snapshot races, dispatcher and API restart, and stale-state behavior.
   Verify actual authenticated browser wiring, not only helper tests. Load-test representative traffic.
-- Remove legacy polling and WebSocket paths only as the corresponding working SSE paths are verified;
-  account for all remaining consumers, tests, configuration, dependencies and outbox retention.
-  Record migration and rollback behavior. Do not silently disable event production or leave an
-  unbounded queue.
+
 
 Review is required before changing API route exposure, authentication/authorization, worker grants,
 outbox behavior, database functions or infrastructure under the hard stops in `AGENTS.md`. This

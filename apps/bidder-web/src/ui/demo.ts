@@ -1,14 +1,6 @@
-import type { PublicAuction, PublicLot, PublicTenantBranding } from '../index.ts';
+import type { PublicAuction, PublicLot } from '../index.ts';
 
-const tenant: PublicTenantBranding = {
-  tenantId: 'demo',
-  slug: 'northfield',
-  companyName: 'Northfield Auction Co.',
-  publicDisplayName: 'Northfield Auction Co.',
-  hostname: 'demo.local',
-  publicBrandColor: null,
-  publicAccentColor: null,
-};
+const business = { publicDisplayName: 'Northfield Auction Co.' };
 const auction: PublicAuction = {
   auctionId: 'spring-collection',
   title: 'The Spring Collection',
@@ -156,39 +148,17 @@ const lots = [
   ),
 ];
 
-// Demo responses exercise the same public loaders and parsers as the local API.
-export async function demoFetch(url: string): Promise<Response> {
-  const path = new URL(url, 'http://localhost').pathname.split('/').filter(Boolean);
-  let body: unknown;
-  if (path.join('/') === 'public/tenant') body = { tenant };
-  else if (path.join('/') === 'public/auctions') body = { auctions: [auction] };
-  else if (
-    path[0] === 'public' &&
-    path[1] === 'auctions' &&
-    path[2] === auction.auctionId &&
-    path.length === 3
-  )
-    body = { auction };
-  else if (
-    path[0] === 'public' &&
-    path[1] === 'auctions' &&
-    path[2] === auction.auctionId &&
-    path[3] === 'lots' &&
-    path.length === 4
-  )
-    body = { lots };
-  else if (
-    path[0] === 'public' &&
-    path[1] === 'auctions' &&
-    path[2] === auction.auctionId &&
-    path[3] === 'lots' &&
-    path.length === 5 &&
-    lots.some((item) => item.lotId === path[4])
-  )
-    body = { lot: lots.find((item) => item.lotId === path[4]) };
-  else return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+export async function loadSampleCatalogue() {
+  return { status: 'ready' as const, auctions: [auction], business };
+}
+
+export async function loadSampleAuction(auctionId: string) {
+  if (auctionId !== auction.auctionId) return { status: 'not-found' as const, lots: [] };
+  return { status: 'ready' as const, auction, lots, business };
+}
+
+export async function loadSampleLot(auctionId: string, lotId: string) {
+  const found = auctionId === auction.auctionId ? lots.find(item => item.lotId === lotId) : undefined;
+  if (!found) return { status: 'not-found' as const };
+  return { status: 'ready' as const, auction, lot: found, business };
 }

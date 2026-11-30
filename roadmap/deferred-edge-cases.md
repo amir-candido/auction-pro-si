@@ -1,6 +1,6 @@
 # Deferred edge cases
 
-This is a lightweight list of scenarios deferred to keep current work moving. Inclusion is not a release decision or a commitment to implement a fix. Reconsider an item if evidence changes its likelihood or impact, or when related work makes it inexpensive to address. Keep auction correctness, security, isolation and other release-critical requirements in the roadmap and applicable specifications.
+This is a lightweight list of scenarios deferred to keep current work moving. Inclusion is not a release decision or a commitment to implement a fix. Reconsider an item if evidence changes its likelihood or impact, or when related work makes it inexpensive to address. Keep auction correctness, security, isolation and other release-critical requirements in the active feature and applicable specifications.
 
 | Scenario | Why deferred | Revisit when |
 | --- | --- | --- |

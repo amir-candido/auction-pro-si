@@ -1,12 +1,16 @@
 # AuctionPro Architecture
 
-This overview links the deployment direction, proposed SSE design, database and isolation design, auction engine rules, and bid and close transaction specifications. The detailed sections are the reference points for their respective subjects: database and isolation, product behavior, and bid and close transactions. The roadmap owns current work and verification status. Implementation, approvals and reconciliation remain tracked separately.
+This overview describes the accepted deployment direction and links the product and technical
+contracts. The Express API and database are being rebuilt; no backend behavior is implemented or
+verified on this branch. [Restart open work](../roadmap/restart-open-work.md) tracks open requirements
+and verification. Some detailed contracts still contain historical examples and must be reconciled
+before they are used to implement a feature.
 
 ## How to use this document
 
 Start with the deployment direction and the document map below, then use the relevant detailed
-section for the question at hand. This document describes requirements and proposed designs. The [roadmap](../roadmap/roadmap.md) owns
-task order, implementation status, evidence and release checks. `AGENTS.md` contains the applicable
+section for the question at hand. This document describes requirements and proposed designs. The [active feature](../roadmap/restart-open-work.md) owns
+its task order and status; [release readiness](release-readiness.md) records broader checks. `AGENTS.md` contains the applicable
 review and execution constraints.
 
 The detailed specifications still require review and reconciliation. Record conflicts and obtain the
@@ -18,10 +22,10 @@ same review as other design details.
 | Material | How to use it |
 | --- | --- |
 | Agreed deployment direction | The single-instance direction records the user’s agreement to the high-level topology; its detailed design and production use still require review. |
-| Detailed database, engine and transaction sections | Reference specifications for their named subjects; unresolved differences and detailed decisions require human review. |
-| SSE live-update direction | SSE hints, HTTP snapshots and ordered delivery checkpoints are agreed directions; the detailed protocol, implementation and verification require review. Other explicitly identified proposals remain candidates for review. |
+| Detailed database, engine and transaction sections | Reference specifications for their named subjects; historical material is being reconciled for the fresh implementation. Other unresolved differences and detailed decisions require human review. |
+| SSE live-update direction | SSE hints, HTTP snapshots and ordered delivery checkpoints are agreed directions. On lost freshness, show stale information and disable bidding until recovered; two-second checkpoints and eight-second expiry are initial test targets. The detailed protocol, end-to-end bound, implementation and verification require review. |
 | SQL, queries, pseudocode and examples | Illustrations of the accompanying design, subject to correctness, implementation and deployment review. |
-| Roadmap and linked evidence | Source for task order, observed implementation and verification status, and release checks; release acceptance is recorded separately. |
+| Feature artifacts and linked evidence | Source for active task order and observed verification; release readiness is recorded separately. |
 
 The document map identifies the reference section for each subject. The agreed deployment direction
 supersedes the former ADR-001 topology only as described in that direction; other safeguards remain.
@@ -31,10 +35,10 @@ before changing the affected behavior.
 
 ### Reading the bid and close contracts
 
-Start with the [bid transaction flow](architecture/bid-transaction.md#10-canonical-transaction-flow) for the bid decision and
-the [close-worker operating model](architecture/lot-closing.md#6-worker-architecture) for closing. These are the current
-contract locations for their respective boundaries. The [engine rules](architecture/auction-rules.md#auctionpro-native-auction-engine-rules)
-describe product behavior; the [database design](architecture/database-and-rls.md#auctionpro-database-schema-and-rls-design)
+Start with the [bid transaction flow](architecture/bid-transaction.md) for the bid decision and
+the [close-worker operating model](architecture/lot-closing.md) for closing. These are the current
+contract locations for their respective boundaries. The [engine rules](architecture/auction-rules.md)
+describe product behavior; the [database design](architecture/database-and-rls.md)
 describes proposed data and isolation boundaries. Related sections must be reconciled with those
 contracts rather than treated as independent approval of a conflicting recipe.
 
@@ -55,8 +59,7 @@ disclaimer alone is insufficient. Where a safe replacement depends on an unresol
 the contract and link the review question rather than inventing executable SQL. Reconciliation is in
 progress, so older examples elsewhere may not yet follow these conventions.
 
-The roadmap records implementation, verification evidence and release acceptance separately from
-the rules documented here.
+Feature artifacts and evidence distinguish implementation and verification from release acceptance.
 
 ### Known unresolved specification questions
 
@@ -69,17 +72,17 @@ the rules documented here.
   separate commits and have been removed.
 - **Live-update freshness:** An open SSE connection or heartbeat does not prove event delivery.
   The agreed checkpoint direction needs a reviewed protocol, bounded delivery and verification.
-- **Idempotent bid responses:** Stored response fields called current bid and next required amount
-  may describe the original decision rather than the current lot. Their meaning and the UI snapshot
-  recovery contract need review.
+- **Idempotent bid responses:** The product owner approved separately presenting the original bid
+  decision and a current authoritative snapshot, treating uncertain outcomes as unknown and safely
+  retrying the same request. Permanent retention of committed request identities and results is agreed; response fields, concurrent claims and implementation require review.
 - **Auction status and soft close implementation:** The product decisions below are agreed; review
-  transition concurrency, extension configuration and implementation against them. Existing code
-  and verify existing code and illustrative SQL against the reviewed rules.
+  concurrent state changes, extension configuration and implementation against them. Review illustrative designs against the reviewed rules.
 - **Registration state:** The former bid skeleton used registration state read before locking to
   evaluate limits. It was removed; the current limit and count must be read under the reviewed
   locking protocol.
-- **System errors:** Retaining a `SYSTEM_ERROR` attempt conflicts with rollback if written in the
-  failed transaction. Review operational reporting and any separate persistence path.
+- **System errors:** A rolled-back transaction cannot retain its own `SYSTEM_ERROR` attempt.
+  Report failures separately, without claiming an unknown outcome failed or recording a false
+  business rejection; the operational reporting and any separate persistence path require review.
 - **Operational examples:** Older worker reporting references must be reconciled with the agreed
   host-based deployment direction and its unresolved monitoring design.
 
@@ -91,10 +94,10 @@ This list records known questions; a complete audit and applicable approvals rem
 | --- | --- | --- |
 | [Single-instance deployment direction](#architecture-single-instance-client-deployment-direction) | Client topology, operations, recovery and release gates. | High-level direction agreed; infrastructure, security and operational details need review. |
 | [SSE live-update design](architecture/live-updates.md#architecture-sse-live-update-design-for-review) | Proposed refresh hints, snapshots and failure recovery. | Proposed for review; implementation and verification remain open. |
-| [Database schema and RLS](architecture/database-and-rls.md#auctionpro-database-schema-and-rls-design) | Intended schema, isolation and worker boundaries. | Proposed detailed design; governs schema and isolation subject to reconciliation and review. |
-| [Native auction engine rules](architecture/auction-rules.md#auctionpro-native-auction-engine-rules) | Intended product behavior and auction rules. | Intended product-rule authority; detailed rules have not been newly reviewed or reconciled. |
-| [Bid placement transaction](architecture/bid-transaction.md#auctionpro-place_bid-transaction-specification) | Bid decision, locking, idempotency and side effects. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
-| [Lot closing transaction](architecture/lot-closing.md#auctionpro-lot-closing-transaction-specification) | Close-worker and final outcome behavior. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
+| [Database schema and RLS](architecture/database-and-rls.md) | Intended schema, isolation and worker boundaries. | Proposed detailed design; governs schema and isolation subject to reconciliation and review. |
+| [Native auction engine rules](architecture/auction-rules.md) | Intended product behavior and auction rules. | Intended product-rule authority; detailed rules have not been newly reviewed or reconciled. |
+| [Bid placement transaction](architecture/bid-transaction.md) | Bid decision, locking, idempotency and side effects. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
+| [Lot closing transaction](architecture/lot-closing.md) | Close-worker and final outcome behavior. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
 
 The map describes intended authority by subject. Applicable reviews remain required for high-risk
 changes. Known review questions include bid decision implementation, batch and lock scope,
@@ -108,13 +111,12 @@ proposal remains separate from this design.
 
 ### Decision and historical context
 
-AuctionPro is a single-tenant auction web app. The user agreed on a provider-operated EC2 instance
-and separate PostgreSQL database per client, with one tenant provisioned in each installation.
+AuctionPro is an auction web app with a provider-operated installation and separate PostgreSQL
+database per client. Each installation serves one auction business.
 This replaces the former ADR-001 deployment topology (CloudFront/S3, API Gateway, Lambda, RDS,
 RDS Proxy and EventBridge scheduling) for these installations only, including its prohibition on
-separate client databases. Tenant isolation remains required. The former ADR's
-product, authentication, transaction, RLS, audit, privacy, observability and scope requirements
-remain applicable in AGENTS.md and the relevant canonical specifications. A deployment plan for this
+separate client databases. Product, authentication, transaction, audit, privacy, observability and
+scope requirements remain applicable subject to the ongoing design reconciliation. A deployment plan for this
 repository still requires approval. The production WAF and edge-security posture remains
 unresolved; it must be addressed in infrastructure and security review.
 
@@ -123,22 +125,88 @@ unresolved; it must be addressed in infrastructure and security review.
 AuctionPro is operated by its provider for each client, with a separate EC2 instance and database
 per client in the provider's AWS account. AWS Marketplace distribution and customer-operated AMIs
 are not part of this direction. The client uses the application for its own staff, bidders,
-auctions and lots. Provider-operated customer data and support access require explicit policy,
-authorization, audit, contractual and privacy decisions before real data is accepted.
+auctions and lots. Provider access to customer data must be authorized, limited and auditable.
 
 Each client will have its own domain or subdomain, including both provider-controlled subdomains
 and client-owned domains. The exact domain onboarding, DNS, certificate and trusted-host
 arrangements remain open for review. The provider will personally provide support. Clients should
 be able to export their data, but the export design and subsequent retention are deferred.
 
-The single-customer deployment retains the existing database model. Keep
-tenant IDs, RLS, tenant-aware keys, application authorization, audit and the existing transaction
-boundaries. Provision one tenant per installation and simplify tenant selection only after its
-identity, membership and host-resolution design is reviewed. Isolation between customers must also
-be enforced through separately scoped infrastructure, credentials, access and data storage; a
-separate EC2 instance alone is not a complete isolation boundary.
+Staff authorization, bidder ownership, privacy, audit, worker privileges and transaction
+boundaries require design and verification. Isolation between clients must be enforced through
+separately scoped infrastructure, credentials, access and storage; a separate EC2 instance alone
+is not a complete isolation boundary.
+
+### Production account and client resource isolation
+
+On 2026-11-26 the product owner confirmed a shared provider-managed production AWS account
+with dedicated client resources. Each client has a separate server, PostgreSQL database and
+encrypted database storage; separate staff and bidder identity pools; private document storage;
+a separately scoped encrypted backup location; and installation-specific credentials and
+permissions. These are target boundaries, not evidence that they are implemented or secure.
+
+Restrict each installation to its own resources, including backups and identity services, and
+verify cross-client access is denied. Limit and audit individual provider access; use multifactor
+authentication for administrators. Use a separate non-production account and synthetic data by
+default. Review backup access independently from application access and test each client's restore.
+Shared account administration and other shared services remain potential common points of failure
+and require security and operational review. Production region, detailed resource and IAM design,
+provider access policy and recovery arrangements remain open for review and approval before
+real client data. The choice of account layout does not itself authorize deployment.
+
+### Domains, network and deployment security direction
+
+On 2026-11-26 the product owner accepted the following first-release direction. This is not
+evidence of implementation, verification or approval of a detailed deployment design.
+
+- Offer each client a provider-controlled address and support a verified client-owned domain.
+  Agree responsibility for domain management and renewal during onboarding.
+- Require HTTPS, automatic certificate renewal and renewal-failure alerts. Accept only explicitly
+  configured hosts and trusted forwarding information; restrict browser origins and authentication
+  callbacks to those required by the installation, and test rejection of invalid inputs.
+- Keep the database and internal application services inaccessible from the internet. Use named
+  administrator access with multifactor authentication and AWS Systems Manager without a public
+  administrative login port, subject to detailed access and audit review.
+- Require a reviewed web application firewall and request limits for first release, with monitoring
+  and a process to resolve false blocks promptly. Test sign-in, bidding and live updates. Select
+  a supported front-end and prevent bypass of its protection; review architecture and isolation before selecting it.
+- Deploy known, tested versions and record the version per client. Before database changes, check
+  backups and recovery readiness and have a tested rollback or forward-fix plan. Schedule disruptive
+  updates outside auctions unless an urgent security fix requires otherwise; alert on update and
+  certificate renewal failures.
+
+The front-end choice, implementation details, deployment and operational security review, capacity
+remain open. No deployed AWS action or production use is authorized by this direction.
+
+### Proposed application boundaries
+
+Each installation has its own configuration for branding, trusted hosts and operational settings.
+Trusted-host validation remains a security requirement, but the host does not select an auction
+business. Staff authenticate as individual users; an active installation-wide staff role determines
+their permissions. Bidder identity resolves to that bidder's profile and registrations. Every
+private registration or proof operation must verify ownership or the staff permission needed for
+that operation. Public catalogue access exposes only public auction and lot data.
+
+The host design must define the trusted proxy boundary, permitted hostnames and normalization,
+forwarded-header handling, and rejection of missing or unrecognized hosts. Test direct and proxied
+requests, spoofed headers and local overrides in each applicable environment. The removed host resolver and its local/dev override are historical, not evidence of production host trust.
+
+PostgreSQL remains authoritative for auction state and audit. Application, migration and worker
+roles remain separate; workers receive only the access necessary for their functions. Bid placement
+and closing remain transactional database operations with their existing concurrency, idempotency,
+deadline and audit guarantees. The data model does not by itself decide whether a
+particular table needs another database policy; review the data and access path before changing its
+protection. The deployment process must support building a database from scratch. No existing database
+is authorized for deletion by this direction.
+
+This is a target for review; the rebuilt backend does not yet exist. Detailed
+identity, sessions, authorization, schema, migration, proof access, worker privileges and transaction
+designs must be reconciled before protected behavior changes.
 
 ### Deployment topology
+
+Initial deployments target AWS EC2 through CI/CD. The pipeline and deployment mechanism require
+design and review; this direction does not authorize deployment.
 
 Each installation has one public-facing EC2 instance running Docker containers for the reverse proxy,
 Node HTTP API, PostgreSQL, and close and email workers. Serve the separate staff
@@ -147,17 +215,27 @@ encrypted EBS volume, separate from container filesystems. Publish only the reve
 database and API ports are not internet-accessible. Restrict administrative access and use Systems
 Manager or another reviewed path. The instance has outbound access to only the services it needs.
 
+**Browser sessions (product direction accepted 2026-11-25):** Use separate staff and bidder
+Cognito sign-in with authorization code and PKCE, and keep browser credentials in tab memory only.
+Start with 15-minute access/ID tokens and an eight-hour refresh lifetime with rotation. Reloading or
+closing a tab clears its credentials; provider sign-in may ease reauthentication. Protected actions
+require current application authorization. Cognito-only revocation may not be visible to offline
+token checks until the access token expires. Sign-out clears the tab and attempts provider revocation;
+do not claim remote revocation succeeded if it failed. These choices are not yet implemented or
+verified; review security and exercise the actual Cognito and browser flows before release. The
+[specific design and acceptance evidence](evidence/2026-11-15-browser-session-design.md) retain
+open dependency and deployment details.
+
 Continue using Cognito for staff and bidder identity, private S3 for proof documents, and SES for
 outbox email, subject to a reviewed per-client resource and IAM design. A separate private S3
 backup location stores database backups and WAL. Decide per-client versus shared identity, DNS,
-email and other AWS resources explicitly; independently enforce access, lifecycle, quotas and
-cost attribution. Do not use shared pools or buckets merely for convenience without a reviewed
+email and other AWS resources explicitly; independently enforce access, lifecycle and quotas. Do not use shared pools or buckets merely for convenience without a reviewed
 isolation and recovery model. Review instance profile and container access to instance metadata:
 an instance role is not a per-container security boundary. Supply credentials securely and never
 embed them in images, logs, repositories or public configuration.
 
 The proposed network does not assume a NAT gateway, interface endpoints, RDS Proxy or API Gateway.
-Verify outbound service access, DNS, tenant host trust, TLS, Cognito callbacks, CORS, S3 presigning
+Verify outbound service access, DNS, trusted hosts, TLS, Cognito callbacks, CORS, S3 presigning
 and SES for the actual design. SSE is the selected live-update transport, with HTTP snapshots on
 initial load, hints, reconnect and explicit recovery; periodic client polling and WebSockets are not
 part of the target design. Scheduled server-side workers remain necessary. Review and verify authorization, disconnect behavior, delivery health and
@@ -165,19 +243,34 @@ bounded handling of undelivered events before relying on SSE. PostgreSQL remains
 
 ### Correctness and worker operation
 
-The HTTP server must use existing request authentication and authorization paths. Preserve
-`place_bid(...)`, bid idempotency and locking, effective-close enforcement, close transactions,
-RLS context, audit and the email outbox. App, migrator and worker roles remain distinct; app and
+The HTTP server must implement reviewed request authentication and authorization. Preserve the
+requirements for bid idempotency and locking, effective-close enforcement, close transactions,
+RLS context, audit and transactional email intent. App, migrator and worker roles remain distinct; app and
 worker roles must not own tables or bypass RLS. Never expose PostgreSQL publicly or place bid/close
 decisions in the proxy, scheduler or application handler.
 
-The existing worker entry points need reviewed non-Lambda scheduling adapters. Preserve the close
-worker's specified one-minute cadence unless separately reviewed; define single-run/overlap behavior, startup and shutdown, retries, bounded work, restart behavior,
-monitoring and role-specific credentials; do not assume Lambda handlers can be scheduled as-is.
+Design worker scheduling for the new system. Preserve the close worker's specified one-minute
+cadence unless separately reviewed; define single-run/overlap behavior, startup and shutdown, retries, bounded work, restart behavior,
+monitoring and role-specific credentials.
 An unavailable close worker must not allow late bids, and overdue open lots must be visible as
 finalizing. Email failure must leave committed auction state intact and produce a visible backlog.
-Settlement remains paused and is not included. Keep a reviewed list of integrations and their
-fallback behavior; investigate the unresolved SES 403 and verify email delivery.
+Invoicing, payment collection, seller settlement and staggered scheduling are required for the first
+release, but remain to be specified, implemented as needed, verified and accepted. The payment
+collection method is undecided; automatic payment capture remains excluded unless separately
+approved. Keep a reviewed list of integrations and their fallback behavior; investigate the
+historical SES 403 and verify email delivery in the new system.
+
+### First-release scope and sequencing
+
+On 2026-11-26 the product owner decided that invoicing, payment collection, seller settlement
+and staggered scheduling are required in the first release. This is a scope decision, not approval
+of a detailed design, evidence of implementation, or release acceptance. Payments are collected externally and recorded by staff; the detailed workflow remains open. Automatic payment capture remains excluded pending a separate decision.
+
+Specify and review invoice calculations and corrections, externally collected payment handling and
+reconciliation, and seller settlement and adjustments. Plan staggered scheduling early enough to
+inform the bid/close protocol and capacity review. Both selected soft-close modes remain required.
+First-client acceptance must cover these workflows and their operating, security, audit, failure
+and recovery arrangements.
 
 ### Recovery and operations
 
@@ -187,6 +280,28 @@ backup success, disk usage and restore readiness; never treat a container restar
 live EBS snapshot as a database backup. Rehearse a complete restore on a replacement instance,
 including roles, RLS, audit and bid/close checks, before any real auction. A base backup plus WAL
 requires an unbroken archive; test the entire recovery chain.
+
+**Recovery and support direction accepted 2026-11-26:** Maintain encrypted, client-specific
+off-instance backups, monitor backup and archive health, and rehearse a full restore before the
+first real auction and regularly thereafter. Cover uploaded documents and the information needed
+for invoicing, payment collection and seller settlement as well as auction data. Start planning for
+30 days of verified recovery history; separately decide any longer legal, contractual or business
+retention. A backup is not an archive. Confirm feasibility and cost before making a client commitment.
+
+Name an incident owner and backup contact. The provider leads technical recovery and communicates
+known facts and uncertainties to the client. State actual support availability and the procedure
+when the operator is unavailable; do not promise round-the-clock support without the capacity to
+provide it. When an interruption makes auction correctness uncertain, stop accepting bids or keep
+the affected auction suspended. The client's authorized auctioneer decides whether to extend,
+resume, reschedule or cancel under agreed auction terms; the provider carries out safe technical
+steps. Before resumption, reconcile restored bids and outcomes against available evidence and review
+notifications, invoices, payments and settlements for missing or duplicated external actions.
+Record discrepancies and obtain appropriate client approval.
+
+Include ordinary backup, monitoring and routine recovery in the service price. Agree in advance
+how exceptional recovery and unusually large storage costs are charged. Final support hours,
+responsibilities, retention, costs and recovery commitments require a client agreement before real
+auctions; acceptance of this direction does not establish an implemented or tested service.
 
 The previous discussion suggested a 15-minute data-loss target and four-hour recovery target.
 These are **unapproved planning candidates**. Select and
@@ -204,49 +319,30 @@ pinning, application release, database migration, rollback/forward-fix, access r
 recovery runbooks. Use least privilege and avoid logging secrets, tokens, proof contents or
 private document URLs. Assess security of the host, containers and supported administrative path.
 
-### Cost and capacity
+### Capacity
 
-The user's infrastructure budget target is $50 per client per month, excluding the user's time; the target currency remains to be confirmed.
-The prior $50-$100 USD per client per month was a rough low-usage planning estimate. Re-estimate against the $50 target from a concrete topology in the intended region: EC2,
-CPU credits, public IPv4, EBS, backup/WAL storage and requests, S3 proof storage and requests,
-Cognito, SES, DNS, monitoring, egress, deployment and restore resources, and shared-service
-allocation. Separately estimate total operating cost, including operator time and the cost of running multiple clients. Set a named owner, budget and alerts. Evaluate ARM `t4g.medium` (2 vCPU, 4 GiB) as a starting candidate, checking image
-compatibility, CPU credits and cost. Select instance size only after representative concurrent
-bidding, SSE delivery, closing and backup load tests; do not advertise a capacity or recovery target before measurement.
-The user expects very low initial client and bidder numbers and expects to increase instance size
-as needed. No specific concurrency or capacity commitment has been established.
+Select instance size only after representative concurrent bidding, live updates, staggered closing
+and backup load tests. Define realistic auction load and an operating envelope before release; do
+not advertise capacity before measurement. Monitor resource pressure and plan increases as needed.
 
-### Migration and release gates
-
-Keep PostgreSQL version and extensions compatible with the contemplated RDS target. Rehearse a
-PostgreSQL migration including data, roles, policies, functions and grants; plan write suspension,
-reconciliation, verification and rollback at cutover. API/worker migration to Lambda is optional
-and independent of moving the database to RDS. Do not treat either as an automatic container move.
+### Release gates
 
 Before any client or real data: approve architecture and account/region, isolation, domains,
 credentials, recovery targets and support ownership; review infrastructure, auth, role and worker
-changes; complete tenant-sensitive and auction-critical tests; demonstrate clean installation,
-backup/restore and upgrade; verify staff and bidder journeys and SES delivery; load-test the chosen
-size; and complete the existing database migration review and production sign-off gates. All AWS
-commands remain user-operated unless explicitly authorized in the current session under AGENTS.md.
+designs; complete authorization-sensitive and auction-critical tests; demonstrate clean installation,
+backup/restore and upgrade; verify staff and bidder journeys and SES delivery; and load-test the chosen
+size. All AWS commands remain user-operated unless explicitly authorized under AGENTS.md.
 
 ### Decisions still needed
 
-1. Production account and region, client isolation and resource ownership.
-2. Customer/domain onboarding, identity-pool layout, sender identity, document and backup isolation,
-   provider access, data export, retention and offboarding. Export and retention are deferred.
-3. Acceptable data loss and recovery time, support availability, incident procedures, backup
-   retention and who pays for recovery and restores.
-4. Peak load assumptions, feasibility of the $50 per-client infrastructure target, monitoring/alert
-   recipients and sizing.
-5. Exact network, TLS, trusted host/CORS/callback design, instance credential delivery, worker
-   adapters, deployment/update mechanism and SSE failure behavior.
-6. Staged infrastructure/security review and a bounded implementation plan before implementation.
-
-Runtime dependencies must be inventoried before deployment: removing Lambda does not remove Cognito/JWKS, S3, Secrets Manager, SES, EventBridge, DynamoDB or API Gateway dependencies automatically. Preserve the complete migration chain, checksums, role/setup scripts and tests. Migration 055 can enqueue broadcast rows even when the EventBridge wakeup is disabled; review queue retention before replacing legacy delivery.
+Production region, domain onboarding, sender identity, detailed network and resource isolation,
+recovery targets, support availability, capacity, monitoring, credential delivery, worker scheduling,
+deployment and SSE failure behavior require review. The account and separate client resources and
+identity pools are already decided above. Inventory actual runtime dependencies for the new system
+before deployment. The removed migrations, roles, workers and tests are historical, not a working
+migration path or evidence of the new system's safeguards.
 
 ### Implementation planning
 
-The [roadmap](../roadmap/roadmap.md) is the single ordered plan for current work, dependencies,
-verification and release gates. Obtain the applicable implementation and deployment approvals,
+The [active feature](../roadmap/restart-open-work.md) tracks its current work and verification. Consult [release readiness](release-readiness.md) for broader release checks. Obtain the applicable implementation and deployment approvals,
 and use synthetic data until the release gates are met.

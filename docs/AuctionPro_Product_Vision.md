@@ -42,9 +42,9 @@ and lot outcomes. When a bid cannot safely be accepted, the reason should be und
 ## Operating model
 
 Each client has a separate provider-operated installation and database for its own staff, bidders,
-auctions and data. Existing tenant-aware authorization, database isolation and audit controls remain
-important safeguards within each installation. Provider access to client data must be controlled
-and auditable.
+auctions and data. Each installation serves one auction business. Staff and
+bidder authorization, private data protection and auditability remain essential. Provider access to
+client data must be controlled and auditable.
 
 The architecture direction and its outstanding decisions are recorded in [Architecture.md](Architecture.md). This vision does not
 approve infrastructure, establish service guarantees or imply readiness for real client data.
@@ -73,10 +73,12 @@ outcome and observable acceptance criteria; the vision alone does not authorize 
 
 AuctionPro is auction management software for an individual auction business, not a shared public
 marketplace. The present focus is timed online auctions and the operational workflows that make
-them trustworthy. The current first-release journey ends with recorded lot outcomes and operational oversight.
-Settlement and invoicing are paused; other post-sale and back-office capabilities require a
-separate scope decision. The product scope and
-high-risk review rules are maintained in [AGENTS.md](../AGENTS.md).
+them trustworthy. First release requires invoicing, payment collection, seller settlement and
+staggered scheduling alongside recorded lot outcomes and operational oversight. Their detailed
+workflows remain to be specified and reviewed; the payment collection method is undecided, and
+automatic payment capture is excluded. Other post-sale and back-office capabilities require a
+separate scope decision. The product scope and high-risk review rules are maintained in
+[AGENTS.md](../AGENTS.md).
 
 Success means a real auctioneer can prepare and run a controlled auction: eligible bidders can bid,
 ineligible bids are rejected clearly, limits and close times are enforced, outcomes and important
@@ -84,7 +86,7 @@ decisions are traceable, and staff can recognize and address operational problem
 requires verified user journeys and operational readiness, not just a long list of features.
 
 This document describes intended product outcomes, not a claim that they are implemented or
-verified. [Current status](../roadmap/roadmap.md) identifies the active task, risks and verification
+verified. [Restart open work](../roadmap/restart-open-work.md) records outstanding work and verification
 state; the canonical auction and transaction specifications own detailed behavior.
 
 The [architecture](Architecture.md) records technical decisions, specifications and open design questions.

@@ -1,9 +1,0 @@
-# Draft auction authorization — 2026-11-15
-
-The user approved the role policy and narrow server-side change after reviewing the preparation proposal. Draft auction creation now permits active account owners and auction managers and returns `staff_auction_create_forbidden` (403) for active finance staff and support operators. The check is in the existing create route after tenant authorization and before `createStaffAuction`. Tenant context, authentication, existing transaction, RLS, settlement configuration and audit logic are unchanged; this does not change other auction routes or approve production access.
-
-## Verification
-
-A fresh disposable PostgreSQL 16 cluster used database `auctionpro` and an ephemeral loopback port. `npm run db:setup:roles`, `npm run db:migrate`, `npm run db:verify:roles` and `npm run db:seed` passed. The focused `node --experimental-strip-types --test --test-concurrency=1 apps/api/tests/staff-auctions.test.js` passed all 3 tests. It checks both allowed and denied roles, missing/invalid authentication, suspended user, inactive and missing memberships, invalid input and cross-tenant access. Denied-role tests compare auction, settlement configuration and audit counts before and after; other rejected requests are checked for no related records. Existing success assertions verify persistence and both audit events. A direct database transaction test injects an error after creation and explicitly rolls back, confirming all three record counts are unchanged; this is not an injected HTTP or process failure test. The API tests use the existing local/test authentication bypass and synthetic identities, not Cognito.
-
-The temporary cluster was stopped and removed. No AWS command was run, and no production credentials or client data were used. A full API suite was not rerun for this narrow change; the prior full run passed before the change.
