@@ -47,3 +47,7 @@ local secret-resolver instructions were removed; no database volume was touched.
 web previews and their build tools remain. CI/CD, deployment, secret delivery and isolated synthetic
 verification still need design and review; no pipeline or infrastructure was created. Deployed AWS
 operations remain user-operated by default under AGENTS.md.
+
+A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
+is ready for design review. Review writer coverage, lock ordering, replay access and worker progress
+before prototyping. Schema-level proof, operator workload targets and concurrent test evidence remain open.
