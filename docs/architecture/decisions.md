@@ -5,6 +5,12 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Frontend tracer hosting - 2026-11-30
+
+The owner decided that the first deployed preview will be hosted on S3 through CloudFront from
+the outset. The tracer must identify its deployed version and pass a safe smoke check. Deployment
+design and provisioning remain subject to review; this decision does not authorize AWS operations.
+
 ## Auction-row locking direction - 2026-11-30
 
 The owner reaffirmed auction-row locking as the accepted direction for coordinating operations

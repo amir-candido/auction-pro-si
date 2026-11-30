@@ -48,6 +48,11 @@ web previews and their build tools remain. CI/CD, deployment, secret delivery an
 verification still need design and review; no pipeline or infrastructure was created. Deployed AWS
 operations remain user-operated by default under AGENTS.md.
 
+The owner confirmed that the first deployed preview tracer uses S3 and CloudFront from the outset;
+see the [hosting decision](docs/architecture/decisions.md#frontend-tracer-hosting---2026-11-30)
+and first-release spec version 0.4. The delivery design and dependency-aware issue breakdown still
+require review before implementation or provisioning.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

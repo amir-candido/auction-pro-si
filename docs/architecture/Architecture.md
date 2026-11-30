@@ -210,7 +210,8 @@ design and review; this direction does not authorize deployment.
 
 Serve the separate staff and bidder frontend builds from S3 through CloudFront over HTTPS using
 explicitly configured domains. Keep the S3 origins private and restrict access to CloudFront.
-Review the distribution, bucket, domain and deployment arrangements for installation isolation.
+Use S3 and CloudFront from the first deployed preview tracer. Review the distribution, bucket,
+domain and deployment arrangements for installation isolation.
 
 Each installation has one EC2 instance with a public IP, receiving API requests directly over HTTPS,
 and running Docker containers for the Node HTTP API, PostgreSQL, and close and email workers.
