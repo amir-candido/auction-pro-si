@@ -46,7 +46,7 @@ auctions and data. Each installation serves one auction business. Staff and
 bidder authorization, private data protection and auditability remain essential. Provider access to
 client data must be controlled and auditable.
 
-The architecture direction and its outstanding decisions are recorded in [Architecture.md](Architecture.md). This vision does not
+The architecture direction and its outstanding decisions are recorded in [Architecture.md](architecture/Architecture.md). This vision does not
 approve infrastructure, establish service guarantees or imply readiness for real client data.
 
 ## Product principles
@@ -86,7 +86,6 @@ decisions are traceable, and staff can recognize and address operational problem
 requires verified user journeys and operational readiness, not just a long list of features.
 
 This document describes intended product outcomes, not a claim that they are implemented or
-verified. [Restart open work](../roadmap/restart-open-work.md) records outstanding work and verification
-state; the canonical auction and transaction specifications own detailed behavior.
+verified. The canonical auction and transaction specifications own detailed behavior.
 
-The [architecture](Architecture.md) records technical decisions, specifications and open design questions.
+The [architecture](architecture/Architecture.md) records technical decisions, specifications and open design questions.

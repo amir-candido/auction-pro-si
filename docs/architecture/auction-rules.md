@@ -1,6 +1,6 @@
 # Auction rules
 
-The accepted [first-release product spec](../../specs/002-first-release/spec.md) and
+The accepted [first-release product spec](../../specs/001-first-release/spec.md) and
 [product decisions](decisions.md) define auction outcomes, eligibility, schedules, bidding,
 closing, invoicing and settlement. They describe requirements, not verified implementation.
 
@@ -23,4 +23,4 @@ postponement and other staff actions require their specified permissions, reason
 Accepted state, winning counts and required audit and outbox effects belong in the relevant
 transaction. Email delivery happens outside that transaction. The detailed lock protocol, rules for
 exceptional actions and complete permissions remain open. See the [bid](bid-transaction.md),
-[closing](lot-closing.md) and [open work](../../roadmap/restart-open-work.md) records.
+[closing](lot-closing.md) contracts.

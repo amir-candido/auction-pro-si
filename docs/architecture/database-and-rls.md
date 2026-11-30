@@ -19,7 +19,6 @@ restrict access to authorized owners and staff, use short-lived access and audit
 Do not place proof contents, private links, tokens or secrets in logs. Preserve consequential audit
 history and apply role-specific projections and redaction to all access paths.
 
-The [product spec](../../specs/002-first-release/spec.md), [decisions](decisions.md) and
-[open work](../../roadmap/restart-open-work.md) describe accepted outcomes and unresolved review.
+The [product spec](../../specs/001-first-release/spec.md) and [decisions](decisions.md) describe accepted outcomes and unresolved review.
 Design the schema and privilege manifest incrementally; use synthetic data and disposable databases
 for verification in an approved isolated environment. The earlier implementation and its evidence are available in Git history.

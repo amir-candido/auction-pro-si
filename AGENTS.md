@@ -38,23 +38,22 @@ Implement one issue at a time using [TDD](.agents/skills/tdd/SKILL.md): write on
 - Prefer the standard library or an existing dependency when suitable; add a dependency only for a concrete need.
 - Do not make fixed values configurable without a real need; use a clearly named constant when appropriate.
 - Validate at boundaries and add defensive branches for plausible failures; do not add checks for states excluded by an enforced contract.
-- Remove commented-out code. Record material TODOs and deferred work, including the reason, in the relevant issue or restart work record.
+- Remove commented-out code. Record material TODOs and deferred work, including the reason, in the relevant issue.
 - Remove code made unreachable by the change when safe, and use meaningful names and the existing repository structure.
-- Keep adjacent work outside the task; record it in the relevant issue or restart work record when it is material.
+- Keep adjacent work outside the task; record it in the relevant issue when it is material.
 
 ## Completion checklist
 
 - Confirm the change meets the applicable acceptance criteria and review changed files for unintended scope.
-- Run checks appropriate to the change, including applicable lint or type checks; report commands, results, limitations and checks not run. Run `npm run docs:status-check` after documentation changes.
-- Update relevant documentation when behavior or commands change. Record verification evidence in the relevant issue or restart work record when applicable.
+- Run checks appropriate to the change, including applicable lint or type checks; report commands, results, limitations and checks not run.
+- Update relevant documentation when behavior or commands change. Record verification evidence in the relevant issue when applicable.
 - For a defect, retain a passing regression test and record the test, commands, results and limitations. A fix may be **locally verified** on the working tree; record its commit when one exists and verify that it contains the tested fix before describing the committed fix as verified.
 - Run applicable feature readiness checks before claiming its outcome; a marker check does not establish that tests ran or passed. Distinguish implementation, verification and release acceptance.
 - Commit only on request and after verification.
 
 ## Current work and issue tracker
 
-The [first-release spec](specs/002-first-release/spec.md) records accepted product outcomes.
-[Restart open work](roadmap/restart-open-work.md) records open requirements, defects and evidence.
+The [first-release spec](specs/001-first-release/spec.md) records accepted product outcomes.
 A test-writing task or proposed direction does not close a defect.
 
 GitHub Issues in `amir-candido/auction-pro-si` is the intended tracker. Verify repository and access
@@ -63,7 +62,7 @@ an existing issue merely because a spec or breakdown was drafted. Use existing l
 
 ## Canonical architecture
 
-Follow [the architecture overview](docs/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
+Follow [the architecture overview](docs/architecture/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
 
 Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
 
@@ -79,7 +78,7 @@ Do not add the following during the current delivery phase unless the product sp
 - ECS/Fargate;
 - Kubernetes/EKS;
 - shared multi-client installations or other deployment models beyond the approved single-client
-  installations in `docs/Architecture.md` without review;
+  installations in `docs/architecture/Architecture.md` without review;
 - live webcast auctions;
 - floor bidding;
 - hybrid auctions;

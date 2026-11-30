@@ -1,4 +1,4 @@
-[Architecture overview](../Architecture.md) | [Active feature](../../roadmap/restart-open-work.md)
+[Architecture overview](Architecture.md)
 
 # Architecture: SSE live-update design for review
 

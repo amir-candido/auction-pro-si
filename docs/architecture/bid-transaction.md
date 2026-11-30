@@ -23,4 +23,3 @@ produce accepted state or extensions. Email is delivered outside the transaction
 
 Use real concurrent synthetic PostgreSQL transactions to verify lock waits, late bids, concurrent
 bidders and limits, revocation ordering, both closing modes, retries, rollback and response loss.
-Prior observed defects and acceptance work are recorded in [restart open work](../../roadmap/restart-open-work.md).

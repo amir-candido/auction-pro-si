@@ -2,15 +2,13 @@
 
 This overview describes the accepted deployment direction and links the product and technical
 contracts. The Express API and database are being rebuilt; no backend behavior is implemented or
-verified on this branch. [Restart open work](../roadmap/restart-open-work.md) tracks open requirements
-and verification. Some detailed contracts still contain historical examples and must be reconciled
+verified on this branch. Some detailed contracts still contain historical examples and must be reconciled
 before they are used to implement a feature.
 
 ## How to use this document
 
 Start with the deployment direction and the document map below, then use the relevant detailed
-section for the question at hand. This document describes requirements and proposed designs. The [active feature](../roadmap/restart-open-work.md) owns
-its task order and status; [release readiness](release-readiness.md) records broader checks. `AGENTS.md` contains the applicable
+section for the question at hand. This document describes requirements and proposed designs. [Release readiness](../release-readiness.md) records broader checks. `AGENTS.md` contains the applicable
 review and execution constraints.
 
 The detailed specifications still require review and reconciliation. Record conflicts and obtain the
@@ -35,10 +33,10 @@ before changing the affected behavior.
 
 ### Reading the bid and close contracts
 
-Start with the [bid transaction flow](architecture/bid-transaction.md) for the bid decision and
-the [close-worker operating model](architecture/lot-closing.md) for closing. These are the current
-contract locations for their respective boundaries. The [engine rules](architecture/auction-rules.md)
-describe product behavior; the [database design](architecture/database-and-rls.md)
+Start with the [bid transaction flow](bid-transaction.md) for the bid decision and
+the [close-worker operating model](lot-closing.md) for closing. These are the current
+contract locations for their respective boundaries. The [engine rules](auction-rules.md)
+describe product behavior; the [database design](database-and-rls.md)
 describes proposed data and isolation boundaries. Related sections must be reconciled with those
 contracts rather than treated as independent approval of a conflicting recipe.
 
@@ -93,11 +91,11 @@ This list records known questions; a complete audit and applicable approvals rem
 | Section | Purpose | Status and review boundary |
 | --- | --- | --- |
 | [Single-instance deployment direction](#architecture-single-instance-client-deployment-direction) | Client topology, operations, recovery and release gates. | High-level direction agreed; infrastructure, security and operational details need review. |
-| [SSE live-update design](architecture/live-updates.md#architecture-sse-live-update-design-for-review) | Proposed refresh hints, snapshots and failure recovery. | Proposed for review; implementation and verification remain open. |
-| [Database schema and RLS](architecture/database-and-rls.md) | Intended schema, isolation and worker boundaries. | Proposed detailed design; governs schema and isolation subject to reconciliation and review. |
-| [Native auction engine rules](architecture/auction-rules.md) | Intended product behavior and auction rules. | Intended product-rule authority; detailed rules have not been newly reviewed or reconciled. |
-| [Bid placement transaction](architecture/bid-transaction.md) | Bid decision, locking, idempotency and side effects. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
-| [Lot closing transaction](architecture/lot-closing.md) | Close-worker and final outcome behavior. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
+| [SSE live-update design](live-updates.md#architecture-sse-live-update-design-for-review) | Proposed refresh hints, snapshots and failure recovery. | Proposed for review; implementation and verification remain open. |
+| [Database schema and RLS](database-and-rls.md) | Intended schema, isolation and worker boundaries. | Proposed detailed design; governs schema and isolation subject to reconciliation and review. |
+| [Native auction engine rules](auction-rules.md) | Intended product behavior and auction rules. | Intended product-rule authority; detailed rules have not been newly reviewed or reconciled. |
+| [Bid placement transaction](bid-transaction.md) | Bid decision, locking, idempotency and side effects. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
+| [Lot closing transaction](lot-closing.md) | Close-worker and final outcome behavior. | Proposed transaction design; intended implementation authority subject to reconciliation and review. |
 
 The map describes intended authority by subject. Applicable reviews remain required for high-risk
 changes. Known review questions include bid decision implementation, batch and lock scope,
@@ -223,7 +221,7 @@ require current application authorization. Cognito-only revocation may not be vi
 token checks until the access token expires. Sign-out clears the tab and attempts provider revocation;
 do not claim remote revocation succeeded if it failed. These choices are not yet implemented or
 verified; review security and exercise the actual Cognito and browser flows before release. The
-[specific design and acceptance evidence](evidence/2026-11-15-browser-session-design.md) retain
+[specific design and acceptance evidence](../evidence/2026-11-15-browser-session-design.md) retain
 open dependency and deployment details.
 
 Continue using Cognito for staff and bidder identity, private S3 for proof documents, and SES for
@@ -344,5 +342,5 @@ migration path or evidence of the new system's safeguards.
 
 ### Implementation planning
 
-The [active feature](../roadmap/restart-open-work.md) tracks its current work and verification. Consult [release readiness](release-readiness.md) for broader release checks. Obtain the applicable implementation and deployment approvals,
+Consult [release readiness](../release-readiness.md) for broader release checks. Obtain the applicable implementation and deployment approvals,
 and use synthetic data until the release gates are met.

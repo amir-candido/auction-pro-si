@@ -2,7 +2,7 @@
 
 **Version:** 0.1 draft, 2026-11-28  
 **Status:** Product owner accepted version 0.1 on 2026-11-28. Acceptance of this spec is not evidence of implementation or release acceptance; the proposed testing seams and issue breakdown remain subject to review.  
-**Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md) and [architecture](../../docs/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them. Open implementation and verification work is recorded in [restart open work](../../roadmap/restart-open-work.md).
+**Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md) and [architecture](../../docs/architecture/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them.
 
 ## Problem and outcome
 

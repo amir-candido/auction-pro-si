@@ -22,8 +22,8 @@ the execution rules, safeguards and stop conditions.
    Review the draft with the product owner before using it as the basis for delivery. Do not invent
    answers for unresolved decisions.
 3. **Reconcile existing work.** Map open requirements, dependencies, acceptance conditions and
-   defects against the product spec and relevant issues. Preserve evidence and status in
-   [restart open work](../roadmap/restart-open-work.md) until an issue owns them. A proposed design
+   defects against the product spec and relevant issues. Record evidence and status in the
+   relevant issue. A proposed design
    or test task does not establish a verified fix.
 4. **Break down the next deliverable group.** Use [to-tickets](../.agents/skills/to-tickets/SKILL.md)
    to propose small issues with a user or operational outcome, observable acceptance criteria,
@@ -41,9 +41,9 @@ the execution rules, safeguards and stop conditions.
    tests for investigation and documentation.
 6. **Review and record.** Check the change against the issue, applicable contracts and safeguards;
    run appropriate tests, role checks, lint and type checks. Record commands, results and
-   limitations. Update canonical documentation for verified durable behavior or command changes;
-   run `npm run docs:status-check` after documentation changes. For defects, retain a passing
-   regression test and record verification evidence in the owning issue or restart work record.
+   limitations. Update canonical documentation for verified durable behavior or command changes.
+   For defects, retain a passing
+   regression test and record verification evidence in the owning issue.
    Distinguish implementation, local verification, deployed verification and release acceptance.
    Commit only on request and after verification. Use a short retrospective when a recurring delay
    or failure suggests a workflow improvement.
@@ -69,7 +69,7 @@ exists, verify it contains the tested fix before describing the committed fix as
 
 ## Safeguards and release
 
-Follow [AGENTS.md](../AGENTS.md), the [architecture overview](Architecture.md), and the relevant
+Follow [AGENTS.md](../AGENTS.md), the [architecture overview](architecture/Architecture.md), and the relevant
 bid, closing, database and auction-rule contracts for every slice. Implement and verify authorization controls appropriate to each protected operation. Stop when a
 critical safeguard cannot be preserved or verified, a scope or approved architecture decision must
 change, or another project stop condition applies. Resolve conflicts in the specifications rather

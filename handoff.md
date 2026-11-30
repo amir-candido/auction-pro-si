@@ -11,9 +11,7 @@ and develop new tests alongside the new implementation.
 On `restart/express-api-database`, the old API, database, test suites, database scripts, obsolete
 planning files and placeholder domain package have been removed. Backend-only shared code, an unreferenced staff integration module and
 unused dependencies have been removed. The application READMEs describe the current disconnected previews.
-Open requirements and historical defect observations are recorded in
-[restart open work](roadmap/restart-open-work.md); accepted product, session and audit decisions
-are retained in the product spec and decision record. No new backend or database exists.
+Accepted product, session and audit decisions are retained in the product spec and decision record. No new backend or database exists.
 
 Both web applications run disconnected sample-data previews. The bidder catalogue, auction and lot
 detail use sample data directly. The staff application retains its Cloudscape prototype; inactive
@@ -25,12 +23,9 @@ API or database yet. Frontend builds do not establish a usable or secure auction
 
 The restart cleanup was reviewed against the accepted first-release spec and recorded decisions.
 Both disconnected previews remain, including the Cloudscape staff prototype. Removed connected
-staff and bidder integration code is available in Git history; the material interface gaps and
-review work are recorded in [restart open work](roadmap/restart-open-work.md#restart-interface-review).
+staff and bidder integration code is available in Git history.
 The architecture, live-update and readiness references were reconciled where
-they still described removed backend components or the former migration. Next, review the recorded
-interface gaps and remaining design contracts against the accepted spec before planning any new
-implementation. No API or database has been built or verified.
+they still described removed backend components or the former migration. No API or database has been built or verified.
 
 ## Deployment direction
 

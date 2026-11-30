@@ -3,7 +3,7 @@
 This document records decisions confirmed during the first-release product-spec interview. These
 are product decisions, not evidence of implementation, verification or release acceptance. The
 versioned product spec will synthesize them; reconcile affected architecture contracts when the
-design is reviewed. Outstanding work is recorded in [restart open work](../../roadmap/restart-open-work.md).
+design is reviewed.
 
 ## First-client acceptance and sellers
 

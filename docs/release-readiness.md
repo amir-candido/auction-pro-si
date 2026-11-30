@@ -1,6 +1,6 @@
 # First-release readiness and follow-on context
 
-This is a reference for future feature specification and release review, not an active task list or acceptance. Reassess these historical checks against current specifications and actual evidence. Outstanding work is recorded in [restart open work](../roadmap/restart-open-work.md).
+This is a reference for future feature specification and release review, not an active task list or acceptance. Reassess these historical checks against current specifications and actual evidence.
 
 ## First-release acceptance checks
 
@@ -32,7 +32,7 @@ All capabilities below await release acceptance. For each acceptance, record the
 
 Financial workflows and staggered scheduling are first-release requirements; their detailed designs,
 implementation and acceptance remain open. The removed implementation and its historical slice status
-are not evidence for the rebuilt system. See [restart open work](../roadmap/restart-open-work.md).
+are not evidence for the rebuilt system.
 AI panels are disabled previews and do not authorize an assistant. Preserve the user's UI preferences:
 avoid repeated local-preview notices in staff UI; keep the bidder's subtle focus border without thick
 outlines, box shadows or decorative outlines.

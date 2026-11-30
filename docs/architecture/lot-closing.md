@@ -15,5 +15,5 @@ retry without duplicate outcomes. Test sold and passed cases, bid-versus-close o
 soft-close extensions, rollback, duplicate attempts, worker failure and recovery using synthetic
 data and real concurrent transactions. Both individual and shared close modes are required.
 
-The new closing implementation does not yet exist. See the [product spec](../../specs/002-first-release/spec.md)
-and [open work](../../roadmap/restart-open-work.md) for acceptance requirements and prior observations.
+The new closing implementation does not yet exist. See the [product spec](../../specs/001-first-release/spec.md)
+for acceptance requirements.

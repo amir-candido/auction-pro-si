@@ -7,7 +7,6 @@
     "typecheck:staff-web": "tsc -p apps/staff-web/tsconfig.app.json --noEmit",
     "build:staff-web": "npm run build --prefix apps/staff-web",
     "build:bidder-web": "npm run build --prefix apps/bidder-web",
-    "docs:status-check": "node ./scripts/docs-status-check.js",
     "test:bidder-web": "node --experimental-strip-types --test apps/bidder-web/tests/*.test.ts"
   },
   "dependencies": {
