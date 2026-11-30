@@ -49,5 +49,8 @@ verification still need design and review; no pipeline or infrastructure was cre
 operations remain user-operated by default under AGENTS.md.
 
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
-is ready for design review. Review writer coverage, lock ordering, replay access and worker progress
-before prototyping. Schema-level proof, operator workload targets and concurrent test evidence remain open.
+has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
+identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker
+progress. Next, develop and review the replay authorization and worker selection contracts, then
+review the concrete schema and lock graph before prototyping. Operator workload targets and
+concurrent test evidence remain open. The candidate is not approved for implementation.

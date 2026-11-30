@@ -31,6 +31,41 @@ for additional product and design requirements; detailed implementation and veri
 
 This candidate covers ordinary first-release decisions. Exceptional interventions, the complete proxy algorithm and the physical schema remain open. The table names logical records. Review the resulting SQL lock graph before adopting it.
 
+### Review findings - 2026-11-30
+
+The candidate is consistent with the accepted auction-row serialization direction, but is not
+approved for implementation. This is a design review against the current contracts, not a proof of
+the eventual SQL, privileges or performance.
+
+1. **Writer coverage remains conditional.** The table covers the ordinary decision writers named
+   in the current contracts, including global revocation, but exceptional interventions, identity
+   provisioning and financial workflows are not specified. Before implementing each such path,
+   identify every field it can change and coordinate any auction-decision write with A. Enumerate
+   actual grants, functions, triggers, constraints and cascading effects with the schema; the
+   logical table alone cannot establish complete coverage.
+2. **The lock graph is not yet proven.** The proposed ordering and immutable keys address the
+   documented foreign-key waits, but other unique-index conflicts, foreign keys, RLS policy
+   functions, triggers and deferred checks may add edges. The principal lock held while a bid
+   waits for A also delays revocation. Review the concrete SQL and effective roles, then force the
+   documented concurrent schedules, including multi-principal operations and this revocation wait.
+   Agree and measure an operational latency bound; no such bound is currently established.
+3. **Replay needs a precise authorization seam.** Authentication and global principal status must
+   be checked before lookup; the stored resource, not a potentially changed submitted lot, must
+   govern authorization before either the original result or a payload conflict is disclosed. Define
+   the database policy/function and the protected authorization decision point for that lookup,
+   including concurrent auction-specific access changes. Verify denied access reveals no record
+   existence and that a changed lot cannot substitute its permissions for the original resource.
+   A separate snapshot is independently authorized and may reflect a later state.
+4. **Worker ordering alone does not guarantee progress.** Selecting the earliest due lots with
+   bounded batches and independent commits can repeatedly select a busy auction or contend with
+   other workers. Define a narrow selection and retry strategy that gives other due auctions an
+   opportunity to progress, bounds each wait and preserves fresh rechecks under A. Verify it under
+   sustained contention and worker restart; agree the workload and oldest-overdue-lot target with
+   the operator before claiming bounded progress.
+
+These findings do not change accepted product behavior. The proposed replay, worker and lock details
+remain subject to review; implementation and capacity acceptance require the evidence below.
+
 ### Proposed field ownership
 
 These names describe a candidate schema, not existing tables. `principal(id, provider, pool,
