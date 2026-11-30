@@ -49,12 +49,12 @@ const navigation = [
   { type: 'link' as const, text: 'Staff', href: '/staff' },
   { type: 'link' as const, text: 'Settings', href: '/settings' },
 ];
-const initialTenantSettings = { businessName: 'Northfield Auction Co.', tagline: '', legalName: '', logo: '', email: '', phone: '', website: '', address: '', timezone: 'America/Edmonton', currency: 'CAD', pickup: '', homeHeading: '', homeIntro: '', heroImage: '', heroAlt: '', about: '', footerMessage: '', helpUrl: '', termsUrl: '', privacyUrl: '', instagramUrl: '', facebookUrl: '', siteHeaderColor: '#34473a', siteAccentColor: '#a65d40', siteBackgroundColor: '#fafaf6', siteAnnouncement: '', catalogueSort: 'lot_number', aiVisibility: 'everyone', aiGreeting: '', premium: '10', tax: '5', base: 'hammer_plus_premium', approval: 'approval_required', terms: 'Payment is due within 7 days.', footer: '' };
+const initialBusinessSettings = { businessName: 'Northfield Auction Co.', tagline: '', legalName: '', logo: '', email: '', phone: '', website: '', address: '', timezone: 'America/Edmonton', currency: 'CAD', pickup: '', homeHeading: '', homeIntro: '', heroImage: '', heroAlt: '', about: '', footerMessage: '', helpUrl: '', termsUrl: '', privacyUrl: '', instagramUrl: '', facebookUrl: '', siteHeaderColor: '#34473a', siteAccentColor: '#a65d40', siteBackgroundColor: '#fafaf6', siteAnnouncement: '', catalogueSort: 'lot_number', aiVisibility: 'everyone', aiGreeting: '', premium: '10', tax: '5', base: 'hammer_plus_premium', approval: 'approval_required', terms: 'Payment is due within 7 days.', footer: '' };
 applyMode(Mode.Dark);
 
 function Prototype() {
   const [mode, setMode] = useState(Mode.Dark);
-  const [tenantSettings, setTenantSettings] = useState(initialTenantSettings);
+  const [businessSettings, setBusinessSettings] = useState(initialBusinessSettings);
   const [navigationOpen, setNavigationOpen] = useState(true);
   const [page, setPage] = useState<Page>('overview');
   const [auction, setAuction] = useState<Auction>(auctions[0]);
@@ -68,7 +68,7 @@ function Prototype() {
   function openAuction(next: Auction, nextTab: AuctionTab = 'overview') { setAuction(next); setTab(nextTab); go('auction'); }
   const breadcrumbs = [{ text: 'Overview', href: '/overview' }, ...(page === 'auction' ? [{ text: 'Auctions', href: '/auctions' }, { text: auction.name, href: '/auction' }] : page === 'overview' ? [] : [{ text: pageNames[page], href: `/${page}` }]), ...(selectedLot ? [{ text: `Lot ${selectedLot.number}`, href: '/lot-detail' }] : selectedRegistration ? [{ text: selectedRegistration.name, href: '/detail' }] : [])];
   return <>
-    <div id="prototype-header"><TopNavigation identity={{ href: '#', title: `AuctionPro · ${tenantSettings.businessName}`, onFollow: event => event.preventDefault() }} utilities={[{
+    <div id="prototype-header"><TopNavigation identity={{ href: '#', title: `AuctionPro · ${businessSettings.businessName}`, onFollow: event => event.preventDefault() }} utilities={[{
       type: 'button', iconName: 'light-dark', disableUtilityCollapse: true,
       ariaLabel: mode === Mode.Dark ? 'Switch to light mode' : 'Switch to dark mode',
       title: mode === Mode.Dark ? 'Switch to light mode' : 'Switch to dark mode',
@@ -81,14 +81,14 @@ function Prototype() {
       breadcrumbs={<BreadcrumbGroup items={breadcrumbs} onFollow={event => { event.preventDefault(); const next = event.detail.href.slice(1) as Page; if (next === 'auction') { setSelectedRegistration(undefined); setSelectedLot(undefined); } else if (next in pageNames) go(next); }} />}
       content={<ContentLayout header={<Header variant="h1" description={page === 'overview' ? 'A snapshot of your auction activity and items that need attention.' : page === 'auction' ? `${auction.status} · Scheduled close ${auction.closes}` : undefined}>{selectedLot ? `Lot ${selectedLot.number}: ${(lotDrafts[`${auction.id}-${selectedLot.number}`] || initialLotDraft(selectedLot)).title}` : selectedRegistration ? selectedRegistration.name : page === 'auction' ? auction.name : pageNames[page]}</Header>}>
         <SpaceBetween size="l">
-          
+          <Alert type="info">Sample preview: changes are not saved and no auction is connected.</Alert>
           {selectedLot ? <LotDetail key={`${auction.id}-${selectedLot.number}`} lot={selectedLot} auction={auction} saved={lotDrafts[`${auction.id}-${selectedLot.number}`] || initialLotDraft(selectedLot)} onSave={draft => setLotDrafts(current => ({ ...current, [`${auction.id}-${selectedLot.number}`]: draft }))} onBack={() => setSelectedLot(undefined)} /> : selectedRegistration ? <RegistrationDetail key={`${selectedRegistration.auction}-${selectedRegistration.name}-${tab}`} registration={selectedRegistration} initialTab={tab === 'proofs' ? 'proof' : 'registration'} onBack={() => setSelectedRegistration(undefined)} /> :
             page === 'overview' ? <Dashboard onGo={go} onAuction={openAuction} /> :
             page === 'auctions' ? <AuctionList query={query} setQuery={setQuery} onAuction={openAuction} /> :
             page === 'bidder-lookup' ? <BidderLookup query={query} setQuery={setQuery} selectedBidder={selectedBidder} setSelectedBidder={setSelectedBidder} onRegistration={(registration, proof) => { setTab(proof ? 'proofs' : 'bidders'); setSelectedRegistration(registration); }} /> :
             page === 'auction' ? <AuctionWorkspace auction={auction} tab={tab} setTab={setTab} query={query} setQuery={setQuery} onRegistration={setSelectedRegistration} onLot={setSelectedLot} lotDrafts={lotDrafts} /> :
             page === 'staff' ? <StaffAccess /> :
-            page === 'settings' ? <GlobalSettings saved={tenantSettings} onSave={setTenantSettings} /> :
+            page === 'settings' ? <GlobalSettings saved={businessSettings} onSave={setBusinessSettings} /> :
             <Container><Box variant="h2">{pageNames[page]}</Box><p>This section will be available in a future preview.</p></Container>}
         </SpaceBetween>
         <footer className="staff-footer" aria-label="Staff footer">
@@ -508,12 +508,12 @@ function contrastColor(hex: string) {
   const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
 }
-function GlobalSettings({ saved, onSave }: { saved: typeof initialTenantSettings; onSave: (settings: typeof initialTenantSettings) => void }) {
+function GlobalSettings({ saved, onSave }: { saved: typeof initialBusinessSettings; onSave: (settings: typeof initialBusinessSettings) => void }) {
   const [values, setValues] = useState(saved);
   const [logoError, setLogoError] = useState('');
   const [heroError, setHeroError] = useState('');
   const [feedback, setFeedback] = useState('');
-  const update = (key: keyof typeof initialTenantSettings, value: string) => { setValues(current => ({ ...current, [key]: value })); setFeedback(''); };
+  const update = (key: keyof typeof initialBusinessSettings, value: string) => { setValues(current => ({ ...current, [key]: value })); setFeedback(''); };
   const invalidRate = (value: string) => value !== '' && (!/^(?:\d+)(?:\.\d{1,4})?$/.test(value) || Number(value) > 100);
   const invalidEmail = values.email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email);
   const invalidWebsite = values.website !== '' && !/^https?:\/\/[^\s]+$/i.test(values.website);
@@ -539,7 +539,7 @@ function GlobalSettings({ saved, onSave }: { saved: typeof initialTenantSettings
       <FormField label="Tagline" description="Optional short description of your business."><Input value={values.tagline} onChange={({ detail }) => update('tagline', detail.value)} /></FormField>
       <FormField label="Legal business name" description="Optional; use when different from your public name."><Input value={values.legalName} onChange={({ detail }) => update('legalName', detail.value)} /></FormField>
       <FormField label="Logo" description="PNG, JPEG or WebP, up to 2 MiB." errorText={logoError}><input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { setLogoError('Choose a PNG, JPEG or WebP image up to 2 MiB.'); return; } setLogoError(''); const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') update('logo', reader.result); }; reader.onerror = () => setLogoError('The image could not be read.'); reader.readAsDataURL(file); }} /></FormField>
-      {values.logo && <SpaceBetween size="s"><img src={values.logo} alt="Auctioneer logo" className="tenant-logo" /><Button onClick={() => { update('logo', ''); setLogoError(''); }}>Remove logo</Button></SpaceBetween>}
+      {values.logo && <SpaceBetween size="s"><img src={values.logo} alt="Auctioneer logo" className="business-logo" /><Button onClick={() => { update('logo', ''); setLogoError(''); }}>Remove logo</Button></SpaceBetween>}
     </SpaceBetween></Container>
     <Container header={<Header variant="h2" description="Contact information and location for bidders.">Contact and location</Header>}><SpaceBetween size="l">
       <ColumnLayout columns={2}><FormField label="Public email" errorText={invalidEmail ? 'Enter a valid email address.' : undefined}><Input type="email" value={values.email} onChange={({ detail }) => update('email', detail.value)} /></FormField><FormField label="Public phone"><Input inputMode="tel" value={values.phone} onChange={({ detail }) => update('phone', detail.value)} /></FormField></ColumnLayout>
@@ -556,7 +556,7 @@ function GlobalSettings({ saved, onSave }: { saved: typeof initialTenantSettings
       <ColumnLayout columns={3}>{([['siteHeaderColor', 'Header'], ['siteAccentColor', 'Buttons'], ['siteBackgroundColor', 'Page background']] as const).map(([key, label]) => <FormField key={key} label={label} description="Six-digit hex color, for example #34473a." errorText={!validColor(values[key]) ? 'Enter a color in the format #RRGGBB.' : undefined}><div className="site-color-control"><input type="color" aria-label={`${label} color picker`} value={validColor(values[key]) ? values[key] : '#000000'} onChange={event => update(key, event.target.value)} /><Input ariaLabel={`${label} hex color`} value={values[key]} onChange={({ detail }) => update(key, detail.value)} /></div></FormField>)}</ColumnLayout>
       {colorsValid && <div className="site-theme-preview" style={{ backgroundColor: values.siteBackgroundColor, color: contrastColor(values.siteBackgroundColor) }}><div className="site-theme-preview-header" style={{ backgroundColor: values.siteHeaderColor, color: contrastColor(values.siteHeaderColor) }}>{values.businessName || 'Auction house'} <span>Auctions · About · Contact</span></div><div className="site-theme-preview-content"><strong>Discover our auctions</strong><p>Preview of your bidder website colors.</p><span className="site-theme-preview-button" style={{ backgroundColor: values.siteAccentColor, color: contrastColor(values.siteAccentColor) }}>View lots</span></div></div>}
       <Box color="text-body-secondary">Preview text switches between light and dark for readability. Review all website content for contrast before publishing.</Box>
-      <Button onClick={() => { setValues(current => ({ ...current, siteHeaderColor: initialTenantSettings.siteHeaderColor, siteAccentColor: initialTenantSettings.siteAccentColor, siteBackgroundColor: initialTenantSettings.siteBackgroundColor })); setFeedback(''); }}>Reset colors</Button>
+      <Button onClick={() => { setValues(current => ({ ...current, siteHeaderColor: initialBusinessSettings.siteHeaderColor, siteAccentColor: initialBusinessSettings.siteAccentColor, siteBackgroundColor: initialBusinessSettings.siteBackgroundColor })); setFeedback(''); }}>Reset colors</Button>
     </SpaceBetween></Container>
     <Container header={<Header variant="h2" description="Choose who can see the bidder assistant when it becomes available.">AI assistant</Header>}><SpaceBetween size="l">
       <FormField label="AI availability"><Select selectedOption={aiOptions.find(option => option.value === values.aiVisibility) || null} options={aiOptions} onChange={({ detail }) => update('aiVisibility', detail.selectedOption.value || 'off')} /></FormField>
@@ -570,7 +570,7 @@ function GlobalSettings({ saved, onSave }: { saved: typeof initialTenantSettings
       <FormField label="Home page heading" description="Leave blank to use the featured auction title."><Input value={values.homeHeading} onChange={({ detail }) => update('homeHeading', detail.value)} /></FormField>
       <FormField label="Introduction" description="Leave blank to use the featured auction description."><Textarea value={values.homeIntro} onChange={({ detail }) => update('homeIntro', detail.value)} /></FormField>
       <FormField label="Home page image" description="PNG, JPEG or WebP, up to 2 MiB." errorText={heroError}><input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { setHeroError('Choose a PNG, JPEG or WebP image up to 2 MiB.'); return; } setHeroError(''); const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') update('heroImage', reader.result); }; reader.onerror = () => setHeroError('The image could not be read.'); reader.readAsDataURL(file); }} /></FormField>
-      {values.heroImage && <SpaceBetween size="s"><img src={values.heroImage} alt={values.heroAlt || 'Selected home page image'} className="tenant-hero-image" /><FormField label="Image description" description="Describe the image for people who cannot see it." errorText={!values.heroAlt.trim() ? 'Enter an image description.' : undefined}><Input value={values.heroAlt} onChange={({ detail }) => update('heroAlt', detail.value)} /></FormField><Button onClick={() => { update('heroImage', ''); setHeroError(''); }}>Remove image</Button></SpaceBetween>}
+      {values.heroImage && <SpaceBetween size="s"><img src={values.heroImage} alt={values.heroAlt || 'Selected home page image'} className="business-hero-image" /><FormField label="Image description" description="Describe the image for people who cannot see it." errorText={!values.heroAlt.trim() ? 'Enter an image description.' : undefined}><Input value={values.heroAlt} onChange={({ detail }) => update('heroAlt', detail.value)} /></FormField><Button onClick={() => { update('heroImage', ''); setHeroError(''); }}>Remove image</Button></SpaceBetween>}
     </SpaceBetween></Container>
     <Container header={<Header variant="h2" description="Introduce your business and provide useful links to bidders.">About and footer</Header>}><SpaceBetween size="l">
       <FormField label="About your auction house"><Textarea value={values.about} onChange={({ detail }) => update('about', detail.value)} /></FormField>

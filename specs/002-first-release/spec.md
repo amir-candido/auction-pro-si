@@ -2,7 +2,7 @@
 
 **Version:** 0.1 draft, 2026-11-28  
 **Status:** Product owner accepted version 0.1 on 2026-11-28. Acceptance of this spec is not evidence of implementation or release acceptance; the proposed testing seams and issue breakdown remain subject to review.  
-**Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md), [transition spec](../001-tenant-free-transition/spec.md) and [architecture](../../docs/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them. See the [mapping and proposed issues](review.md).
+**Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md) and [architecture](../../docs/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them. Open implementation and verification work is recorded in [restart open work](../../roadmap/restart-open-work.md).
 
 ## Problem and outcome
 
@@ -65,7 +65,7 @@ Each client has a separate provider-operated installation and database. The prod
 
 ### Access, operations and acceptance
 
-- Separate installations, credentials and storage; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Preserve provider/pool/subject identity, RLS, referential integrity, transaction-local context and narrow worker privileges. Existing tenant controls remain until reviewed replacements are implemented and tested.
+- Separate installations, credentials and storage; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Preserve provider/pool/subject identity, RLS, referential integrity, transaction-local context and narrow worker privileges.
 - Protect private proof with encrypted installation-scoped storage, validation, restricted short-lived access and required access audit. Do not log sensitive evidence, private links, secrets or tokens. Preserve attributable, tamper-resistant business audit history and apply action-specific field restrictions, including exports and alternate paths.
 - Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads and WAF blocks. Recovery targets and detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
 
@@ -79,7 +79,7 @@ Use externally observable behavior at the highest practical existing seam, with 
 - Detailed financial correction and reconciliation workflow, calculations, tax and adjustment handling, and exceptional sale/payment cases.
 - Complete staff action and field matrix, audit event projections, proof-link lifetime and security review.
 - Complete lock graph, revocation ordering, schedule interaction, capacity and near-deadline performance; detailed SSE proof and end-to-end freshness bounds.
-- Provider operational recovery targets, procedures, actual acceptance scenarios and evidence. The transition must be completed before financial implementation; schedule design must inform the transaction protocol early.
+- Provider operational recovery targets, procedures, actual acceptance scenarios and evidence. Schedule design must inform the transaction protocol early; financial workflows require further specification and review.
 
 ## Exclusions
 

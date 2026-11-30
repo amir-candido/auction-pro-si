@@ -3,9 +3,7 @@
 This document records decisions confirmed during the first-release product-spec interview. These
 are product decisions, not evidence of implementation, verification or release acceptance. The
 versioned product spec will synthesize them; reconcile affected architecture contracts when the
-design is reviewed. Earlier accepted directions and outstanding work remain in the
-[transition spec](../../specs/001-tenant-free-transition/spec.md) and
-[ledger](../../specs/001-tenant-free-transition/tasks.md).
+design is reviewed. Outstanding work is recorded in [restart open work](../../roadmap/restart-open-work.md).
 
 ## First-client acceptance and sellers
 
@@ -238,3 +236,29 @@ scheduling, implementation and verification remain open except as decided below.
 - Subject to role permissions, staff can see auction status, lots and bidding activity, registration
   and proof review queues, sold and passed outcomes, and consequential audit history. Failed
   notification deliveries are visible for staff or provider follow-up.
+
+## Access, sessions and audit
+
+- Current identity and permissions govern private operations. Owners manage staff; managers operate
+  auctions and bidder readiness; finance staff review readiness and proof within their role; support
+  has limited operational access without payment evidence, deposit amounts or private review notes.
+  Bidders access their own permitted records. The detailed action and field matrix remains open.
+- Following completed revocation, deny subsequent private requests. A mutation that has passed its
+  protected authorization decision point may finish before revocation completes; an existing read
+  or issued proof link may continue until it finishes or expires. Link lifetime, storage revocation
+  and security review remain open.
+- Staff and bidders use separate Cognito sign-in. Browser credentials are held in tab memory, with
+  initial 15-minute access and ID tokens and an eight-hour rotating refresh lifetime. Reload or tab
+  closure requires sign-in again. Sign-out clears the tab and attempts remote revocation; offline
+  verification may not detect Cognito-only revocation until access-token expiry. This direction has
+  not been implemented or accepted for release; see the session design for remaining details.
+- Consequential business changes and their required audit and related effects succeed or fail
+  together. Audit records include actor, time and relevant resources, with appropriate before/after
+  state; ordinary users and workers cannot silently rewrite or delete history.
+- Audit views use explicit action-specific, role-appropriate fields, including in exports and alternate
+  paths. Unknown actions expose only reviewed common fields. Proof contents, private links, staff
+  notes, free-text reasons and email contents are not exposed merely because they are attached to an
+  event. Authorized proof viewing and review are audited without recording document contents or links.
+  Event-level fields, denial categories, retention and exceptional corrections remain open.
+- Reauthorize bid replays; return the original result without repeating effects, and reject a changed
+  request. Denied replay must not reveal or overwrite the stored result.

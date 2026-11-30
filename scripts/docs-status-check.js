@@ -4,9 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const documents = {
   'AGENTS.md': ['# AuctionPro agent instructions', '## Golden rules', '## Workflow', '## Current work and issue tracker', '## Testing', '## Stop conditions', '## Deployed AWS verification', '## Secret Safety'],
-  'specs/001-tenant-free-transition/spec.md': ['# '],
-  'specs/001-tenant-free-transition/plan.md': ['# '],
-  'specs/001-tenant-free-transition/tasks.md': ['# '],
+  'specs/002-first-release/spec.md': ['# First-release product specification'],
+  'roadmap/restart-open-work.md': ['# Restart: open work and prior observations'],
   'docs/release-readiness.md': ['# First-release readiness'],
 };
 let failed = false;

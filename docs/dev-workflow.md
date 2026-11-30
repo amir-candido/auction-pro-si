@@ -21,13 +21,10 @@ the execution rules, safeguards and stop conditions.
    duplicating them. Distinguish decisions and proposals from implemented and verified behavior.
    Review the draft with the product owner before using it as the basis for delivery. Do not invent
    answers for unresolved decisions.
-3. **Reconcile existing work.** After drafting the new product spec, map and review every open
-   item, dependency, acceptance condition and defect in the
-   [transition ledger](../specs/001-tenant-free-transition/tasks.md) against the spec and/or
-   GitHub issues. Preserve evidence and status. For mapped items, the issue owns live status and
-   the ledger retains the link and history; continue updating the ledger for unmapped work. Make
-   the ledger historical only after the mapping is complete and checked. A proposed design or test
-   task does not establish a verified fix.
+3. **Reconcile existing work.** Map open requirements, dependencies, acceptance conditions and
+   defects against the product spec and relevant issues. Preserve evidence and status in
+   [restart open work](../roadmap/restart-open-work.md) until an issue owns them. A proposed design
+   or test task does not establish a verified fix.
 4. **Break down the next deliverable group.** Use [to-tickets](../.agents/skills/to-tickets/SKILL.md)
    to propose small issues with a user or operational outcome, observable acceptance criteria,
    agreed testing seams and genuine blockers. Review the breakdown with the product owner before
@@ -46,7 +43,7 @@ the execution rules, safeguards and stop conditions.
    run appropriate tests, role checks, lint and type checks. Record commands, results and
    limitations. Update canonical documentation for verified durable behavior or command changes;
    run `npm run docs:status-check` after documentation changes. For defects, retain a passing
-   regression test and record verification evidence in the owning issue or unmapped ledger item.
+   regression test and record verification evidence in the owning issue or restart work record.
    Distinguish implementation, local verification, deployed verification and release acceptance.
    Commit only on request and after verification. Use a short retrospective when a recurring delay
    or failure suggests a workflow improvement.
@@ -67,20 +64,18 @@ whole spec as one issue.
 
 Track material defects as observed, proposed, implemented and verified. Record what was actually
 tested and any limits; a marker check does not prove that the underlying tests ran or passed.
-`npm run transition:regression-check` is a separate marker gate, not a replacement for applicable
-database and API suites or role checks. A working-tree fix can be locally verified; when a commit
+A working-tree fix can be locally verified; when a commit
 exists, verify it contains the tested fix before describing the committed fix as verified.
 
 ## Safeguards and release
 
 Follow [AGENTS.md](../AGENTS.md), the [architecture overview](Architecture.md), and the relevant
-bid, closing, database and auction-rule contracts for every slice. Preserve existing tenant and
-authorization controls until reviewed replacements are implemented and tested. Stop when a
+bid, closing, database and auction-rule contracts for every slice. Implement and verify authorization controls appropriate to each protected operation. Stop when a
 critical safeguard cannot be preserved or verified, a scope or approved architecture decision must
 change, or another project stop condition applies. Resolve conflicts in the specifications rather
 than silently choosing an interpretation.
 
-Use only synthetic data for local work. Deployed AWS verification is user-operated by default;
+Use only synthetic data during development and verification. Initial deployments target AWS EC2 through CI/CD. Deployed AWS verification is user-operated by default;
 follow the identity, permission and command restrictions in AGENTS.md. Local completion does not
-imply deployment or release acceptance. The first-release financial workflows remain to be specified
-after the tenant-free transition; plan staggered scheduling early enough to inform closing design.
+imply deployment or release acceptance. The first-release financial workflows remain to be specified; plan staggered scheduling early
+enough to inform closing design.

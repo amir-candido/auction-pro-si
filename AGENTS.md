@@ -1,6 +1,6 @@
 # AuctionPro agent instructions
 
-AuctionPro is a timed-auction application: one provider-operated installation and database per client. The target has no tenant model; retain existing tenant controls until reviewed replacements are implemented and tested. This extraction is not production-ready. Use only synthetic data; see the [local development guide](docs/local-development.md). The central product question is: can this bidder safely and correctly participate in this auction right now?
+AuctionPro is a timed-auction application: one provider-operated installation and database per client. The API and database are being rebuilt and are not production-ready. Use only synthetic data during development and verification. Initial deployments target AWS EC2 through CI/CD. The central product question is: can this bidder safely and correctly participate in this auction right now?
 
 Preserve existing uncommitted work.
 
@@ -38,28 +38,32 @@ Implement one issue at a time using [TDD](.agents/skills/tdd/SKILL.md): write on
 - Prefer the standard library or an existing dependency when suitable; add a dependency only for a concrete need.
 - Do not make fixed values configurable without a real need; use a clearly named constant when appropriate.
 - Validate at boundaries and add defensive branches for plausible failures; do not add checks for states excluded by an enforced contract.
-- Remove commented-out code. Record material TODOs and deferred work, including the reason, in the relevant issue or transition ledger.
+- Remove commented-out code. Record material TODOs and deferred work, including the reason, in the relevant issue or restart work record.
 - Remove code made unreachable by the change when safe, and use meaningful names and the existing repository structure.
-- Keep adjacent work outside the task; record it in the relevant issue or transition ledger when it is material.
+- Keep adjacent work outside the task; record it in the relevant issue or restart work record when it is material.
 
 ## Completion checklist
 
 - Confirm the change meets the applicable acceptance criteria and review changed files for unintended scope.
 - Run checks appropriate to the change, including applicable lint or type checks; report commands, results, limitations and checks not run. Run `npm run docs:status-check` after documentation changes.
-- Update relevant documentation when behavior or commands change. Record verification evidence in the relevant issue or transition ledger when applicable.
+- Update relevant documentation when behavior or commands change. Record verification evidence in the relevant issue or restart work record when applicable.
 - For a defect, retain a passing regression test and record the test, commands, results and limitations. A fix may be **locally verified** on the working tree; record its commit when one exists and verify that it contains the tested fix before describing the committed fix as verified.
 - Run applicable feature readiness checks before claiming its outcome; a marker check does not establish that tests ran or passed. Distinguish implementation, verification and release acceptance.
 - Commit only on request and after verification.
 
 ## Current work and issue tracker
 
-The [tenant-free spec](specs/001-tenant-free-transition/spec.md), [plan](specs/001-tenant-free-transition/plan.md) and [task ledger](specs/001-tenant-free-transition/tasks.md) retain existing transition decisions, open work and evidence until mapped. After the new product spec is drafted, map and review every open item, dependency, acceptance condition and defect against the spec and/or GitHub issues, preserving evidence and status. The ledger becomes historical only after that mapping is complete and checked. For a mapped item, the GitHub issue owns live status and the ledger retains its link and history; continue using and updating the ledger for unmapped items. A test-writing task or proposed direction does not close a defect.
+The [first-release spec](specs/002-first-release/spec.md) records accepted product outcomes.
+[Restart open work](roadmap/restart-open-work.md) records open requirements, defects and evidence.
+A test-writing task or proposed direction does not close a defect.
 
-GitHub Issues in `amir-candido/auction-pro-si` is the intended tracker. Verify repository and access before writes; use native dependency links where available or list blockers. Do not close or change an existing issue merely because a spec or breakdown was drafted. Use existing labels where practical. `npm run transition:regression-check` is a separate marker gate for known TODO regressions; run actual applicable database and API suites against a disposable synthetic setup and role checks separately.
+GitHub Issues in `amir-candido/auction-pro-si` is the intended tracker. Verify repository and access
+before writes; use native dependency links where available or list blockers. Do not close or change
+an existing issue merely because a spec or breakdown was drafted. Use existing labels where practical.
 
 ## Canonical architecture
 
-Follow [the architecture overview](docs/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The transition spec's approved direction overrides legacy tenant-specific examples; the agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
+Follow [the architecture overview](docs/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
 
 Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
 
@@ -159,7 +163,7 @@ Work may proceed autonomously within approved direction when safeguards can be p
 | Workers, proof and audit | grant broad worker access; expose private proof; log sensitive content; omit required audit; or send email within business transactions. |
 | Scope and operations | change an approved architecture decision or scope without approval; perform a destructive operation or act on data whose preservation is unresolved; use real client data; or act on production infrastructure. |
 
-Stop if a critical safeguard cannot be preserved or verified. Release acceptance and deployed AWS operations are separate user decisions. Resolve conflicts among explicit user decisions, the transition spec and canonical architecture before implementation; do not silently substitute a legacy example for the tenant-free target. If implementation evidence contradicts an accepted spec or issue, pause affected work, record the evidence and propose a correction. Ask for a decision when product scope, an approved architecture decision or another stop condition is involved; continue independent work in the meantime.
+Stop if a critical safeguard cannot be preserved or verified. Release acceptance and deployed AWS operations are separate user decisions. Resolve conflicts among explicit user decisions, the product spec and canonical architecture before implementation. If implementation evidence contradicts an accepted spec or issue, pause affected work, record the evidence and propose a correction. Ask for a decision when product scope, an approved architecture decision or another stop condition is involved; continue independent work in the meantime.
 
 ## Deployed AWS verification
 
@@ -203,59 +207,11 @@ Prefer the AWS MCP Server for AWS interactions when available, otherwise use the
 
 ## Secret Safety
 
-- MUST load the `aws-secrets-manager` skill first for any secret, credential, API key, token, or
-  password task.
-- MUST NOT call `aws secretsmanager get-secret-value` or `batch-get-secret-value`, and MUST NOT hit
-  the Secrets Manager Agent daemon directly.
-- MUST use `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` with `asm-exec` so the
-  secret resolves at runtime without entering context.
-
-### Approved Local Resolver
-
-`scripts/asm-exec.js` is the only approved custom local resolver. It may call the AWS SDK
-`GetSecretValue` operation solely to inject an explicitly named JSON field from one of these
-approved development secrets into one child process:
-
-```text
-auctionpro/dev/database/admin
-auctionpro/dev/database/app
-auctionpro/dev/database/migrator
-auctionpro/dev/database/worker
-```
-
-The resolver must reject all other secret identifiers, must not print or persist resolved values,
-and must not be used for staging or production. Do not add direct SDK secret retrieval anywhere
-else without a separately reviewed policy change.
-
-For the approved generated database secrets only, `SecretString:postgres_url` is a resolver-only
-derived field. It builds a URL for the local SSM tunnel at `127.0.0.1:15432`, database
-`auctionpro`, and `sslmode=no-verify`; it never writes component credentials to disk or output.
-The former guarded `db:setup:roles:dev` operation is not available in this extraction. If restored
-after review, use the admin secret only for that operation; use the migrator,
-app, or worker secret for all other role-specific commands.
-
-### Explicit User-Approved Dev-Only Verification Exception
-
-When the user explicitly authorizes it in the current session, an agent may use `asm-exec` with
-only the approved named development secrets to pass a required value to a local verification
-command. This exception applies only to an explicitly approved isolated development environment and does
-not apply to staging or production.
-
-Under this exception, the agent must:
-
-- retrieve only the minimum named secrets needed for the approved command;
-- avoid printing, logging, returning, committing, or persistently storing secret values;
-- keep secret material out of command output, verification docs, and chat responses;
-- use a non-interactive command path where the secret is consumed only by the intended local
-  process; and
-- report only redacted success/failure summaries.
-
-For the same explicitly approved isolated development verification session, an agent may also create
-ephemeral Cognito test users and generate their passwords and tokens. These values may exist only
-in process memory or temporary files required by the verification command. The agent must not
-print, log, return, commit, or persist them beyond the session, and must remove temporary token
-files during cleanup.
-
+- Load the `aws-secrets-manager` skill before secret, credential, API key, token or password work.
+- Do not print, log, return, commit or persist secret values in source, command output, files or chat.
+- Do not call `aws secretsmanager get-secret-value` or `batch-get-secret-value`, or directly access
+  the Secrets Manager Agent daemon. Review a secure secret delivery design before implementation.
+- Use least privilege and retain the separate application, migration and worker boundaries.
 
 ## Final instruction
 

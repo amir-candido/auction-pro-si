@@ -1,57 +1,41 @@
 # Current handoff
 
-Update this short handoff when the immediate objective, next action or blockers change. It is a
-navigation aid, not a replacement for the authoritative specifications, issues or transition
-ledger. Check the working tree and preserve uncommitted work at the start of a session.
-
 ## Current objective
 
-Establish the first-release product spec using the workflow in
-[docs/dev-workflow.md](docs/dev-workflow.md), then review a breakdown into GitHub issues. The
-product owner approved this workflow and asked to begin the decision inventory and grilling.
+Restart the API using Express and rebuild the database code from scratch. Retain the bidder and
+staff web applications for later adaptation. Preserve accepted product and safety requirements,
+and develop new tests alongside the new implementation.
 
-## Next action
+## Status and next action
 
-The product owner accepted the [first-release product spec](specs/002-first-release/spec.md)
-version 0.1 on 2026-11-28. Review the proposed [testing seams, transition mapping and next issue
-group](specs/002-first-release/review.md) with the product owner. Resolve review feedback before
-publishing any issues. The transition ledger
-remains active and owns its unmapped work and evidence; draft issue identifiers are not tracker
-links or a transfer of status. Complete and check mapping as issues are approved and published.
+On `restart/express-api-database`, the old API, database, test suites, database scripts, obsolete
+planning files and placeholder domain package have been removed. Backend-only shared code, an unreferenced staff integration module and
+unused dependencies have been removed. The application READMEs describe the current disconnected previews.
+Open requirements and historical defect observations are recorded in
+[restart open work](roadmap/restart-open-work.md); accepted product, session and audit decisions
+are retained in the product spec and decision record. No new backend or database exists.
 
-## Decision inventory
+Both web applications run disconnected sample-data previews. The bidder catalogue, auction and lot
+detail use sample data directly. The staff application retains its Cloudscape prototype; inactive
+staff integration modules and the now-unused shared package were removed. Review the retained
+interfaces and accepted product requirements when planning future implementation. Do not build an
+API or database yet. Frontend builds do not establish a usable or secure auction system.
 
-- **Agreed scope:** timed online auctions for individual auction businesses, with one
-  provider-operated installation and database per client. The first release requires invoicing,
-  payment collection, seller settlement and staggered scheduling. Detailed workflows and the
-  payment collection method remain open; automatic payment capture is excluded. See the
-  [vision](docs/AuctionPro_Product_Vision.md) and [first-release sequencing](docs/Architecture.md#first-release-scope-and-sequencing).
-- **Interview decisions:** first-client acceptance, multiple sellers, soft-close configuration,
-  staggered shared-close groups, deadline postponement, buyer invoicing, external payments and
-  seller settlement eligibility, commission, adjustments, statements, payments and correction history
-are recorded in [product and architecture decisions](docs/architecture/decisions.md). Detailed
-  workflows, implementation and verification remain open.
-- **Agreed auction and access directions:** current permissions and bidder ownership govern access;
-  both shared and individual soft close are required; bids use the agreed post-lock decision-time
-  rule; committed request identities and results are retained for safe retries. The auction row is
-  the agreed shared locking direction; detailed protocol, implementation and verification remain
-  open. See the [transition spec](specs/001-tenant-free-transition/spec.md).
-- **Open product details:** detailed acceptance scenarios, financial workflows and payment
-  handling, staggered schedule management and intervention, and detailed
-  staff action and field permissions. The interview may expose additional decisions. An open detail
-  is not permission to change an accepted scope or architecture decision.
-- **Existing work and defects:** the [transition ledger](specs/001-tenant-free-transition/tasks.md)
-  retains active work and evidence, including observed deadline, revocation and closing defects.
-  The fixes and transition must not be claimed verified on the strength of proposed designs or TODO
-  tests. Map every open item, dependency, acceptance condition and defect after the new spec is
-  drafted; do not retire the ledger before the mapping is checked.
-- **Sequencing:** complete the tenant-free transition before implementing financial workflows;
-  plan staggered scheduling early enough to inform the bid/close protocol and capacity review.
+## Cleanup review
 
-## Constraints and state
+The restart cleanup was reviewed against the accepted first-release spec and recorded decisions.
+Both disconnected previews remain, including the Cloudscape staff prototype. Removed connected
+staff and bidder integration code is available in Git history; the material interface gaps and
+review work are recorded in [restart open work](roadmap/restart-open-work.md#restart-interface-review).
+The architecture, live-update and readiness references were reconciled where
+they still described removed backend components or the former migration. Next, review the recorded
+interface gaps and remaining design contracts against the accepted spec before planning any new
+implementation. No API or database has been built or verified.
 
-Follow [AGENTS.md](AGENTS.md): preserve tenant safeguards until replacements are reviewed,
-implemented and tested; use synthetic data; keep deployed AWS verification user-operated by
-default. Release acceptance is separate. The product spec is accepted; the initial ledger mapping and next issue group are drafts for review;
-no tracker issues have been published or ownership transferred. The product vision and development workflow were edited in the current
-working tree; check their actual status rather than assuming they have been committed.
+## Deployment direction
+
+Initial deployments will use AWS EC2 through CI/CD. The local PostgreSQL Compose scaffold and
+local secret-resolver instructions were removed; no database volume was touched. The disconnected
+web previews and their build tools remain. CI/CD, deployment, secret delivery and isolated synthetic
+verification still need design and review; no pipeline or infrastructure was created. Deployed AWS
+operations remain user-operated by default under AGENTS.md.

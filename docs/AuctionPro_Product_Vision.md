@@ -42,7 +42,7 @@ and lot outcomes. When a bid cannot safely be accepted, the reason should be und
 ## Operating model
 
 Each client has a separate provider-operated installation and database for its own staff, bidders,
-auctions and data. Each installation serves one auction business without a tenant model. Staff and
+auctions and data. Each installation serves one auction business. Staff and
 bidder authorization, private data protection and auditability remain essential. Provider access to
 client data must be controlled and auditable.
 
@@ -86,7 +86,7 @@ decisions are traceable, and staff can recognize and address operational problem
 requires verified user journeys and operational readiness, not just a long list of features.
 
 This document describes intended product outcomes, not a claim that they are implemented or
-verified. [Active feature](../specs/001-tenant-free-transition/spec.md) identifies the active task, risks and verification
+verified. [Restart open work](../roadmap/restart-open-work.md) records outstanding work and verification
 state; the canonical auction and transaction specifications own detailed behavior.
 
 The [architecture](Architecture.md) records technical decisions, specifications and open design questions.

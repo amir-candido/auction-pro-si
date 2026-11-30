@@ -6,8 +6,8 @@ body { margin: 0; }
 .review-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .review-count { font-size: 22px; font-weight: 700; }
 @media (max-width: 800px) { .dashboard-grid { grid-template-columns: 1fr; } }
-.tenant-logo { display: block; max-width: min(100%, 240px); max-height: 120px; object-fit: contain; }
-.tenant-hero-image { display: block; max-width: min(100%, 480px); max-height: 240px; object-fit: contain; }
+.business-logo { display: block; max-width: min(100%, 240px); max-height: 120px; object-fit: contain; }
+.business-hero-image { display: block; max-width: min(100%, 480px); max-height: 240px; object-fit: contain; }
 .site-color-control { display: flex; align-items: center; gap: 10px; }
 .site-color-control input[type="color"] { flex: none; width: 44px; height: 36px; padding: 2px; cursor: pointer; }
 .site-theme-preview { overflow: hidden; border: 1px solid var(--color-border-divider-default, #879596); border-radius: 8px; }
