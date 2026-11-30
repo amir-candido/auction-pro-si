@@ -5,6 +5,45 @@ auction journey, supported by short feedback loops and explicit product decision
 adapts the local skills from `mattpocock/skills` to the project; [AGENTS.md](../AGENTS.md) owns
 the execution rules, safeguards and stop conditions.
 
+## Planning and feedback rhythm
+
+Use a Scrum-inspired sprint rhythm with continuous integration, delivery practices and TDD. Start
+with two-week sprints as an experiment and adjust the cadence to actual availability and experience.
+Each sprint has one goal, a small forecast of work and a reviewable increment. A sprint is a
+feedback cycle; it does not require a production release.
+
+Maintain one ordered product backlog in the intended GitHub Issues tracker. Include product
+capabilities, defects, risk reduction and necessary engineering work. Connect each item to a user
+outcome or a concrete safeguard. Order work by value, risk, dependencies and what needs to be learned;
+revise the order as evidence changes. Use the first-release spec and architecture as the accepted
+product and technical boundaries.
+
+Refine upcoming work throughout the sprint. Investigate uncertainty and apply the feature
+discovery, spec and ticket workflow below where needed. A ready issue has an observable outcome,
+acceptance criteria, applicable decisions and safeguards, agreed testing seams and genuine blockers.
+It is small enough to complete and review within the sprint. A clear, bounded issue can serve as its
+own spec; routine work does not require a separate grilling session, spec or issue.
+
+At sprint planning, review the highest-priority ready work and available capacity, agree on one
+sprint goal, and select a realistic set of unblocked issues. Allow for testing, review,
+documentation, discovery and unexpected work. Identify what can be demonstrated and what evidence
+will be needed. The selection is a forecast: adapt it when evidence changes without weakening
+acceptance criteria or safeguards. An illustrative future goal is to demonstrate that an
+authenticated bidder can access only their own registration in a synthetic local environment;
+its prerequisites and suitability must be assessed before selection.
+
+Keep work in progress low and implement one bounded issue at a time. A board may use Backlog,
+Ready, In progress, Review / verification and Done, with blocked work clearly marked and its
+blocker and next action recorded. A brief, optionally asynchronous daily check-in covers progress
+toward the goal, the next step and blockers. Story points and burndown charts are optional planning
+tools, not measures of individual or agent productivity.
+
+At the **sprint review**, demonstrate or otherwise inspect the completed increment against the
+goal and acceptance criteria, discuss remaining work and feedback, and reorder the backlog as
+needed. Involve representative users where possible. At the **retrospective**, inspect how the work
+was done, identify delays or quality problems and select a concrete improvement and next action for
+the following sprint. Keep product feedback and process improvement distinct.
+
 ## From product decisions to delivery
 
 1. **Prepare and grill.** Read the product vision, relevant architecture, existing code, open
@@ -45,8 +84,7 @@ the execution rules, safeguards and stop conditions.
    For defects, retain a passing
    regression test and record verification evidence in the owning issue.
    Distinguish implementation, local verification, deployed verification and release acceptance.
-   Commit only on request and after verification. Use a short retrospective when a recurring delay
-   or failure suggests a workflow improvement.
+   Commit only on request and after verification.
 
 The comprehensive spec establishes the destination and cross-cutting decisions; it need not settle
 every future workflow before an independently safe, well-defined slice proceeds. A clear, bounded
@@ -66,6 +104,32 @@ Track material defects as observed, proposed, implemented and verified. Record w
 tested and any limits; a marker check does not prove that the underlying tests ran or passed.
 A working-tree fix can be locally verified; when a commit
 exists, verify it contains the tested fix before describing the committed fix as verified.
+
+## Definition of done and delivery states
+
+For an implementation issue, done means its acceptance criteria are met within approved scope;
+meaningful behavior has appropriate passing tests; applicable lint, type, build, integration and
+security checks have run with results and limitations recorded; and the change has been reviewed
+against the relevant contracts and safeguards. Update canonical documentation for verified durable
+changes, record material deferred work and defects, and make the result demonstrable or otherwise
+independently verifiable. Applicable checks depend on the change; a marker does not establish that
+tests passed.
+
+Report the state supported by evidence:
+
+| State | Evidence |
+| --- | --- |
+| Implemented | The change exists. |
+| Locally verified | The stated checks passed against the working tree or identified commit. |
+| Integrated | The reviewed change entered the agreed shared branch and applicable CI passed. |
+| Deployed and verified | The identified version was deployed and checked in the stated environment. |
+| Release accepted | The responsible person accepted the release for its intended use. |
+
+These states are distinct. Local completion does not imply deployment or release acceptance, and a
+deployment smoke test alone does not establish auction correctness or concurrency safety. Design CI/CD
+to support frequent integration, appropriate automated checks and controlled deployment. Production
+deployment and release acceptance remain separate decisions; do not assume a merge automatically
+authorizes production deployment. The pipeline and infrastructure remain to be designed and reviewed.
 
 ## Safeguards and release
 
