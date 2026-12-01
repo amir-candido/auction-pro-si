@@ -44,8 +44,8 @@ for the API, PostgreSQL and required workers, through CI/CD. API requests will r
 EC2 instance directly without WAF; TLS termination, network controls and request limits require
 design and review. The local PostgreSQL Compose scaffold and
 local secret-resolver instructions were removed; no database volume was touched. The disconnected
-web previews and their build tools remain. A preview CI workflow has been added locally for issue #2;
-its first GitHub-hosted run remains outstanding. Deployment, secret delivery and isolated synthetic
+web previews and their build tools remain. The preview CI workflow for issue #2 passed its first
+GitHub-hosted run on 2026-11-30; review and issue completion remain separate. Deployment, secret delivery and isolated synthetic
 verification still need design and review; no AWS infrastructure was created. Deployed AWS
 operations remain user-operated by default under AGENTS.md.
 
