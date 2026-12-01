@@ -1,0 +1,30 @@
+name: Preview CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    name: Build and check previews
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build bidder preview (includes type check)
+        run: npm run build:bidder-web
+      - name: Test bidder sample catalogue
+        run: npm run test:bidder-web
+      - name: Type-check staff preview
+        run: npm run typecheck:staff-web
+      - name: Build staff preview
+        run: npm run build:staff-web

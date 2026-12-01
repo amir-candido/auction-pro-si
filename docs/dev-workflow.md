@@ -105,6 +105,23 @@ tested and any limits; a marker check does not prove that the underlying tests r
 A working-tree fix can be locally verified; when a commit
 exists, verify it contains the tested fix before describing the committed fix as verified.
 
+## Preview checks
+
+Use Node.js 24 and npm from the repository root. Install the locked dependencies with `npm ci`,
+then run the same checks as the preview CI workflow:
+
+```sh
+npm run build:bidder-web
+npm run test:bidder-web
+npm run typecheck:staff-web
+npm run build:staff-web
+```
+
+The bidder build includes its TypeScript check. The bidder test covers the sample catalogue; the
+staff preview currently has no test command. Neither preview has a configured lint command. The
+GitHub Actions workflow runs these checks for pull requests and pushes to `main`; it does not deploy
+the previews or verify auction functionality. A hosted run is needed to verify CI itself.
+
 ## Definition of done and delivery states
 
 For an implementation issue, done means its acceptance criteria are met within approved scope;
