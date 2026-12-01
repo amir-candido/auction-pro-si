@@ -208,6 +208,10 @@ designs must be reconciled before protected behavior changes.
 Initial deployments target AWS EC2 through CI/CD. The pipeline and deployment mechanism require
 design and review; this direction does not authorize deployment.
 
+Define infrastructure using reviewed, version-controlled AWS CDK code. The CDK implementation,
+bootstrap resources and permissions, stack boundaries and pipeline integration require design and
+review before provisioning.
+
 Serve the separate staff and bidder frontend builds from S3 through CloudFront over HTTPS using
 explicitly configured domains. Keep the S3 origins private and restrict access to CloudFront.
 Use S3 and CloudFront from the first deployed preview tracer. Review the distribution, bucket,

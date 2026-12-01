@@ -5,6 +5,13 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Infrastructure as code - 2026-11-30
+
+The owner selected AWS CDK for AuctionPro's version-controlled infrastructure as code. The CDK
+language and implementation, bootstrap resources and permissions, stack boundaries, delivery
+integration and environment design remain subject to review. This decision does not authorize
+implementation, provisioning or deployed AWS operations.
+
 ## Frontend tracer hosting - 2026-11-30
 
 The owner decided that the first deployed preview will be hosted on S3 through CloudFront from

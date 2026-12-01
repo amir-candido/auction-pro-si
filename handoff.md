@@ -44,14 +44,19 @@ for the API, PostgreSQL and required workers, through CI/CD. API requests will r
 EC2 instance directly without WAF; TLS termination, network controls and request limits require
 design and review. The local PostgreSQL Compose scaffold and
 local secret-resolver instructions were removed; no database volume was touched. The disconnected
-web previews and their build tools remain. CI/CD, deployment, secret delivery and isolated synthetic
-verification still need design and review; no pipeline or infrastructure was created. Deployed AWS
+web previews and their build tools remain. A preview CI workflow has been added locally for issue #2;
+its first GitHub-hosted run remains outstanding. Deployment, secret delivery and isolated synthetic
+verification still need design and review; no AWS infrastructure was created. Deployed AWS
 operations remain user-operated by default under AGENTS.md.
 
 The owner confirmed that the first deployed preview tracer uses S3 and CloudFront from the outset;
 see the [hosting decision](docs/architecture/decisions.md#frontend-tracer-hosting---2026-11-30)
 and first-release spec version 0.4. The delivery design and dependency-aware issue breakdown still
 require review before implementation or provisioning.
+
+The owner selected AWS CDK for infrastructure as code; see the
+[decision](docs/architecture/decisions.md#infrastructure-as-code---2026-11-30) and first-release
+spec version 0.5. The CDK language and detailed delivery design remain open for review.
 
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
