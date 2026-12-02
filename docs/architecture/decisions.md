@@ -5,6 +5,19 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Integration hostnames - 2026-12-02
+
+The owner selected the CloudFront-provided hostname for the disconnected bidder frontend tracer
+and `api.dreadlocksbycrochet.ca` for the future API on the EC2 server. The former proposed
+frontend hostname `auctionpro.dreadlocksbycrochet.ca` is superseded. The first tracer remains
+frontend-only; no API or EC2 deployment is authorized by this decision.
+
+The API hostname is a temporary integration direction; its production use is not decided.
+Before connecting an API, review HTTPS and trusted certificate issuance and renewal, cross-origin
+access, host validation, DNS ownership and least-privilege changes, network controls and cost.
+Preserve the existing website and its DNS. The account, region, delivery design and provisioning
+remain subject to review, and deployed AWS operations remain user-operated by default.
+
 ## Infrastructure as code - 2026-11-30
 
 The owner selected AWS CDK for AuctionPro's version-controlled infrastructure as code. The CDK

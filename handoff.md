@@ -44,8 +44,8 @@ for the API, PostgreSQL and required workers, through CI/CD. API requests will r
 EC2 instance directly without WAF; TLS termination, network controls and request limits require
 design and review. The local PostgreSQL Compose scaffold and
 local secret-resolver instructions were removed; no database volume was touched. The disconnected
-web previews and their build tools remain. The preview CI workflow for issue #2 passed its first
-GitHub-hosted run on 2026-11-30; review and issue completion remain separate. Deployment, secret delivery and isolated synthetic
+web previews and their build tools remain. Issue #2 is complete: preview CI passed pull-request and
+post-merge GitHub-hosted runs. Deployment, secret delivery and isolated synthetic
 verification still need design and review; no AWS infrastructure was created. Deployed AWS
 operations remain user-operated by default under AGENTS.md.
 
@@ -56,7 +56,22 @@ require review before implementation or provisioning.
 
 The owner selected AWS CDK for infrastructure as code; see the
 [decision](docs/architecture/decisions.md#infrastructure-as-code---2026-11-30) and first-release
-spec version 0.5. The CDK language and detailed delivery design remain open for review.
+spec version 0.5. The detailed delivery design remains open for review.
+
+Issue #3 delivery design is in progress. The owner agreed to TypeScript for CDK, confirmed a
+separate non-production account, and selected the bidder preview for the tracer. On 2026-12-02,
+the owner selected the CloudFront-provided hostname for that frontend and
+`api.dreadlocksbycrochet.ca` for the future API server, superseding the earlier proposed frontend
+hostname. Route 53 manages the existing domain; its hosted-zone account remains unknown. Evaluate
+`ca-central-1` and minimize cost. The
+[draft proposal](docs/architecture/frontend-delivery-proposal.md) requires further design, cost
+estimation and review before implementation or provisioning.
+The draft includes a candidate `ca-central-1` boundary, an incomplete cost model, browser-route and
+permission concerns, and a dependency-aware breakdown. The frontend tracer no longer depends on
+the existing DNS zone; verify its ownership and review API DNS, HTTPS and cross-origin access
+before connecting an API. Finalize the estimate and review the delivery contract before
+implementation. GitHub issue #3 could not be retrieved because GitHub API access failed;
+reconcile its body once accessible. No resources were provisioned.
 
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
