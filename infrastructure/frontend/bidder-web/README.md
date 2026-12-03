@@ -11,6 +11,7 @@ npm ci
 npm run test:frontend-infra
 npm run typecheck:frontend-infra
 npm run synth:frontend-infra
+npm run synth:frontend-oac
 ```
 
 Synthesis needs no AWS credentials. The template retains the origin bucket on stack deletion or
@@ -18,6 +19,17 @@ replacement; preserve required evidence and deliberately handle retained objects
 The bucket name includes the target account and region so deployment permissions can be scoped.
 Review any existing bucket with that name; a fixed name also requires a deliberate migration if
 the bucket must be replaced. Local synthesis does not establish name availability or ownership.
+The stack requires `OriginAccessControlId` for a separately managed preview OAC and does not
+create one. The parameter checks ID format only; it does not verify ownership, configuration or
+that the control is dedicated to this preview. The separate OAC stack synthesizes a retained,
+S3-signing OAC definition. Its import and drift check succeeded for the preview OAC; replacement
+and cleanup remain unverified, and no deployment procedure is supplied here. Run the two synthesis commands
+sequentially because both use the default CDK output directory.
+The OAC import template has no outputs: CloudFormation rejected adding an output during import.
+After a successful import, obtain the OAC ID from the stack resource instead.
+The OAC app uses CDK's bootstrapless synthesizer and supports no assets; this removes its template's
+bootstrap-version parameter but does not set up or authorize its CloudFormation execution role.
+The preview app still uses the normal CDK bootstrap.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
 [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
 

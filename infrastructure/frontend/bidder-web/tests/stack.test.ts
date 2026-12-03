@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { FrontendStack } from '../stack.ts';
+import { FrontendStack, OriginAccessControlStack } from '../stack.ts';
 
 test('preview serves through CloudFront with a private distribution-scoped S3 origin', () => {
   const stack = new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } });
@@ -36,6 +36,32 @@ test('preview serves through CloudFront with a private distribution-scoped S3 or
 test('preview origin has an account and region specific name for scoped permissions', () => {
   const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
   template.hasResourceProperties('AWS::S3::Bucket', { BucketName: 'auctionpro-bidder-preview-123456789012-ca-central-1' });
+});
+
+test('distribution uses the separately managed origin access control', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasParameter('OriginAccessControlId', Match.objectLike({ Type: 'String' }));
+  assert.equal(template.toJSON().Parameters.OriginAccessControlId.Default, undefined);
+  template.resourceCountIs('AWS::CloudFront::OriginAccessControl', 0);
+  template.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: Match.objectLike({
+    Origins: Match.arrayWith([Match.objectLike({ OriginAccessControlId: { Ref: 'OriginAccessControlId' } })])
+  }) });
+});
+
+test('separate origin access control is importable and retained with S3 request signing', () => {
+  const template = Template.fromStack(new OriginAccessControlStack(new App(), 'PreviewOriginAccess', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
+  template.hasResourceProperties('AWS::CloudFront::OriginAccessControl', { OriginAccessControlConfig: {
+    Name: 'auctionpro-bidder-preview-123456789012-ca-central-1',
+    OriginAccessControlOriginType: 's3', SigningBehavior: 'always', SigningProtocol: 'sigv4'
+  } });
+  const resources = template.toJSON().Resources as Record<string, { Type: string; DeletionPolicy?: string; UpdateReplacePolicy?: string }>;
+  const oac = Object.values(resources).find(resource => resource.Type === 'AWS::CloudFront::OriginAccessControl')!;
+  assert.equal(oac.DeletionPolicy, 'Retain');
+  assert.equal(oac.UpdateReplacePolicy, 'Retain');
+  assert.equal(Object.keys(resources).length, 1);
+  assert.equal(template.toJSON().Parameters?.BootstrapVersion, undefined);
+  assert.equal(template.toJSON().Outputs, undefined);
 });
 
 test('hashed assets have a separate cache behavior while the entry remains uncached', () => {

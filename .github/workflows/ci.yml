@@ -29,7 +29,9 @@ jobs:
       - name: Test frontend infrastructure
         run: npm run test:frontend-infra
       - name: Synthesize frontend infrastructure
-        run: npm run synth:frontend-infra > /dev/null
+        run: |
+          npm run synth:frontend-infra > /dev/null
+          npm run synth:frontend-oac > /dev/null
       - name: Type-check staff preview
         run: npm run typecheck:staff-web
       - name: Build staff preview

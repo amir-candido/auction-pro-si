@@ -12,9 +12,9 @@ const [buildArg, outputArg, commit] = process.argv.slice(2);
 if (!buildArg || !outputArg || !/^[0-9a-f]{40}$/.test(commit ?? '')) {
   throw new Error('Usage: node artifact.mjs BUILD_DIRECTORY OUTPUT_DIRECTORY FULL_COMMIT_SHA');
 }
-const output = resolve(outputArg);
+const output  = resolve(outputArg);
 const staging = await mkdtemp(join(tmpdir(), 'auctionpro-build-'));
-const sha256 = data => createHash('sha256').update(data).digest('hex');
+const sha256  = data => createHash('sha256').update(data).digest('hex');
 try {
   // Work on a copy so adding deployment metadata does not change the original build.
   await cp(resolve(buildArg), staging, { recursive: true });

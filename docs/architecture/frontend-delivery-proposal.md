@@ -227,9 +227,11 @@ and [S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguid
 
 This is a review proposal, not a validated IAM policy or permission to bootstrap. The local
 `AuctionProBidderPreview` synthesis uses region `ca-central-1` and an unresolved account. It
-contains an S3 bucket and policy, a CloudFront function, origin access control and distribution,
+contains an S3 bucket and policy, a CloudFront function and distribution,
 and an IAM publisher role with an inline policy. The bucket is retained on stack deletion. The
-assembly uses the default `hnb659fds` bootstrap qualifier, references its deploy, file-publishing,
+distribution now requires a separately managed origin access control ID; the preview stack does
+not create the OAC. Its parameter validates format, not the resource's ownership or configuration.
+The assembly uses the default `hnb659fds` bootstrap qualifier, references its deploy, file-publishing,
 lookup and CloudFormation execution roles, and has a file asset for the template. It contains no
 Docker image asset. The current local bootstrap template also defines an image-publishing role and
 other shared resources; their presence does not mean this stack needs image publication. Review
@@ -360,6 +362,46 @@ The existing distribution and OAC make broad initial lifecycle permissions a con
 lists resource-tag conditions for distribution lifecycle actions, but no resource-tag condition for
 OAC lifecycle actions. A candidate distribution tag boundary still requires review of creation,
 tagging, tag mutation, service-provider calls and rollback; it does not solve OAC containment.
+CloudFront supports request-tag conditions on distribution creation and resource-tag conditions on
+distribution lifecycle operations. Its `TagResource` action can add tags to an existing
+distribution; a role that can add the identifying tag to any distribution could potentially bring
+an unrelated distribution within a tag-based lifecycle grant. Requiring an existing identifying
+tag on tagging operations avoids that path but might prevent initial tagged creation, because the
+new resource does not yet have the tag. Do not grant broad tagging or assume the creation-time
+authorization context: prove the creation and tagging sequence and protection of the ownership tag
+before treating tag conditions as containment. A synthetic IAM simulation illustrated the risk:
+a candidate policy allowing `TagResource` by request tag and `UpdateDistribution` by matching
+resource tag allowed both steps against the existing distribution ARN when supplied with the
+corresponding hypothetical contexts. No tag or distribution was changed, and the simulation does
+not establish the existing distribution's tags or actual principal permissions.
+
+**Distribution creation review, 2026-12-03.** The imported OAC resolves the OAC identity for the
+preview stack, but does not resolve distribution creation. The existing distribution
+`E3UL1JZPAVAYZ0` must remain outside the preview execution role's update and delete authority.
+AWS documents [import and drift detection support](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html)
+for both `AWS::CloudFront::Distribution` and `AWS::CloudFront::Function`. A possible alternative
+to a tag-based creation boundary is independent creation of the preview distribution, followed by
+an exact-ID execution grant and CloudFormation import. This is an investigation candidate, not an
+approved or proven deployment sequence. AWS's [tagged distribution creation API](https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateDistributionWithTags.html)
+requires both `CreateDistribution` and `TagResource`; a request-tag condition alone does not prove
+that the latter cannot tag an existing distribution.
+
+The present stack creates its bucket, function, distribution, bucket policy and publisher together.
+An import cannot simply be substituted for its initial deployment: the distribution needs its
+origin and routing function, the bucket policy refers to the assigned distribution ID, and the
+publisher also refers to that ID. Review the exact import identifier and handler permissions,
+dependency order, temporary origin access, import-only template restrictions, retention and rollback
+before choosing stack boundaries or changing code. Independently created resources may incur charges
+and remain after a failed import. Confirm the actual function name and permission scope, and prevent
+accidental association with an existing distribution. Check whether a bootstrapless, staged stack or
+the current bootstrap path is appropriate only after those dependencies are resolved; neither is
+authorized here. A distribution replacement needs the same containment review for its new ID.
+
+The publisher boundary remains deny-all until the actual bucket and distribution are independently
+verified. Review the human publisher separately from GitHub OIDC, including all effective identity,
+resource and organization policies, and test denial against the existing distribution. The OIDC
+provider, environment enforcement and protected workflow path are still deployment gates. This
+review adds no IAM grants and does not establish effective permissions or authorize AWS changes.
 The OAC ID is assigned on creation. Before approving an execution policy, demonstrate how creation,
 reads, updates, rollback and replacement remain confined to the preview OAC without granting
 access to the existing OAC or unrelated resources. A staged, independently administered exact-ID
@@ -383,11 +425,33 @@ A possible way to know the ID before granting lifecycle access is:
    matches the actual configuration and specifies a deletion policy. AWS says an import change set
    cannot simultaneously create, delete or change resource properties; verify the import identifier,
    change set, provider permissions, and drift before relying on the result. Pass the verified ID to
-   the preview distribution; this requires a local CDK change and behavioral synthesis tests.
+   the preview distribution. The local preview stack now accepts this ID and synthesis assertions
+   check that it uses the parameter without creating another OAC. The separately managed OAC stack
+   has a locally tested definition with retained deletion behavior. The creation and import
+   procedure has not been implemented or verified.
 4. For replacement, repeat creation and exact-ID policy review for the new OAC, keep both IDs
    permitted only as necessary through the reviewed switch and rollback window, then retire the old
    preview OAC deliberately after checking references and preserving evidence. Retention and cleanup
    are explicit operator decisions. Never reuse or delete the pre-existing account OAC.
+
+For initial creation in the approved account, the intended CloudFront request body is:
+
+```json
+{
+  "Name": "auctionpro-bidder-preview-373130539423-ca-central-1",
+  "OriginAccessControlOriginType": "s3",
+  "SigningBehavior": "always",
+  "SigningProtocol": "sigv4"
+}
+```
+
+The returned ID must be checked against the response and an independently read configuration
+before preparing the exact-ID execution policy and import. A 409 `OriginAccessControlAlreadyExists`
+is a stop for investigation, not proof of ownership. The current CDK template fixes this name, so
+the replacement step above is only a direction: prepare and test a distinct replacement name and
+matching import template before attempting parallel replacement. Do not assume two OACs with the
+same name and settings can coexist. An interrupted or failed import preserves the OAC under its
+own lifecycle; inspect the actual CloudFormation state and OAC before any retry or cleanup.
 
 The approved account's regional CloudFormation type schema reports `/properties/Id` as the OAC
 primary identifier. Its declared read handler uses `cloudfront:GetOriginAccessControl`; its update
@@ -399,6 +463,707 @@ actions beyond the initial candidate table. These broad handler declarations cov
 resource properties and are not a minimum policy; review the synthesized configuration and actual
 calls instead of granting the entire lists. In particular, the IAM role update handler declares
 boundary removal, which must not be granted to the execution role.
+
+For the locally synthesized OAC template, read-only `cloudformation get-template-summary` in
+`ca-central-1` returned one resource type, logical ID `OriginAccessControl`, import identifier `Id`
+and no parameters. `validate-template` also returned no parameters or IAM capabilities. These
+checks did not create a change set or stack and do not establish resource configuration, import
+success or effective permissions.
+
+Read-only IAM inspection found `devAdmin` in the `Administrators` group, which has the AWS-managed
+`AdministratorAccess` policy attached. The user has no directly attached or inline policies, and
+the group has no inline policies. Other controls can still affect effective access; this inventory
+does not prove effective administrator permission. In particular, adding the candidate scoped
+allow directly to `devAdmin` would not restrict the group's existing allow. A separately scoped
+role, with independently reviewed trust, policies, boundary and session handling, is needed to
+exercise the proposed creator permissions. Administration of that role and its policy must remain
+distinct from the role's short-lived publishing or creation session.
+
+**Creator session handling.** AWS documents that a standard CLI role profile caches temporary
+credentials on disk. Current AWS CLI documentation describes `credential_cache = memory`, but
+it applies only to the CLI's assume-role providers; CLI history or debug output can still persist
+or print STS responses. The locally installed CLI reports `2.35.8`. AWS's `2.42.0` changelog
+includes the memory-cache feature, which is absent from the older `2.35.8` changelog. Do not rely
+on that setting in the installed version or use a default role profile under the repository's
+no-secret-persistence rule. AWS CLI `2.42.0` was downloaded to `/tmp` and its package signature
+verified against the fingerprint published in AWS's installation documentation; the temporary
+binary reports `2.42.0`. The system installation and AWS configuration were not changed. No role
+session was created in AWS. A local loopback STS double using only synthetic credentials exercised
+the temporary CLI's `credential_cache = memory` setting with CLI history disabled. The initial
+trace showed write-mode opens of the user's existing `~/.aws/cli/cache/session.db` telemetry
+database. AWS CLI 2.42.0 source identifies this as session-ID telemetry; its source setting
+`AWS_CLI_SESSION_ID_DISABLED=true` avoids opening that database. A repeat with the setting enabled
+completed the synthetic role request with no traced write attempts under the CLI cache path. A
+separate synthetic static-credential `source_profile` test with the same safeguards also completed
+without traced cache-path writes.
+No real role credentials were used; no existing cache was inspected, deleted or restored. This is
+a narrow local result for those synthetic profiles, not proof for the
+actual `devAdmin` source profile, all caches, CLI history, other tools or deployed role sessions.
+Review those separately and avoid debug output before testing a real creator. This is not evidence
+that a scoped role exists.
+
+**Import review inputs.** For the synthesized `AuctionProBidderPreviewOac` template, the OAC
+logical ID is `OriginAccessControl`. The preview OAC was independently identified as
+`EW61BKQ768Z18`; the proposed mapping is below. It must never be replaced with the existing
+account OAC's ID:
+
+```json
+[
+  {
+    "ResourceType": "AWS::CloudFront::OriginAccessControl",
+    "LogicalResourceId": "OriginAccessControl",
+    "ResourceIdentifier": { "Id": "EW61BKQ768Z18" }
+  }
+]
+```
+
+The smallest candidate OAC-specific identity-policy grant for initial import is a read on that
+exact ID. This is one statement in a separately reviewed service-role policy, not a complete
+CloudFormation, deployer or bootstrap policy:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "cloudfront:GetOriginAccessControl",
+  "Resource": "arn:aws:cloudfront::373130539423:origin-access-control/EW61BKQ768Z18"
+}
+```
+
+Keep OAC update and delete outside the initial candidate until needed and reviewed. The resulting
+role's other policies, boundary, trust and organization controls still determine effective access;
+the statement alone cannot establish isolation. A synthetic identity policy containing this
+statement with a fictitious ID returned no IAM Access Analyzer validation findings. An IAM custom
+policy simulation initially appeared inconclusive because the query omitted the nested per-resource
+results. A corrected query showed `GetOriginAccessControl` allowed for the fictitious preview ID
+and implicitly denied for the existing OAC; update and delete were implicitly denied for both.
+This evaluates only the supplied synthetic policy, not the effective permissions of an actual
+service role or a deployed import. Neither call created or modified an AWS resource.
+
+On 2026-12-03 UTC, Access Analyzer returned no findings for the candidate with the actual preview
+ID. Custom-policy simulation allowed its read, implicitly denied the existing OAC's read, and
+implicitly denied update and delete for both IDs. This evaluates the supplied policy only; it is
+not a service role, an effective permission test, or proof of the permissions CloudFormation needs.
+Local OAC synthesis produced one retained OAC with S3, always signing and SigV4 properties; its
+account-dependent name resolves to the independently read preview name in the approved account.
+The initially synthesized template included an ID output; the import attempt below demonstrated
+that the output must be omitted. Compare the exact template and actual configuration before import.
+
+AWS lists this resource type as supporting both import and drift detection. AWS's documented drift
+prerequisites include resource read, `cloudformation:DetectStackDrift`,
+`cloudformation:DetectStackResourceDrift` and `cloudformation:BatchDescribeTypeConfigurations`;
+these are not included in the candidate import grant above and their effective use remains to be
+reviewed. See [resource type support](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html)
+and [drift detection permissions](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html).
+
+Before an import change set, synthesize the OAC app separately and review the exact template,
+including its retained resource and absence of outputs. The local OAC app uses CDK's bootstrapless synthesizer,
+supports no assets and no longer includes the bootstrap-version parameter; this does not configure
+or authorize a service role. The main preview stack still needs its separately reviewed bootstrap.
+Verify the target stack,
+service role and reviewed template match the new control's actual configuration and ID. An import
+change set for a new stack itself creates an empty CloudFormation stack, even before execution;
+creating it requires the separate resource-change decision. Inspect the change set for exactly the
+intended import and no unrelated changes. On failure or an uncertain response, inspect stack,
+change-set and OAC state, preserve evidence, and reconcile ownership before retrying; do not delete,
+adopt another OAC, or broaden permissions automatically. After import, check drift before handing
+the verified ID to the preview stack. This is a review sequence, not a verified runbook.
+
+CloudFormation explicitly says it does not check that the template's property values match an
+imported resource. Independently compare the exact OAC configuration before import and run drift
+detection after `IMPORT_COMPLETE`; the import result alone is not that comparison. Preserve the
+template, mapping, change-set review, resource ID and safe operation events for evidence.
+
+| State | Candidate recovery decision |
+| --- | --- |
+| Create response lost or 409 returned | Stop; compare the pre-change inventory, current OAC list, configuration and available audit evidence. Establish which ID was actually created and owned before any import, retry or cleanup. |
+| Import change set created but not executed | Inspect the stack, change set, exact ID and role; do not treat a pending change set as an imported resource. The newly created empty stack itself needs deliberate handling. |
+| `IMPORT_IN_PROGRESS` or `IMPORT_ROLLBACK_IN_PROGRESS` | Wait for a terminal state and inspect events; do not concurrently modify or delete resources. |
+| `IMPORT_ROLLBACK_FAILED` or unclear ownership | Stop and review actual stack resource state, change-set status, events and OAC configuration before a targeted recovery; do not assume rollback deleted or detached the OAC. |
+| `IMPORT_COMPLETE` with matching configuration and drift review | Record the stack and exact ID, then review access and the main preview deployment separately. |
+| Teardown or revert after import | Preserve evidence; review distribution associations first. The template retains the OAC when removed from the stack, so it remains outside CloudFormation management and requires a separate decision. CloudFront requires all associations removed before a deliberate OAC delete, which uses the current ETag. Never remove the existing account OAC. |
+
+These are decision points, not tested recovery commands. See AWS on
+[import states and configuration](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html),
+[reverting imports](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-revert.html),
+and [OAC deletion](https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DeleteOriginAccessControl.html).
+
+**Import-deployer policy fragments.** The following synthetic-account candidate demonstrates
+containment for a dedicated OAC import operator. The role name is a proposed name, not an existing
+role. It is an incomplete identity policy or permissions-boundary fragment: it omits inspection,
+recovery and other operations. The `CreateChangeSet` condition requires the explicit intended role;
+the separate execute statement is limited to the OAC stack because AWS does not list `RoleArn` as
+an `ExecuteChangeSet` condition key. Execution must follow inspection of the actual change set,
+its creator, stack and associated service role; restrict who can create or execute change sets on
+that stack. Never grant these fragments on top of unrestricted CloudFormation access and assume
+they constrain it.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": {
+        "ArnEquals": { "cloudformation:RoleArn": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution" },
+        "ForAllValues:StringEquals": { "cloudformation:ImportResourceTypes": "AWS::CloudFront::OriginAccessControl" },
+        "Null": { "cloudformation:ImportResourceTypes": "false" },
+        "StringEquals": { "cloudformation:ChangeSetName": "preview-oac-import-20261203" }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "cloudformation:ExecuteChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": { "StringEquals": { "cloudformation:ChangeSetName": "preview-oac-import-20261203" } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution",
+      "Condition": { "StringEquals": { "iam:PassedToService": "cloudformation.amazonaws.com" } }
+    }
+  ]
+}
+```
+
+The import-type condition limits the allowed type list and requires that context to be present;
+the `Null` check avoids the empty-set behavior of `ForAllValues`. It does not identify the particular
+OAC: the exact-ID service-role policy and change-set review remain necessary. IAM Access Analyzer
+returned no validation findings on the synthetic fragments. Custom policy simulations allowed the
+OAC-only import context and denied an unrelated type, a mixed list and absent import-type context.
+Earlier simulations allowed create and execute for the intended stack and denied both for an
+unrelated stack; a different role context denied create. A PassRole simulation allowed the named
+role for CloudFormation, denied an unrelated role, and denied both for EC2 or absent service
+context. These were synthetic policy and context inputs, not service requests. Rollback, change-set
+ownership, other grants, boundaries and actual CloudFormation calls remain unverified. Review
+effective role policies and live denial behavior before depending on them.
+
+The candidate now additionally limits creation and execution to the named change set
+`preview-oac-import-20261203`. Access Analyzer returned no findings for this revised fragment;
+custom-policy simulation with supplied context allowed the named create and execute, denied a
+different name for both, denied execute with no name, and denied execute on another stack. This
+does not prove that actual CloudFormation requests supply these context values or that the
+change-set contents are safe. A name can be reused after deletion; control who can create change
+sets, and inspect the actual change-set ID, creation time, template, role, mapping and changes
+before execution. The fragment omits read operations and is not a complete operator policy.
+
+**Proposed service and operator permission inventory.** The service role candidate is a new
+`/auctionpro/bidder-preview/oac-execution` role trusted by `cloudformation.amazonaws.com`, with
+the exact-ID `GetOriginAccessControl` grant above and no OAC create, update or delete grant. No
+other identity or resource grant has been reviewed for it. The minimum actual import permissions
+remain unproven. The operator candidate is a separately assumed role trusted by the approved
+`devAdmin` user, not the administrator's existing session. Its import mutations are the fragment
+above; its inspection permissions need `DescribeChangeSet`, `DescribeStacks`, `DescribeStackEvents`,
+`DescribeStackResource`, `ListStackResources` and `GetTemplate` on the named stack, plus
+`GetOriginAccessControl` on the preview ID. A later drift reviewer needs the separately reviewed
+drift actions and exact-ID read described above. AWS lists some drift-status and type-configuration
+reads without resource-level scoping; do not add wildcard permissions without reviewing the exact
+operations. Neither candidate includes role administration, change-set deletion, stack deletion,
+OAC lifecycle mutations or recovery. Organization controls, session policies, boundaries and
+other identity policies affect effective access; verify the actual roles and sessions independently.
+
+**Inspection and drift policy candidate.** This separate policy permits inspection and drift
+checks but no change-set execution. The two wildcard statements concern read actions for which
+the CloudFormation authorization reference lists no resource-level scope; they can expose the
+corresponding account-wide status or type-configuration information. Grant them only to the
+reviewer who needs them, and review the information exposure before attaching the policy.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeChangeSet", "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents", "cloudformation:DescribeStackResource",
+        "cloudformation:ListStackResources", "cloudformation:GetTemplate",
+        "cloudformation:DetectStackDrift", "cloudformation:DetectStackResourceDrift",
+        "cloudformation:DescribeStackResourceDrifts"
+      ],
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["cloudformation:DescribeStackDriftDetectionStatus", "cloudformation:BatchDescribeTypeConfigurations"],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "cloudfront:GetOriginAccessControl",
+      "Resource": "arn:aws:cloudfront::373130539423:origin-access-control/EW61BKQ768Z18"
+    }
+  ]
+}
+```
+
+On 2026-12-03 UTC Access Analyzer reported no findings for this candidate. Custom-policy
+simulations allowed `DescribeChangeSet` and `DetectStackDrift` on the intended stack and denied
+both on another stack; allowed the two wildcard-only reads and the preview OAC read; and denied
+reading the existing OAC, updating the preview OAC and executing a change set. These simulations
+do not establish real effective permissions or that the full drift workflow succeeds. CloudFormation
+reports unsupported or unexamined properties separately; inspect resource-level results and do not
+treat a stack-level success alone as proof of a matching OAC.
+
+**Ownership evidence and limit.** The approved creator session created this OAC directly and its
+ID was independently read back. A 2026-12-03 UTC `describe-stack-resources` lookup by that physical
+ID in `ca-central-1` returned `ValidationError: Stack for EW61BKQ768Z18 does not exist`. This is
+evidence of no association found by that lookup in the approved Region at that time, not a
+cross-Region ownership proof. CloudFormation checks same-Region ownership during import; AWS says
+global resources must also be checked for management in other Regions. A cross-Region check needs
+the relevant account Regions identified and approved before deployed AWS commands target them.
+Recheck immediately before import and reconcile any positive or incomplete result. See
+[manual import validation](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html).
+
+On 2026-12-03 UTC, `ec2 describe-regions --all-regions` through the approved `ca-central-1`
+endpoint listed 19 enabled Regions, including `ca-central-1`; `af-south-1` and `ca-west-1` were
+opted in and the other 17 did not require opt-in. This is a point-in-time list, not permission to
+query the other Regions. Before a cross-Region check, obtain approval for the target Regions,
+re-enumerate enabled Regions and verify the account and non-root identity. Query
+`cloudformation describe-stack-resources --physical-resource-id EW61BKQ768Z18` in each approved
+enabled Region. Record each Region's result, treat the specific `Stack for EW61BKQ768Z18 does not
+exist` validation response as no stack found by that lookup, and stop on any returned association,
+other error or Region not checked. The results are point-in-time evidence, not protection against
+another actor importing the OAC afterward. Do not enable Regions or configure Resource Explorer
+as part of this check.
+
+The owner subsequently authorized agent-run lookups in the 18 other enabled Regions. On
+2026-12-03 UTC, the agent reverified the `devAdmin` identity and that the enabled-Region list
+matched the approved list, then queried the preview OAC's physical ID in each of those Regions.
+All 18 returned the specific no-stack validation response; the earlier `ca-central-1` lookup did
+the same. No association was found by these point-in-time lookups. They cannot rule out a later
+import or changes after the checks, and do not establish effective import permissions. No AWS
+resources were changed by these reads.
+
+**Concrete command candidates.** These commands have not been run and are not authorization for
+resource changes. They use the current reviewed IDs and names; recheck identity, names, ownership,
+policies and template immediately before use. The operator policy and role/session setup must be
+completed and reviewed first. `oac-execution` and `oac-import-operator` both returned `NoSuchEntity`
+in read-only checks on 2026-12-03 UTC; names are not reserved. The service role can be created by
+the approved IAM administrator with the following trust and its only proposed inline permission:
+
+```sh
+aws iam create-role --profile devAdmin --region ca-central-1 \
+  --role-name oac-execution --path /auctionpro/bidder-preview/ \
+  --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"cloudformation.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam put-role-policy --profile devAdmin --region ca-central-1 \
+  --role-name oac-execution --policy-name preview-oac-read \
+  --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"cloudfront:GetOriginAccessControl","Resource":"arn:aws:cloudfront::373130539423:origin-access-control/EW61BKQ768Z18"}]}'
+```
+
+Stop if either operation has an uncertain outcome; inspect the role and its policy before retrying.
+Read back trust, boundary, attached and inline policies and account/organization controls. Do not
+assume that this grant is sufficient or that the role is exclusively usable by one stack.
+
+After the separately reviewed operator role has been created and its memory-only assumed session
+verified, the candidate change-set request is below. `auctionpro-oac-import-operator` is a local
+profile name for that verified session, not an existing configured profile. The change-set request
+creates an empty CloudFormation stack even before execution. Use a fresh, recorded client token;
+the example token below is intended only for this request and must not be reused for a different one.
+Synthesize and inspect the OAC template immediately beforehand; do not let the main stack's synth
+overwrite `cdk.out` between review and this call.
+
+```sh
+AWS_CONFIG_FILE="$task_config" AWS_CLI_SESSION_ID_DISABLED=true AWS_PAGER='' AWS_MAX_ATTEMPTS=1 \
+  /tmp/auctionpro-awscli-review/aws/dist/aws cloudformation create-change-set \
+  --profile auctionpro-oac-import-operator --region ca-central-1 --no-cli-pager \
+  --stack-name AuctionProBidderPreviewOac --change-set-name preview-oac-import-20261203 \
+  --change-set-type IMPORT --role-arn arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution \
+  --client-token preview-oac-import-20261203-01 \
+  --template-body file://cdk.out/AuctionProBidderPreviewOac.template.json \
+  --resources-to-import '[{"ResourceType":"AWS::CloudFront::OriginAccessControl","LogicalResourceId":"OriginAccessControl","ResourceIdentifier":{"Id":"EW61BKQ768Z18"}}]'
+```
+
+Do not execute the change set merely because creation succeeds. Review the actual change-set ARN,
+stack, service role, exact template and resource mapping, all changes and events; reconcile
+uncertain responses before retrying. The actual service calls, complete operator policy, session
+setup, cross-Region ownership and effective permissions remain unverified. No distribution or site
+publication is included in this candidate.
+
+**Change-set preflight evidence - 2026-12-03 UTC.** After role creation, local OAC synthesis
+produced template SHA-256 `16b0a3b11443ae451a907800d08b29d5908d026f6aab9150b8047da0f99c5c75`.
+Read-only checks verified the approved administrator identity, absent target stack, current
+preview OAC configuration, single retained OAC template and account-resolved name. CloudFormation
+template validation and summary succeeded and identified `OriginAccessControl` by `Id`. The
+candidate command above now uses the isolated CLI and memory-cache configuration from the
+verified session rather than the older system CLI. Recheck the template checksum, identity, role
+policies, OAC and expiration immediately before creation. The operator policy's mutation grant
+expires at `2026-12-03T05:44:44Z`; do not extend it automatically. A returned change set's
+`PhysicalResourceId` is optional in AWS's API: compare it if present, preserve the submitted
+mapping and stop for review if the actual target cannot be established before execution. No
+change set or stack was created by this preflight.
+
+**Change-set creation evidence - 2026-12-03 UTC.** The owner authorized creating and inspecting
+the change set and empty stack. The first request was rejected with `ValidationError` because an
+import cannot add `Outputs`; subsequent read-only checks found no stack or change set from that
+request. A regression assertion on the existing synthesized-template seam failed with the old
+output present. Removing the OAC stack output made all 15 infrastructure tests and type-check pass;
+`npm run synth:frontend-oac`, CloudFormation `validate-template` and `get-template-summary` passed.
+The corrected template SHA-256 is
+`ea8da61920620ae2fdfcddfcfdee42f010c72d9496591f0639ac8b6a255978b5`. The OAC ID remains available
+from the physical stack resource after import; no output is necessary for the manually supplied
+preview parameter. This defect is locally verified and the corrected change-set creation was
+accepted; the import itself is not verified.
+
+The verified operator session submitted the corrected template and mapping with a new client token.
+Change set `preview-oac-import-20261203` has ID
+`arn:aws:cloudformation:ca-central-1:373130539423:changeSet/preview-oac-import-20261203/eae8c3b4-e081-4e26-b460-66013e011f24`,
+status `CREATE_COMPLETE` and execution status `AVAILABLE`. It reports exactly one change: import
+`AWS::CloudFront::OriginAccessControl`, logical ID `OriginAccessControl`, physical ID
+`EW61BKQ768Z18`. The stack is `REVIEW_IN_PROGRESS`, contains no resources, and names the reviewed
+`oac-execution` role. CloudFormation's stored original change-set template matches the corrected
+local template. The change set has not been executed; drift has not been checked. The operator's
+mutation grant still has the independently recorded expiry and must not be silently renewed.
+
+**Import execution evidence - 2026-12-03 UTC.** The owner explicitly authorized execution and
+inspection. Immediately beforehand, the agent verified the caller, the exact change-set ID and
+single import action, `REVIEW_IN_PROGRESS` stack and empty resource list, service role, stored
+template and corrected local template checksum, OAC configuration, both role trust and policies,
+and unexpired operator grant. A traced isolated memory-cache session returned the expected operator
+identity with no AWS-directory write attempts for that identity request. The operator executed the
+reviewed change set once. CloudFormation reported `IMPORT_COMPLETE` and the stack contains exactly
+`OriginAccessControl` with physical ID `EW61BKQ768Z18`. An independent OAC read matched the
+reviewed name, S3 origin, always signing and SigV4; the previous account OAC remained in inventory.
+
+During import, CloudFormation reported it would not apply stack-level tags because applying them
+would cause a replacement; the resource ended in `UPDATE_COMPLETE` and the stack in
+`IMPORT_COMPLETE`. No tags were requested on the stack. Drift status remains `NOT_CHECKED`: the
+independent configuration comparison and import success do not replace drift detection. Review and
+authorize the drift operation separately. No distribution or site was deployed by this import.
+
+**Drift verification - 2026-12-03 UTC.** The owner authorized agent-run drift detection using
+`devAdmin` in `ca-central-1`. After rechecking the caller, imported stack and its single OAC,
+the agent started detection `d084ab00-eedb-11f1-b334-06ffcf8d41fb`. CloudFormation returned
+`DETECTION_COMPLETE`, stack status `IN_SYNC` and zero drifted resources. The individual
+`OriginAccessControl` resource `EW61BKQ768Z18` was `IN_SYNC`, with no property differences;
+its reported actual and expected name, origin type, signing behavior and signing protocol match.
+This verifies the imported OAC's checked properties at that time, not the main preview stack or
+site deployment. No distribution or site was deployed.
+
+**Combined operator policy and session candidate - 2026-12-03 UTC.** The following candidate
+combines the scoped import mutation and inspection permissions for a role named
+`/auctionpro/bidder-preview/oac-import-operator`, trusted only by the approved `devAdmin` user.
+The timestamp is a synthetic test value, not an operational grant. At issuance, independently set
+a short actual expiration on all three mutation statements and validate the resulting policy; the
+inspection statements remain available after expiry. The expiry does not constrain other attached
+policies, protect against an administrator changing the role, or undo an operation already started.
+An expired or uncertain operation needs inspection and a fresh decision rather than automatic renewal.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateReviewedImport",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": {
+        "ArnEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution"
+        },
+        "ForAllValues:StringEquals": {
+          "cloudformation:ImportResourceTypes": "AWS::CloudFront::OriginAccessControl"
+        },
+        "Null": {
+          "cloudformation:ImportResourceTypes": "false"
+        },
+        "StringEquals": {
+          "cloudformation:ChangeSetName": "preview-oac-import-20261203"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "2030-01-01T00:00:00Z"
+        }
+      }
+    },
+    {
+      "Sid": "ExecuteReviewedImport",
+      "Effect": "Allow",
+      "Action": "cloudformation:ExecuteChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": {
+        "StringEquals": {
+          "cloudformation:ChangeSetName": "preview-oac-import-20261203"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "2030-01-01T00:00:00Z"
+        }
+      }
+    },
+    {
+      "Sid": "PassExecutionRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "2030-01-01T00:00:00Z"
+        }
+      }
+    },
+    {
+      "Sid": "InspectStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResource",
+        "cloudformation:ListStackResources",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*"
+    },
+    {
+      "Sid": "ReadPreviewOac",
+      "Effect": "Allow",
+      "Action": "cloudfront:GetOriginAccessControl",
+      "Resource": "arn:aws:cloudfront::373130539423:origin-access-control/EW61BKQ768Z18"
+    }
+  ]
+}
+```
+
+Access Analyzer returned no findings for this exact synthetic-timestamp policy. IAM custom-policy
+simulations allowed intended create, execute and PassRole before expiry and denied them at expiry;
+they denied create on another stack, execute with another name, read of the existing OAC, and
+update of the preview OAC. Stack inspection was allowed. These supplied-context simulations do
+not establish that the actual service request provides the condition keys or that this policy is
+sufficient to complete import, and do not include organization, boundary or other effective grants.
+The candidate excludes drift detection; use the separate drift-review candidate only after review.
+
+Use the same isolated AWS CLI 2.42.0 approach exercised for the creator: a temporary non-secret
+config with `source_profile = devAdmin`, `role_arn` naming the operator, `credential_cache = memory`,
+`duration_seconds = 900`, history disabled, and `AWS_CLI_SESSION_ID_DISABLED=true`. Verify the
+source identity, exact role trust and all attached/inline policies before assuming it, then verify the
+assumed-role ARN before any change-set call. The creator role session test showed no AWS-directory
+write attempts during the traced identity request; it does not prove all possible persistence paths
+or the operator session itself. Never print STS credentials or use debug output; stop on unexpected
+credential source, write attempt, identity, policy, response or session behavior. The temporary
+profile does not itself constrain other policies or the administrator identity.
+
+**Operator issuance and session preparation.** The reviewed policy template lives at
+[`infrastructure/frontend/bidder-web/oac-import-operator-policy.json`](../../infrastructure/frontend/bidder-web/oac-import-operator-policy.json).
+Its three expiry values are intentionally invalid placeholders. Replacing them with the synthetic
+`2030-01-01T00:00:00Z` produces the policy validated and simulated above. For an actual issuance,
+the following local preparation chooses a 30-minute UTC window and writes only non-secret policy
+data to a private temporary file. This is a candidate command sequence, not authorization to run
+AWS commands. An approval must specify who performs the deployed operations; verify the account,
+region and non-root administrator immediately before them.
+
+```sh
+task_expiry=$(date -u -d '+30 minutes' +%Y-%m-%dT%H:%M:%SZ)
+export task_expiry
+task_policy=$(mktemp /tmp/auctionpro-oac-operator-policy.XXXXXX)
+export task_policy
+python3 - <<'PY'
+import json, os
+from pathlib import Path
+source = Path('infrastructure/frontend/bidder-web/oac-import-operator-policy.json').read_text()
+assert source.count('REPLACE_WITH_UTC_EXPIRY') == 3
+policy = source.replace('REPLACE_WITH_UTC_EXPIRY', os.environ['task_expiry'])
+json.loads(policy)
+Path(os.environ['task_policy']).write_text(policy)
+PY
+printf 'Operator mutation grant expires at %s\n' "$task_expiry"
+```
+
+Validate the materialized policy with IAM Access Analyzer, check the selected expiry has not passed,
+and compare the statements with the reviewed template before issuance. The independently
+administered service role must already have been created and inspected as described below. The
+operator role's proposed issuance is:
+
+```sh
+aws iam create-role --profile devAdmin --region ca-central-1 \
+  --role-name oac-import-operator --path /auctionpro/bidder-preview/ \
+  --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::373130539423:user/devAdmin"},"Action":"sts:AssumeRole"}]}'
+aws iam put-role-policy --profile devAdmin --region ca-central-1 \
+  --role-name oac-import-operator --policy-name preview-oac-import \
+  --policy-document "file://$task_policy"
+```
+
+Stop after an uncertain result and inspect before retrying. Read back the role trust and path,
+permissions boundary, attached and inline policy lists and full inline policy. Confirm the intended
+expiry and no unexpected grants; inspect applicable organization and session controls. Delete only
+the temporary policy file created by this procedure when it is no longer needed. The role remains
+for deliberate review; expiry of its mutation grant is not role deletion.
+
+For a verified local source profile and the previously signature-verified isolated AWS CLI 2.42.0,
+prepare a temporary non-secret config. Do not use the installed older CLI for this role session.
+Ensure conflicting AWS credential-provider environment variables and CLI history are disabled;
+verify the isolated binary and source profile behavior again first.
+
+```sh
+task_config=$(mktemp /tmp/auctionpro-oac-operator-config.XXXXXX)
+cat > "$task_config" <<'EOF'
+[profile devAdmin]
+region = ca-central-1
+cli_history = disabled
+[profile auctionpro-oac-import-operator]
+role_arn = arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-import-operator
+source_profile = devAdmin
+role_session_name = auctionpro-oac-import
+duration_seconds = 900
+credential_cache = memory
+region = ca-central-1
+cli_history = disabled
+EOF
+AWS_CONFIG_FILE="$task_config" AWS_CLI_SESSION_ID_DISABLED=true AWS_PAGER='' \
+  /tmp/auctionpro-awscli-review/aws/dist/aws sts get-caller-identity \
+  --profile auctionpro-oac-import-operator --region ca-central-1 --no-cli-pager
+```
+
+Expect account `373130539423` and ARN
+`arn:aws:sts::373130539423:assumed-role/oac-import-operator/auctionpro-oac-import`.
+Trace the first real session's file-open behavior without tracing credential contents; stop on any
+AWS-directory write attempt. Use this same temporary configuration and CLI for any authorized
+operator command. Each CLI invocation may obtain its own session; a checked session does not prove
+the identity or persistence behavior of every later invocation. Remove only this procedure's
+temporary config afterward. The 30-minute policy window can expire during review; do not silently
+extend it. The real role, assumed session and actual CloudFormation context remain unverified.
+
+**Role issuance evidence - 2026-12-03 UTC.** The owner explicitly authorized agent-run creation
+and verification of the two roles in account `373130539423`. The agent verified the `devAdmin`
+identity and both role names were absent immediately before creation. Access Analyzer returned
+no findings on the materialized operator policy. The agent created `oac-execution` with the
+CloudFormation service trust and exact-preview-OAC read policy, and `oac-import-operator` with
+`devAdmin` trust and the reviewed policy. The operator's create, execute and PassRole grants expire
+at `2026-12-03T05:44:44Z`. Readback confirmed each role's path, exact trust and sole inline policy,
+no attached managed policies and no permissions boundary. These checks do not establish the effect
+of organization controls or prove the permissions needed for an actual import.
+
+The isolated AWS CLI 2.42.0 assumed the operator role using memory credential caching; the returned
+identity matched the expected account and role. The traced identity request showed no AWS-directory
+write attempts; this is not proof of all persistence paths or later sessions. The temporary config
+and trace were removed. No CloudFormation stack or change set was created. The roles remain in the
+account; an expired grant does not delete the operator role. Grant extension, import and deployment
+were not part of this authorization.
+
+**Preparation and review sequence, not authorization to execute.**
+
+1. Recheck the approved account and non-root administrator, the absent stack and role names, the
+   exact preview OAC and configuration, and whether the globally scoped OAC is already managed by
+   a stack in another Region. Preserve the current OAC inventory and reviewed template.
+2. When the deployed changes are explicitly authorized, create and inspect the service and operator roles with their reviewed
+   trust and policies. Confirm that the operator has no additional grants and that its memory-only
+   session has the expected assumed-role ARN. Confirm the service role has only the preview read.
+   An actual effective-permission review, including applicable organization controls, is required.
+3. When change-set creation is explicitly authorized, use the bootstrapless
+   synthesized template, named service role, `IMPORT` type and the exact mapping above. Use the
+   operator role, not the administrator, with a unique client token. Stop on an uncertain response;
+   inspect state before retrying. A failed request must not trigger automatic policy broadening.
+4. Inspect the returned change-set ID and complete description, role, original template, physical
+   ID mapping and stack events. Confirm exactly one import and no other changes before any
+   authorized execution. A change-set name alone does not prove its contents or ownership.
+5. After authorized execution, inspect terminal status, events, stack resource physical ID and
+   independently read OAC configuration. Review and authorize drift detection, then
+   record its actual outcome. Stop on mismatch or rollback uncertainty and use the recovery table.
+
+This is a plan with unresolved effective permissions and cross-Region ownership evidence, not a
+tested runbook or a claim that the candidate will work. AWS's
+[CloudFormation authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudformation.html)
+documents the change-set name condition and resource scopes.
+
+**Initial creator and service-role candidates.** A dedicated creator's only OAC grant can be the
+following action, which AWS's authorization reference requires on `*`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "cloudfront:CreateOriginAccessControl",
+    "Resource": "*",
+    "Condition": { "DateLessThan": { "aws:CurrentTime": "2030-01-01T00:00:00Z" } }
+  }]
+}
+```
+
+For the unexpired create-only policy alone, IAM simulation allowed creation and implicitly denied
+OAC get, update and delete on both the existing OAC and a synthetic preview ID. A separate
+synthetic expiry simulation allowed a request before the example expiry and implicitly denied it at
+expiry, afterward and with missing time context. IAM Access Analyzer returned no findings. The
+2030 timestamp is a synthetic test value, not an operational expiry; an administrator must set
+and validate a short real window. The conditional allow does not constrain configuration, name,
+number created, or permissions from other policies. An independent administrator must control
+issuance and revocation and review all effective permissions; a separate read-only reviewer can
+inspect the created resource after its exact ID is known. The creation response and account
+inventory must be reconciled if the response is uncertain; do not retry blindly.
+
+One concrete role candidate is path `/auctionpro/bidder-preview/`, name `oac-creator`, with the
+time-limited create-only policy as its sole identity policy and no managed policies. The candidate
+trust below allows the previously verified IAM user to assume it; an administrator must separately
+create and inspect the role, choose the real expiry, verify no other grants or boundary surprises,
+and restrict role administration. Trusting this user does not constrain its separate administrator
+session or protect against an administrator changing the role. Do not run the creation from the
+administrator profile when testing least privilege; verify the assumed role ARN first.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::373130539423:user/devAdmin" },
+    "Action": "sts:AssumeRole"
+  }]
+}
+```
+
+Access Analyzer returned no findings for this candidate trust; no role was created. The exact role
+name must be checked in IAM immediately before creation because IAM role names are account-wide,
+regardless of path. A role session and any resource-changing command require their own approved
+identity and operation and must follow the verified memory-only session procedure.
+
+The first proposed resource-changing slice is limited to creating this IAM role with a create-only
+grant expiring 30 minutes after issuance, then creating the one OAC whose request body appears
+above through a short-lived assumed-role session. Verify the role and policies, assumed identity,
+OAC ID and configuration; stop on mismatch or uncertainty. This creates account-wide IAM and
+CloudFront resources and consumes OAC quota, but does not create a distribution or publish a
+website. It does not import the OAC or approve later deployment. Role cleanup or extension and
+OAC deletion require review; do not automatically delete either on failure.
+
+**Staged creation evidence - 2026-12-03 UTC.** The owner explicitly authorized this slice. The
+agent verified the `devAdmin` identity in account `373130539423`, created the named creator role,
+and read back its trust and sole inline create grant, expiring `2026-12-03T05:17:35Z`; no managed
+policies were attached. An isolated AWS CLI 2.42.0 assumed the role with memory credential caching
+and session telemetry disabled. Its traced identity request showed no AWS-directory write attempts,
+but this is not proof of every possible persistence path. The verified assumed role created OAC
+`EW61BKQ768Z18`. An independent administrator read matched the request above, and the inventory
+still included the pre-existing OAC `E3MXXDOQIRABBK`. Both new resources remain in the account.
+This evidence does not establish import permissions or authorize import, deployment, grant extension
+or cleanup.
+
+Earlier read-only account checks found neither `AuctionProBidderPreviewOac` nor
+`AuctionProBidderPreview` in `ca-central-1`, no OAC named
+`auctionpro-bidder-preview-373130539423-ca-central-1`, and no IAM role named `oac-execution`.
+These point-in-time checks do not reserve names, establish ownership of other resources, or
+authorize creation. Recheck them and the approved caller identity immediately before any change.
+
+The candidate OAC import service role trusts only the CloudFormation service principal:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudformation.amazonaws.com" },
+    "Action": "sts:AssumeRole"
+  }]
+}
+```
+
+Access Analyzer reported no findings for this trust policy. It does not itself restrict which
+stack can use the role. A CloudFormation service role can be reused by an authorized stack
+operator without a fresh `iam:PassRole` grant, so constrain stack and change-set operations and
+inspect any existing association before use. The [CloudFormation extension trust example](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cross-service-confused-deputy-prevention.html)
+uses a different service principal and applies to registry extensions; it does not establish that
+the same source conditions are supplied for this stack service role. Do not assume those conditions
+work here. Trust validation and simulations do not prove the actual role's effective permissions.
 
 This is not an approved or tested import procedure. A create-only grant still authorizes creation of
 an OAC anywhere in the account; restrict its holder and time window and review account-wide impact.
@@ -552,10 +1317,9 @@ The required approval count is zero, so independent review is not enforced. A su
 does not demonstrate an attempted bypass is denied or that the environment rule is effective;
 review workflow and environment administrators and verify enforcement before OIDC trust.
 
-GitHub issue #3 was retrieved and remains open. Its acceptance criteria still call for estimated
-ongoing and per-run costs, which conflicts with the owner's subsequent version 0.6 decision to
-remove the cost-review requirement. The issue needs a narrowly scoped correction before its
-criteria can be used as the current delivery contract; it has not been changed or closed.
+GitHub issue #3 was retrieved and remains open. Its former cost-estimate acceptance criterion
+conflicted with the owner's subsequent version 0.6 decision. It was corrected to remove that
+requirement, and a readback confirmed the issue remains open with its other criteria intact.
 
 For the currently configured shared branch, prepare `integration` with **Selected branches and
 tags**, one **Branch** rule `main`, and no pull-request or tag rules. Review protection of `main`
@@ -578,8 +1342,8 @@ preserve a known-good artifact; confirm GitHub protections,
 publisher identity, scoped bootstrap and execution permissions, and operator-led synthetic HTTPS,
 origin-denial, route, concurrency and rollback checks. CloudFront is global and can incur charges.
 Provisioning and deployed verification require the separate account, region and profile approval
-described in `AGENTS.md`. GitHub issue #3 could not be retrieved during this local review, so its
-body and tracker evidence remain unreconciled.
+described in `AGENTS.md`. Issue #3 has since been retrieved and its superseded cost criterion
+corrected; it remains open, and implementation and verification evidence must still be recorded.
 
 **Recovery and evidence.** Preserve a known-good archive and its digest outside the mutable served
 objects. Roll back by republishing that archive through the same ordering, invalidation and smoke

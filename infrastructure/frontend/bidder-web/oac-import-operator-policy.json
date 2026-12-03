@@ -1,0 +1,75 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateReviewedImport",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": {
+        "ArnEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution"
+        },
+        "ForAllValues:StringEquals": {
+          "cloudformation:ImportResourceTypes": "AWS::CloudFront::OriginAccessControl"
+        },
+        "Null": {
+          "cloudformation:ImportResourceTypes": "false"
+        },
+        "StringEquals": {
+          "cloudformation:ChangeSetName": "preview-oac-import-20261203"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "REPLACE_WITH_UTC_EXPIRY"
+        }
+      }
+    },
+    {
+      "Sid": "ExecuteReviewedImport",
+      "Effect": "Allow",
+      "Action": "cloudformation:ExecuteChangeSet",
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*",
+      "Condition": {
+        "StringEquals": {
+          "cloudformation:ChangeSetName": "preview-oac-import-20261203"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "REPLACE_WITH_UTC_EXPIRY"
+        }
+      }
+    },
+    {
+      "Sid": "PassExecutionRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::373130539423:role/auctionpro/bidder-preview/oac-execution",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        },
+        "DateLessThan": {
+          "aws:CurrentTime": "REPLACE_WITH_UTC_EXPIRY"
+        }
+      }
+    },
+    {
+      "Sid": "InspectStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResource",
+        "cloudformation:ListStackResources",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": "arn:aws:cloudformation:ca-central-1:373130539423:stack/AuctionProBidderPreviewOac/*"
+    },
+    {
+      "Sid": "ReadPreviewOac",
+      "Effect": "Allow",
+      "Action": "cloudfront:GetOriginAccessControl",
+      "Resource": "arn:aws:cloudfront::373130539423:origin-access-control/EW61BKQ768Z18"
+    }
+  ]
+}

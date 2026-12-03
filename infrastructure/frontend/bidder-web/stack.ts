@@ -1,10 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { CfnOutput, CfnParameter, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import { BootstraplessSynthesizer, CfnOutput, CfnParameter, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
+
+export class OriginAccessControlStack extends Stack {
+  constructor(scope: Construct, id: string, props: StackProps) {
+    super(scope, id, { ...props, analyticsReporting: false, synthesizer: new BootstraplessSynthesizer() });
+    const oac = new cloudfront.CfnOriginAccessControl(this, 'OriginAccessControl', {
+      originAccessControlConfig: {
+        name: `auctionpro-bidder-preview-${this.account}-${this.region}`,
+        originAccessControlOriginType: 's3',
+        signingBehavior: 'always',
+        signingProtocol: 'sigv4',
+      },
+    });
+    oac.applyRemovalPolicy(RemovalPolicy.RETAIN);
+  }
+}
 
 export class FrontendStack extends Stack {
   constructor(scope: Construct, id: string, props: StackProps) {
@@ -19,7 +34,15 @@ export class FrontendStack extends Stack {
     const router = new cloudfront.Function(this, 'Router', {
       code: cloudfront.FunctionCode.fromInline(readFileSync(new URL('./routing.js', import.meta.url), 'utf8')),
     });
-    const origin = origins.S3BucketOrigin.withOriginAccessControl(bucket);
+    const originAccessControlId = new CfnParameter(this, 'OriginAccessControlId', {
+      type: 'String',
+      description: 'ID of the separately managed preview origin access control',
+      allowedPattern: '^[A-Z0-9]+$',
+    });
+    const originAccessControl = cloudfront.S3OriginAccessControl.fromOriginAccessControlId(
+      this, 'OriginAccessControl', originAccessControlId.valueAsString,
+    );
+    const origin = origins.S3BucketOrigin.withOriginAccessControl(bucket, { originAccessControl });
     const distribution = new cloudfront.Distribution(this, 'PreviewDistribution', {
       defaultBehavior: {
         origin,
