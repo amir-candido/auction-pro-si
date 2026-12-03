@@ -483,3 +483,19 @@ publisher dependencies require a staged design and import/rollback review. Next 
 and the exact import requirements before choosing stack boundaries or preparing AWS changes.
 Human publisher and GitHub OIDC effective permissions remain separate review gates. No AWS calls or
 resources were changed during this review.
+
+The proposal now maps a candidate single-stack sequence: establish the private bucket and LIVE
+router, independently create the distribution, import it using an exact-ID service grant, then add
+the distribution-scoped bucket policy and bounded publisher in a separate update. Local synthesis
+identified the current dependencies and confirmed the distribution lacks the `DeletionPolicy`
+required for import. This sequence is untested and requires reviewed permissions, staged templates,
+failure recovery and bootstrap containment. Next examine handler permissions and a local staged
+template seam before selecting an implementation. No AWS commands or resources were changed.
+
+A local temporary template projection showed that the baseline's three resource definitions can
+remain structurally unchanged while adding only a retained distribution with no outputs. This does
+not establish CloudFormation acceptance, stable CDK stage generation or safe permissions; the
+intermediate also introduces an unverified new parameter. The proposal now provides user-operated,
+read-only identity and regional resource-schema commands to inventory distribution and function
+handler permissions. Next review their output and design stable staged synthesis before any AWS
+change. No deployed AWS commands were run during this experiment.

@@ -402,6 +402,101 @@ verified. Review the human publisher separately from GitHub OIDC, including all 
 resource and organization policies, and test denial against the existing distribution. The OIDC
 provider, environment enforcement and protected workflow path are still deployment gates. This
 review adds no IAM grants and does not establish effective permissions or authorize AWS changes.
+
+**Candidate staged hosting sequence, 2026-12-03.** Local synthesis into an isolated temporary
+assembly showed `PreviewOrigin4173ED6B`, `PreviewOriginPolicy9A218AD9`, `Router16807C72`,
+`PreviewDistributionF5EEDAB8`, `PublisherF0355618` and `PublisherDefaultPolicy113227AA`.
+The bucket is retained on deletion and replacement. The function is named
+`ca-central-1AuctionProBidderPreviewRouter932A6011` in this synthesis and has `AutoPublish: true`;
+the distribution references its ARN, the bucket regional domain and the supplied OAC ID. The
+bucket policy and publisher policy refer to the distribution ID. The distribution has no
+`DeletionPolicy`, which [manual import requires](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html).
+The template also has CDK metadata, bootstrap parameters and outputs. These observations are tied
+to this synthesis; do not assume the logical IDs or generated function name survive code changes.
+
+One candidate for further review keeps ownership in one hosting stack and uses separate changes:
+
+1. Prepare a baseline template containing the retained private bucket, its TLS-deny policy, and
+   the router. The bucket stays empty, public access remains blocked, and publishing stays disabled.
+   Create the function under a reviewed exact name and verify its code, configuration and LIVE
+   version; [CloudFront requires LIVE](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-function.html)
+   for distribution association. Review the bucket and function lifecycle permissions, fixed-name
+   collision handling, baseline stack service role and cleanup before any creation.
+2. Independently create the distribution using the verified bucket domain, LIVE function ARN,
+   imported OAC ID and reviewed configuration. A separate short-lived creator would need
+   account-wide creation authority; it can create other distributions while active. Restrict the
+   principal, session and duration, review billable exposure, and independently read back the exact
+   ID and configuration. A failed or uncertain response requires inventory and investigation, not
+   a blind retry. No bucket grant or objects are needed to create the distribution; the precise
+   deployed behavior must be verified. Do not infer private origin protection from an empty bucket.
+3. An independent administrator grants the stack service role reviewed lifecycle access to that
+   exact distribution ID, with denial checks for the existing distribution. After checking global
+   ownership across enabled Regions, prepare an import change set adding only the matching
+   distribution with an explicit, reviewed `DeletionPolicy`. Preserve existing resource properties
+   and outputs; introduce no other resource or property change. Obtain the import identifier from
+   the actual template summary and check provider permissions, tag behavior and configuration.
+   Inspect the change set before execution. Import failure or uncertain ownership is a stop for
+   investigation; it does not authorize deleting or recreating the distribution. Compare the actual
+   configuration and run drift detection before a further stack update.
+4. In a separate reviewed update, add the exact distribution-scoped CloudFront read grant to the
+   bucket policy and add the bounded publisher role and policy. The OIDC provider, role trust,
+   environment enforcement and human publisher path need independent review. Keep the publisher
+   boundary explicitly deny-all until exact targets and effective access have been verified. Publish
+   only after the full delivery and operator verification gate is met.
+
+This is an untested dependency map, not a runbook or permission grant. The baseline must be
+representable without inadvertently adding outputs or metadata during import, and its stack service
+role and template must be protected from unauthorized updates throughout. Compare actual service
+handler schema and IAM conditions, including `CreateDistribution`, tagged creation, reads, rollback,
+function lifecycle and deletion. Confirm whether the current CDK application can produce each
+stage without a logical-ID change; otherwise design a controlled seam before implementation. The
+single-stack sequence still requires a scoped deployer or bootstrap alternative and does not establish
+the security of the existing default bootstrap. Review retention, costs and cleanup for every partial
+state, and repeat the sequence for replacements. No AWS resources or roles were changed in this review.
+
+**Local import-template experiment.** A temporary, non-deployable projection of the synthesized
+template retained only the bucket, its TLS-deny statement and the router as the baseline. An
+intermediate template added the existing distribution definition with `DeletionPolicy: Retain` and
+its OAC parameter. A local structural comparison confirmed that the three baseline resource
+definitions were unchanged and that the distribution was the sole added resource; both projected
+templates omitted outputs. This establishes only that the current synthesized JSON can be shaped
+that way, not that CDK can generate the stages safely or that CloudFormation will accept them.
+In particular, the intermediate adds a parameter, and its acceptance during import is unverified.
+It also does not account for stack tags, actual properties or provider behavior. The projections
+were written only to a temporary directory and are not deployment artifacts.
+
+The production seam must generate and compare whole templates, not just resource counts: preserve
+the baseline's parameters, metadata, rules, outputs, resource properties, logical IDs and stack
+settings as required by the actual import operation. It must also preserve the exact TLS-deny
+statement when the CloudFront allow is added later. Decide how to expose the OAC parameter in the
+baseline before import, and whether a stable bootstrapless synthesis is appropriate, before making
+any CDK change. The previously observed output rejection makes a real change-set inspection essential.
+The candidate `Retain` prevents automatic distribution deletion on stack removal; any eventual
+cleanup or replacement needs its own explicitly reviewed process and must account for continued
+charges. It does not itself limit IAM permissions.
+
+The prior regional schema review recorded that distribution and function handlers have additional
+tagging and lifecycle declarations, but did not retain a full per-handler inventory in this document.
+Do not treat the initial action table as a verified minimum or infer that all declared actions are
+required. A fresh read of the regional type schemas, the chosen templates and the CloudFront
+authorization reference is needed to build and validate a candidate policy. The account's existing
+distribution must be excluded from mutation and tagging grants. No deployed AWS read or write was
+performed for this experiment.
+
+For the next user-operated, read-only review, after confirming the approved `devAdmin` identity in
+account `373130539423`, retrieve only identifiers and handler permission declarations for the two
+regional resource types. These queries inspect the public resource-type schemas and do not create or
+modify resources. They do not establish effective permissions, actual calls or least privilege:
+
+```sh
+aws sts get-caller-identity --profile devAdmin --region ca-central-1 --output json --no-cli-pager
+aws cloudformation describe-type --type RESOURCE --type-name AWS::CloudFront::Distribution --profile devAdmin --region ca-central-1 --query Schema --output text --no-cli-pager | python3 -c 'import json, sys; s = json.load(sys.stdin); print(json.dumps({"typeName": s.get("typeName"), "primaryIdentifier": s.get("primaryIdentifier"), "handlers": {k: v.get("permissions") for k, v in s.get("handlers", {}).items()}}, indent=2))'
+aws cloudformation describe-type --type RESOURCE --type-name AWS::CloudFront::Function --profile devAdmin --region ca-central-1 --query Schema --output text --no-cli-pager | python3 -c 'import json, sys; s = json.load(sys.stdin); print(json.dumps({"typeName": s.get("typeName"), "primaryIdentifier": s.get("primaryIdentifier"), "handlers": {k: v.get("permissions") for k, v in s.get("handlers", {}).items()}}, indent=2))'
+```
+
+Compare the identity with the approved account and non-root user before running the schema reads.
+If a read fails or returns no handler information, retain the exact safe error and stop policy
+construction; do not broaden access or interpret an empty result as no permissions required.
 The OAC ID is assigned on creation. Before approving an execution policy, demonstrate how creation,
 reads, updates, rollback and replacement remain confined to the preview OAC without granting
 access to the existing OAC or unrelated resources. A staged, independently administered exact-ID
