@@ -4,6 +4,11 @@ AuctionPro is a timed-auction application: one provider-operated installation an
 
 Preserve existing uncommitted work.
 
+## Communication
+
+Use concise, direct, affirmative wording. State the current situation or action positively when
+possible, and use negative phrasing only when it communicates a material limitation or distinction.
+
 ## Golden rules
 
 1. Work one bounded vertical slice at a time within the requested task and approved scope.

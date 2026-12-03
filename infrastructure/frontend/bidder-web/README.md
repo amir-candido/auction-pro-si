@@ -1,0 +1,37 @@
+# Bidder preview hosting foundation
+
+This local CDK foundation synthesizes a CloudFront distribution, navigation function and private
+S3 origin in `ca-central-1`. It does not upload a preview or authorize a deployment. CloudFront
+does not cache the entry and marker; the separate `assets/*` behavior permits immutable caching.
+
+From the repository root, run:
+
+```sh
+npm ci
+npm run test:frontend-infra
+npm run typecheck:frontend-infra
+npm run synth:frontend-infra
+```
+
+Synthesis needs no AWS credentials. The template retains the origin bucket on stack deletion or
+replacement; preserve required evidence and deliberately handle retained objects during teardown.
+Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
+[delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
+
+CI packages the bidder build only after checks pass. `preview.tar.gz` contains the build and a
+commit marker in the entry HTML; the separate `manifest.json` records the commit, the archive's
+SHA-256 and the entry HTML's SHA-256. The archive digest is outside the archive to avoid a
+self-reference. This checksum detects changes but does not authenticate the archive or manifest;
+retrieve both from the trusted successful CI run. CI retains them for 30 days: preserve a known-good
+copy elsewhere before expiry if rollback may be needed.
+
+`deploy.mjs` is an **unreviewed local draft**, not an approved deployment workflow. It has not been
+tested against AWS. Its intended order is assets, entry, marker, invalidation, wait, and content
+verification. Conditional asset writes protect existing filenames; a matching existing object can be
+reused. A failed publication can leave a partially updated preview and must be treated as failed.
+The synthesized publisher role trusts the `integration` GitHub environment of
+`amir-candido/auction-pro-si`, limits object access to the preview, and limits CloudFront actions
+to its distribution. It assumes the account already has the GitHub OIDC provider. GitHub
+environment branch restrictions and protection must be configured and reviewed: the AWS OIDC
+environment subject alone does not restrict branches. Deployment serialization, bootstrap
+permissions, actual smoke checks and rollback remain to be completed and reviewed before use.

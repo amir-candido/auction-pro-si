@@ -194,9 +194,13 @@ fetch fresh entry and marker, verify expected identity, and check representative
 The manifest definition must avoid a self-referential digest and be specified in the implementation
 issue. Retention period and precise version-to-entry binding remain review items.
 
-The local foundation initially disables CloudFront caching for all objects. The artifact-delivery
-slice must implement and verify the agreed asset and entry-point caching behavior before deployment;
-this foundation alone does not satisfy the delivery contract.
+The local foundation uses a separate cache behavior for `assets/*` and disables caching for the
+entry and marker. The local draft packages the archive with a commit marker in the entry HTML;
+its external manifest includes SHA-256 hashes of the archive and entry, avoiding self-reference.
+CI retains artifacts for 30 days, so a known-good copy must be preserved separately before expiry
+when needed for rollback. Digest checks do not authenticate a manifest or its origin. The draft
+publisher and its scoped permissions, serialization and deployed behavior remain to be reviewed
+and verified before deployment; local tests alone do not satisfy the delivery contract.
 
 **Identity and infrastructure.** The proposed CDK stack creates the private S3 origin, public
 CloudFront distribution with OAC and default HTTPS certificate, and routing function. Block public

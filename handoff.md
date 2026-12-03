@@ -100,6 +100,22 @@ large-chunk warning. Routing and stack tests initially failed before implementat
 test also exposed an assertion expecting a literal account rather than the synthesized account
 pseudo-parameter, which was corrected. CI has been updated locally but has not run remotely.
 
+Artifact delivery is in progress. Local work adds a build archive with commit and SHA-256 identity,
+a synthetic-preview notice, separate asset caching, CI artifact retention, and a draft operator
+publisher with local ordering and failure tests. The synthesized GitHub OIDC role scopes access
+to the preview and trusts the repository's `integration` environment; provider existence and GitHub
+environment protections are unverified. The publisher is not approved or verified against
+AWS. Next review GitHub OIDC publisher permissions and add deployment serialization,
+extend the actual adapter and rollback failure tests, then reconcile the
+operator-led deployment gate. Do not present this slice as complete or deploy the draft.
+Bidder infrastructure now lives in `infrastructure/frontend/bidder-web`; add a separate staff
+folder when its hosting work begins.
+
+Local artifact-delivery checks on 2026-12-02: the infrastructure tests cover archive/entry identity,
+tampering, publication ordering, a failed upload and retry, stale entry, asset verification, policy
+scope and caching. A fake-AWS test exercises target checks, a full publish, retry and an immutable
+asset conflict; it is not deployed evidence. The actual bidder build and sample catalogue test pass.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

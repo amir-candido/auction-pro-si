@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { FrontendStack } from '../stack.ts';
+
+test('preview serves through CloudFront with a private distribution-scoped S3 origin', () => {
+  const stack = new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } });
+  const template = Template.fromStack(stack);
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const distributionId = Object.keys(distributions)[0];
+  template.hasResourceProperties('AWS::S3::Bucket', {
+    PublicAccessBlockConfiguration: {
+      BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true
+    }
+  });
+  template.hasResourceProperties('AWS::S3::BucketPolicy', {
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+      Action: 's3:GetObject', Effect: 'Allow', Principal: { Service: 'cloudfront.amazonaws.com' },
+      Condition: { StringEquals: { 'AWS:SourceArn': { 'Fn::Join': ['', [
+        'arn:', { Ref: 'AWS::Partition' }, ':cloudfront::', { Ref: 'AWS::AccountId' }, ':distribution/', { Ref: distributionId }
+      ]] } } }
+    })]) }
+  });
+  template.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: Match.objectLike({
+    Enabled: true, ViewerCertificate: { CloudFrontDefaultCertificate: true },
+    DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https', FunctionAssociations: Match.arrayWith([Match.objectLike({ EventType: 'viewer-request' })]) }),
+    Origins: Match.arrayWith([Match.objectLike({ OriginAccessControlId: Match.anyValue() })])
+  }) });
+  const buckets = template.findResources('AWS::S3::Bucket');
+  const bucket = Object.values(buckets)[0] as { DeletionPolicy: string; UpdateReplacePolicy: string };
+  assert.equal(bucket.DeletionPolicy, 'Retain');
+  assert.equal(bucket.UpdateReplacePolicy, 'Retain');
+});
+
+test('hashed assets have a separate cache behavior while the entry remains uncached', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: Match.objectLike({
+    DefaultCacheBehavior: Match.objectLike({ CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad' }),
+    CacheBehaviors: Match.arrayWith([Match.objectLike({ PathPattern: 'assets/*', CachePolicyId: '658327ea-f89d-4fab-a63d-7e88639e58f6' })])
+  }) });
+});
+
+test('publisher role trusts only the integration environment and its preview resources', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasResourceProperties('AWS::IAM::Role', { AssumeRolePolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+    Action: 'sts:AssumeRoleWithWebIdentity',
+    Condition: { StringEquals: {
+      'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+      'token.actions.githubusercontent.com:sub': 'repo:amir-candido/auction-pro-si:environment:integration'
+    } }
+  })]) } });
+  template.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Statement: Match.arrayWith([
+    Match.objectLike({ Action: ['s3:GetObject', 's3:PutObject'], Resource: Match.arrayWith([Match.objectLike({ 'Fn::Join': Match.anyValue() })]) }),
+    Match.objectLike({ Action: ['cloudfront:GetDistribution', 'cloudfront:CreateInvalidation', 'cloudfront:GetInvalidation'], Resource: Match.anyValue() })
+  ]) } });
+  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as Array<{ Properties: { PolicyDocument: { Statement: Array<{ Action: string[]; Resource: unknown }> } } }>;
+  const statements = policies.flatMap(policy => policy.Properties.PolicyDocument.Statement);
+  const s3 = statements.find(statement => statement.Action.includes('s3:PutObject'))!;
+  const s3Resources = JSON.stringify(s3.Resource);
+  assert.match(s3Resources, /assets\/\*/);
+  assert.match(s3Resources, /index\.html/);
+  assert.match(s3Resources, /version\.json/);
+  assert.doesNotMatch(s3Resources, /\"Resource\":\"\*\"/);
+  assert.equal((s3.Resource as unknown[]).length, 3);
+  const cloudfront = statements.find(statement => statement.Action.includes('cloudfront:CreateInvalidation'))!;
+  assert.notEqual(cloudfront.Resource, '*');
+});
