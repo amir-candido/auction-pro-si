@@ -621,3 +621,24 @@ initial deployment. `npm run test:frontend-infra` passed 20 tests with the exist
 unused-OAC-parameter warning, and `npm run typecheck:frontend-infra` passed. This is a local template
 comparison, not a live drift check, change set or effective-permissions test. The OIDC provider,
 independent boundary and workflow controls remain to be reviewed before enabling a publisher.
+
+Read-only GitHub checks confirmed `integration` has a single selected `main` branch rule and no
+reviewer rule; `main` requires a PR and the preview check, applies to admins and blocks force
+pushes/deletion, but requires zero approving reviews and does not require the check to be current
+with the base branch. The only returned collaborator is the owner/admin. Actions defaults to a
+read-only token; all actions are allowed and SHA pinning is not required repository-wide. The
+proposal records artifact-provenance and privileged-workflow controls, with GitHub documentation
+sources. These reads do not verify enforcement; no settings changed. Whether independent approval
+is required remains an owner decision. Next prepare a concrete trusted-artifact workflow and verify
+its controls locally; the OIDC provider, boundary and deployed permissions remain unverified.
+
+The publisher's temporary-environment mode now requires an independently supplied expected revision
+and rejects a mismatched artifact before AWS calls. The existing fake-AWS test covers the mismatch,
+missing credentials, wrong role and successful synthetic publication. The first red run showed the
+new expected-revision invocation was unsupported; after implementation all 20 frontend
+infrastructure tests, the infrastructure type-check and `git diff --check` passed, with the existing
+unused OAC parameter warning. Read-only GitHub inspection found that the latest successful main
+push run `46545924441` has no retained artifact; no real artifact transfer was verified. The
+proposal describes a candidate same-run build/deploy design and rerun concerns. A revision check
+alone does not establish artifact provenance. No workflow or deployed resource changed. Next
+implement and verify trusted same-run artifact selection and rerun behavior before any automation.

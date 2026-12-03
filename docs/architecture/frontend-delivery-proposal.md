@@ -294,11 +294,49 @@ The candidate GitHub credential path uses the AWS-maintained
 session and expose temporary credentials to a dedicated deployment job. That job would require
 `id-token: write`, the protected `integration` environment, a reviewed exact role and allowed
 account, and an action pinned to a reviewed immutable revision. It would invoke the publisher's
-`--environment EXPECTED_ROLE_NAME` mode. The publisher checks the returned STS account and assumed
-role name, which establishes the caller identity but does not independently prove how it assumed
+`--environment EXPECTED_ROLE_NAME EXPECTED_REVISION` mode. The publisher checks the artifact
+revision before AWS calls and checks the returned STS account and assumed role name, which
+establishes the caller identity but does not independently prove how it assumed
 the role. Do not write credentials to an AWS profile or print them. Artifact provenance, job
 trigger, environment enforcement, action version and actual effective permissions must be reviewed
 and tested before this candidate becomes a deployment workflow.
+
+#### GitHub workflow control review - 2026-12-03
+
+Read-only GitHub API checks found the public repository's default branch is `main`. The
+`integration` environment has selected deployment branches and one branch rule, `main`; its
+returned protection rules contain no reviewer rule. Branch protection requires a pull request and
+the `Build and check previews` status, applies to administrators, and disallows force pushes and
+deletion. It requires zero approving reviews and the status check is not strict about being current
+with the base branch. No additional active branch rules were returned. The sole collaborator
+returned was the repository owner with admin access. GitHub Actions defaults to a read-only token,
+does not allow Actions to approve pull requests, and currently permits all actions without a
+repository-wide requirement to pin them to commit SHAs. These are point-in-time configuration
+reads; they do not demonstrate enforcement or restrict what an administrator can change.
+
+The candidate deployment job must be reviewed as privileged code. Grant `id-token: write` only to
+that job, use `integration`, pin the AWS credential action to a reviewed full commit SHA, and do not
+execute pull-request code or trust a pull-request artifact. Tie the deployed artifact to the
+successful trusted build's repository, workflow, run, source branch and revision; verify its archive
+digest and entry binding, and retain the original artifact. A digest from the same artifact does not
+independently prove provenance. GitHub's environment branch rules evaluate the deployment run's
+`GITHUB_REF`; they alone do not establish the source or trustworthiness of a downloaded artifact.
+Review trigger semantics and any `workflow_run` artifact source before enabling the workflow. See
+[GitHub environment rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+and [GitHub secure workflow guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+No GitHub settings were changed in this review. Whether independent approval is required remains
+an owner decision; environment enforcement, artifact provenance and action pinning still need a
+concrete implementation and verification.
+
+One candidate avoids a separate `workflow_run` trigger: a deployment job in the same `main` push
+run depends on the successful build job and retrieves that run's artifact by its exact run ID and
+attempt. It supplies the push revision independently as `EXPECTED_REVISION`. The job must verify the
+retrieved artifact belongs to the intended run and attempt, and must prevent untrusted pull-request
+code or artifacts from reaching the privileged job. A rerun can change the attempt, so artifact
+selection and missing-artifact handling require explicit tests. The current `Preview CI` run
+`46545924441` is a successful main push but its artifact listing was empty on 2026-12-03; it cannot
+serve as evidence for a live artifact transfer. This is a candidate, not an enabled workflow. The
+publisher's revision check catches a mismatch but cannot authenticate the artifact or workflow.
 
 #### Operator-to-publisher template comparison - 2026-12-03
 

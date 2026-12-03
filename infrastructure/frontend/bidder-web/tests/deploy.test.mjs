@@ -53,10 +53,12 @@ else { console.error('unexpected AWS call', args); process.exit(1); }
   await mkdir(join(store, 'control'), { recursive: true });
   // Environment credentials must resolve to the explicitly expected assumed role
   // before the publisher changes any object.
-  const oidcArgs = [...args.slice(0, -1), '--environment', 'preview-publisher'];
+  const oidcArgs = [...args.slice(0, -1), '--environment', 'preview-publisher', 'a'.repeat(40)];
   const missingCredentials = { ...env, AWS_ACCESS_KEY_ID: '', AWS_SECRET_ACCESS_KEY: '', AWS_SESSION_TOKEN: '' };
   await assert.rejects(run(process.execPath, oidcArgs, { env: missingCredentials }), /environment credentials/i);
   const oidcEnv = { ...env, AWS_ACCESS_KEY_ID: 'synthetic', AWS_SECRET_ACCESS_KEY: 'synthetic', AWS_SESSION_TOKEN: 'synthetic' };
+  await assert.rejects(run(process.execPath, [...oidcArgs.slice(0, -1), 'b'.repeat(40)], { env: oidcEnv }), /expected revision/i);
+  await assert.rejects(readFile(join(store, 'calls')), { code: 'ENOENT' });
   await assert.rejects(run(process.execPath, oidcArgs, { env: oidcEnv }), /expected assumed role/i);
   await assert.rejects(readFile(join(store, 'index.html')), { code: 'ENOENT' });
   await run(process.execPath, oidcArgs, { env: { ...oidcEnv, REQUIRE_ENV_CREDENTIALS: '1', FAKE_IDENTITY: 'arn:aws:sts::123456789012:assumed-role/preview-publisher/test-session' } });

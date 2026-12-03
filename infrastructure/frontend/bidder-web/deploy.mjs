@@ -10,12 +10,12 @@ import { publish } from './publication.mjs';
 // the remaining review and deployed-verification work. Running this script makes AWS
 // changes; local fake-AWS tests do not establish that it is ready for deployment.
 const run = promisify(execFile);
-const [artifactDir, bucket, distribution, origin, account, profile, expectedRole, ...extra] = process.argv.slice(2);
+const [artifactDir, bucket, distribution, origin, account, profile, expectedRole, expectedRevision, ...extra] = process.argv.slice(2);
 const environmentCredentials = profile === '--environment';
 // Require explicit target details and a named profile so the operator can review
 // the intended account and resources before invoking the publisher.
-if (!artifactDir || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket ?? '') || !/^E[A-Z0-9]+$/.test(distribution ?? '') || !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(origin ?? '') || !/^\d{12}$/.test(account ?? '') || !profile || profile === 'default' || extra.length || (environmentCredentials ? !/^[\w+=,.@-]{1,64}$/.test(expectedRole ?? '') : expectedRole !== undefined || profile.startsWith('-'))) {
-  throw new Error('Usage: node deploy.mjs ARTIFACT_DIR BUCKET DISTRIBUTION_ID https://HOST.cloudfront.net ACCOUNT_ID NON_DEFAULT_PROFILE | --environment EXPECTED_ROLE_NAME');
+if (!artifactDir || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket ?? '') || !/^E[A-Z0-9]+$/.test(distribution ?? '') || !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(origin ?? '') || !/^\d{12}$/.test(account ?? '') || !profile || profile === 'default' || extra.length || (environmentCredentials ? !/^[\w+=,.@-]{1,64}$/.test(expectedRole ?? '') || !/^[a-f0-9]{40}$/.test(expectedRevision ?? '') : expectedRole !== undefined || expectedRevision !== undefined || profile.startsWith('-'))) {
+  throw new Error('Usage: node deploy.mjs ARTIFACT_DIR BUCKET DISTRIBUTION_ID https://HOST.cloudfront.net ACCOUNT_ID NON_DEFAULT_PROFILE | --environment EXPECTED_ROLE_NAME EXPECTED_REVISION');
 }
 if (environmentCredentials && !['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'].every(key => process.env[key])) throw new Error('Temporary environment credentials are required');
 const aws = async (...args) => (await run('aws', [...args, ...(environmentCredentials ? [] : ['--profile', profile]), '--region', 'ca-central-1'], { maxBuffer: 5_000_000 })).stdout;
@@ -26,6 +26,7 @@ const archive = join(dir, 'preview.tar.gz');
 // Validate the manifest shape and archive digest before making AWS calls. This
 // detects an altered archive; it does not authenticate the manifest or its source.
 if (manifest.version !== 1 || !/^[a-f0-9]{40}$/.test(manifest.commit) || !/^[a-f0-9]{64}$/.test(manifest.sha256) || !/^[a-f0-9]{64}$/.test(manifest.entrySha256) || hash(await readFile(archive)) !== manifest.sha256) throw new Error('Invalid artifact manifest or archive digest');
+if (environmentCredentials && manifest.commit !== expectedRevision) throw new Error('Artifact does not match the expected revision');
 // Confirm the caller is a non-root identity in the account supplied by the operator.
 const identity = JSON.parse(await aws('sts', 'get-caller-identity', '--output', 'json'));
 if (identity.Account !== account || identity.Arn.endsWith(':root')) throw new Error('AWS identity does not match the approved non-root account');

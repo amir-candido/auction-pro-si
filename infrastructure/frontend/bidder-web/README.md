@@ -67,10 +67,12 @@ to its distribution. It assumes the account already has the GitHub OIDC provider
 environment restrictions and branch protection were configured and read back, but their enforcement
 and workflow administration still need review: the AWS OIDC environment subject alone does not restrict
 branches. No workflow currently assumes this role. The draft script accepts a named non-default
-AWS CLI profile for operators, or `--environment EXPECTED_ROLE_NAME` for temporary environment
-credentials. The latter requires a session token and rejects an STS caller outside the named
-assumed role and target account before any writes. It does not prove GitHub OIDC provenance or
-effective permissions; those remain to be verified before enabling automated delivery.
+AWS CLI profile for operators, or `--environment EXPECTED_ROLE_NAME EXPECTED_REVISION` for temporary
+environment credentials. The latter requires a session token, checks the artifact revision before
+AWS calls, and rejects an STS caller outside the named assumed role and target account before any
+writes. The caller must obtain the expected revision from a trusted workflow context; matching a
+manifest does not itself prove artifact provenance or effective permissions. Those remain to be
+verified before enabling automated delivery.
 The stack requires the ARN of a separately administered publisher permissions boundary. The
 parameter's format check and local synthesis do not verify its contents, account or ownership.
 The proposed deny-all-first creation and subsequent exact-resource policy review are documented
