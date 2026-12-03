@@ -10,6 +10,10 @@ Issue #5 is closed as not planned at the owner's request; its deferred criteria 
 authorize release, teardown, broader permissions or a change to the CI/CD direction for client
 deployments. The browser visual check remains unverified.
 
+The owner will decide when to revisit artifact preservation, the recovery or forward-fix rehearsal,
+scoped-permission and teardown verification, and the browser visual check. Do not raise these items
+in future project discussions unless the owner brings them up.
+
 The next independent open issue is #4, a bounded design review of bid replay authorization and
 closing-worker selection. It does not authorize implementation of the bid engine. Await the owner's
 choice of next work; the earlier instruction not to build the API or database remains in force.
