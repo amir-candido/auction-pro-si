@@ -22,7 +22,7 @@ export class OriginAccessControlStack extends Stack {
 }
 
 export class FrontendStack extends Stack {
-  constructor(scope: Construct, id: string, props: StackProps, stage?: 'baseline' | 'import') {
+  constructor(scope: Construct, id: string, props: StackProps, stage?: 'baseline' | 'import' | 'ready' | 'operator') {
     super(scope, id, stage ? { ...props, analyticsReporting: false, synthesizer: new BootstraplessSynthesizer() } : props);
 
     const bucket = new s3.Bucket(this, 'PreviewOrigin', {
@@ -64,8 +64,12 @@ export class FrontendStack extends Stack {
     });
     const cfnDistribution = distribution.node.defaultChild as cloudfront.CfnDistribution;
     cfnDistribution.addPropertyOverride('DistributionConfig.ViewerCertificate.CloudFrontDefaultCertificate', true);
-    if (stage === 'import') {
-      cfnDistribution.applyRemovalPolicy(RemovalPolicy.RETAIN);
+    if (stage) cfnDistribution.applyRemovalPolicy(RemovalPolicy.RETAIN);
+    if (stage === 'import') return;
+    if (stage === 'operator') {
+      new CfnOutput(this, 'PreviewUrl', { value: `https://${distribution.distributionDomainName}` });
+      new CfnOutput(this, 'PreviewBucket', { value: bucket.bucketName });
+      new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
       return;
     }
     const publisherBoundary = new CfnParameter(this, 'PublisherBoundaryArn', {

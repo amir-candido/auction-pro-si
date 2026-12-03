@@ -517,3 +517,48 @@ full template against its pre-change synthesis passed. These modes use bootstrap
 the later transition to the normal template, IAM policies, import acceptance and deployed behavior
 remain unverified. Next review that transition and the scoped baseline and import policies. No AWS
 operation was run.
+
+The staging seam now includes a local `ready` mode for the subsequent bucket grant and bounded
+publisher. A regression test initially failed because this stage dropped distribution retention;
+it now confirms the distribution, bucket and function remain unchanged, the TLS deny and
+distribution-scoped grant are present, and the publisher has its boundary. All 18 infrastructure
+tests and the type-check passed. The local baseline still warns about an unused OAC parameter.
+Next review the precise staged policy and actual change-set requirements; the GitHub provider,
+publisher boundary, effective permissions and deployed behavior remain unverified. No AWS operation
+was run.
+
+The staged permission review now separates baseline, independent distribution creation, import,
+ready update and later publishing. It records that exact bucket scoping does not constrain the
+contents of a replacement bucket policy or prevent changing/removing the public-access block, and
+that wildcard CloudFront function creation can create other functions. The proposal identifies
+template and operator controls, rollback and effective-permission checks; it is not an attachable
+policy. Next develop a concrete narrowly scoped baseline service-role candidate and review its
+rollback and function-creation containment. No AWS operation was run.
+
+The owner requested a practical path to deployment. A local operator-only template now creates the
+private origin, router and new distribution using the imported OAC, without a bootstrap or GitHub
+publisher role. It uses the operator's CloudFormation credentials, which may have broader access
+than the proposed resources; inspect the new-stack change set and protect the existing distribution.
+The bucket and distribution are retained, so failed deployment and later teardown require deliberate
+cleanup and the distribution can incur charges. The 19 infrastructure tests, infrastructure
+type-check, bidder build and sample test passed. The local synthesized template is
+`/tmp/auctionpro-operator-preview/AuctionProBidderPreview.template.json` (SHA-256
+`361faeb5bd1a863c79c553a28cc971a57994c9a347b2863280a8654e34755b33`); the synthetic artifact is
+in `/tmp/auctionpro-operator-artifact` and records source revision
+`b6e9eac706477d90661a520d3bb979d4efd07109`. Temporary files may be removed by the system. Next the
+owner can create and inspect a new-stack change set, then execute and publish after review. The
+operator publisher, HTTPS/origin verification, rollback and automated workflow remain outstanding.
+
+The owner created CloudFormation change set `operator-preview-20261203` for new stack
+`AuctionProBidderPreview`, ID `77101187-0d62-4d84-91af-a6c591c70131`, in the approved account and
+region. Creation returned successfully; its status and proposed changes have not yet been inspected,
+and the stack has not been executed. The owner did not provide the preceding identity or local
+template-hash output. Next confirm those values and inspect the change set and stored template before
+execution. No bucket, distribution or site is established by change-set creation alone.
+
+The owner authorized the agent to run the identity, template and change-set checks. The identity
+matched `devAdmin` in account `373130539423`, the local SHA-256 matched, and the stored template
+matched the local template. The change set is `CREATE_COMPLETE` / `AVAILABLE`, has no service role,
+and proposes exactly four additions: the preview bucket, bucket policy, CloudFront function and
+distribution. It has not been executed. The owner's authorization covered the checks; agent-run
+execution and publication still require explicit authorization under deployed AWS verification.

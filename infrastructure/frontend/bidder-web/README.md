@@ -33,12 +33,20 @@ The preview app still uses the normal CDK bootstrap.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
 [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
 
-The `FrontendStack` class also has local `baseline` and `import` synthesis modes for reviewing a
-staged distribution import. They use a bootstrapless synthesizer, retain the distribution in the
-import stage and leave the bucket without a CloudFront read grant. They are test seams, not an
-approved deployment path. The baseline deliberately contains an unused OAC parameter and CDK emits
-a validation warning. The normal app still synthesizes the full stack; moving from the staged
-templates to it requires a separately reviewed update and bootstrap plan.
+The `FrontendStack` class also has local `baseline`, `import` and `ready` synthesis modes for
+reviewing staged distribution import and subsequent access setup. They use a bootstrapless
+synthesizer. The import and ready stages retain the distribution; only the ready stage adds the
+CloudFront bucket grant and bounded publisher. They are test seams, not an approved deployment path.
+The baseline deliberately contains an unused OAC parameter and CDK emits a validation warning. The
+normal app still synthesizes the full stack; moving to it requires a separately reviewed update and
+bootstrap plan.
+
+`operator-app.ts` synthesizes a smaller operator-led preview: private bucket, router and new
+distribution, without CDK bootstrap or a GitHub publisher role. It requires the imported OAC ID.
+The bucket and distribution are retained, including after failed operations, and need deliberate
+cleanup. CloudFormation without a service role uses the operator's permissions, which can be broader
+than the resources in this template. Review the new-stack change set, identity, existing account
+resources and costs before execution; this is not evidence of a deployed site or a CI/CD workflow.
 
 CI packages the bidder build only after checks pass. `preview.tar.gz` contains the build and a
 commit marker in the entry HTML; the separate `manifest.json` records the commit, the archive's

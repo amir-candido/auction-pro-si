@@ -4,6 +4,26 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FrontendStack, OriginAccessControlStack } from '../stack.ts';
 
+test('operator preview creates private hosting without a publisher role or bootstrap', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', {
+    env: { account: '123456789012', region: 'ca-central-1' },
+  }, 'operator'));
+  template.resourceCountIs('AWS::CloudFront::Distribution', 1);
+  template.resourceCountIs('AWS::IAM::Role', 0);
+  assert.equal(template.toJSON().Parameters?.BootstrapVersion, undefined);
+  const distributionId = Object.keys(template.findResources('AWS::CloudFront::Distribution'))[0];
+  template.hasResourceProperties('AWS::S3::BucketPolicy', { PolicyDocument: { Statement: Match.arrayWith([
+    Match.objectLike({ Effect: 'Deny', Condition: { Bool: { 'aws:SecureTransport': 'false' } } }),
+    Match.objectLike({ Effect: 'Allow', Principal: { Service: 'cloudfront.amazonaws.com' }, Condition: { StringEquals: { 'AWS:SourceArn': { 'Fn::Join': ['', [
+      'arn:', { Ref: 'AWS::Partition' }, ':cloudfront::', { Ref: 'AWS::AccountId' }, ':distribution/', { Ref: distributionId }
+    ]] } } } }),
+  ]) } });
+  const resources = template.toJSON().Resources as Record<string, { Type: string; DeletionPolicy?: string }>;
+  assert.equal(Object.values(resources).find(r => r.Type === 'AWS::CloudFront::Distribution')?.DeletionPolicy, 'Retain');
+  assert.equal(Object.values(resources).find(r => r.Type === 'AWS::S3::Bucket')?.DeletionPolicy, 'Retain');
+  assert.ok(template.toJSON().Outputs.PreviewUrl);
+});
+
 test('staged distribution import adds only a retained distribution to the private baseline', () => {
   const make = (stage: 'baseline' | 'import') => Template.fromStack(new FrontendStack(
     new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,
@@ -28,6 +48,26 @@ test('imported distribution has the same configuration as the full preview', () 
   const importDistribution = Object.values(make('import').findResources('AWS::CloudFront::Distribution'))[0] as { Properties: unknown };
   const fullDistribution = Object.values(make().findResources('AWS::CloudFront::Distribution'))[0] as { Properties: unknown };
   assert.deepEqual(importDistribution.Properties, fullDistribution.Properties);
+});
+
+test('ready stage preserves the imported distribution and keeps private origin safeguards', () => {
+  const make = (stage: 'import' | 'ready') => Template.fromStack(new FrontendStack(
+    new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,
+  ));
+  const imported = make('import');
+  const ready = make('ready');
+  const distributionId = Object.keys(ready.findResources('AWS::CloudFront::Distribution'))[0];
+  assert.deepEqual(ready.findResources('AWS::CloudFront::Distribution'), imported.findResources('AWS::CloudFront::Distribution'));
+  assert.deepEqual(ready.findResources('AWS::CloudFront::Function'), imported.findResources('AWS::CloudFront::Function'));
+  assert.deepEqual(ready.findResources('AWS::S3::Bucket'), imported.findResources('AWS::S3::Bucket'));
+  ready.hasResourceProperties('AWS::S3::BucketPolicy', { PolicyDocument: { Statement: Match.arrayWith([
+    Match.objectLike({ Effect: 'Deny', Condition: { Bool: { 'aws:SecureTransport': 'false' } } }),
+    Match.objectLike({ Effect: 'Allow', Principal: { Service: 'cloudfront.amazonaws.com' }, Condition: { StringEquals: { 'AWS:SourceArn': { 'Fn::Join': ['', [
+      'arn:', { Ref: 'AWS::Partition' }, ':cloudfront::', { Ref: 'AWS::AccountId' }, ':distribution/', { Ref: distributionId }
+    ]] } } } }),
+  ]) } });
+  ready.resourceCountIs('AWS::IAM::Role', 1);
+  ready.hasResourceProperties('AWS::IAM::Role', { PermissionsBoundary: { Ref: 'PublisherBoundaryArn' } });
 });
 
 test('preview serves through CloudFront with a private distribution-scoped S3 origin', () => {

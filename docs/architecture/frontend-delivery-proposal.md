@@ -502,6 +502,17 @@ retention settings; do not deploy it as the next update without an explicit chan
 retention decision. The stages are not exposed by the deployment app and do not authorize any AWS
 operation.
 
+The local staging seam now also has a `ready` mode for examining the update after import. It uses
+the same bootstrapless synthesizer and preserves the imported distribution, including retention on
+deletion and replacement, while adding the distribution-scoped bucket grant and bounded publisher.
+A synthesized-template test first failed because this stage did not preserve the retention
+attributes; it now confirms the unchanged distribution, function and bucket, the TLS deny, the
+distribution-specific CloudFront grant and the publisher boundary. All 18 infrastructure tests and
+the infrastructure type-check passed. This stage still requires a separate change-set and effective
+permission review: the GitHub OIDC provider, boundary policy, service role, stack settings and
+human publisher are not established by the template. The import and ready templates have not been
+deployed; preserving a distribution on deletion can also preserve charges until deliberate cleanup.
+
 For the next user-operated, read-only review, after confirming the approved `devAdmin` identity in
 account `373130539423`, retrieve only identifiers and handler permission declarations for the two
 regional resource types. These queries inspect the public resource-type schemas and do not create or
@@ -548,6 +559,40 @@ fragment grants update, tagging, deletion, creation or stack operations; determi
 whether and when those are required. Test intended access and denied access to existing resources,
 including effective permissions from other policies, before relying on this design. No role or
 policy was changed by these schema reads.
+
+**Stage-by-stage permission review.** This table is a review inventory, not an attachable policy.
+Scope every supported resource action to the independently verified preview ARN, and review the
+actual provider calls and effective policies before using any grant. IAM allows are cumulative; the
+absence of a grant here does not override another policy.
+
+| Stage | Candidate responsibility | Containment and unresolved checks |
+| --- | --- | --- |
+| Baseline stack | Create the fixed-name bucket, set its public-access block and TLS-deny policy, and create and publish the router. Bucket operations target `arn:aws:s3:::auctionpro-bidder-preview-373130539423-ca-central-1`; function read, publish, update, tagging and delete actions, if needed, target the verified function ARN. | CloudFront `CreateFunction` does not support a resource ARN and can create other functions while allowed. A fixed expected name constrains subsequent actions, not creation itself. Review a time-limited creation grant, collision and uncertain-response recovery, tag behavior and baseline rollback. The retained bucket can survive failure; inspect ownership and state before retry. |
+| Independent distribution creation | A separately controlled creator requests the reviewed distribution using the baseline origin, LIVE function and imported OAC. | `CreateDistribution` is account-wide where granted, and creation can incur charges. Review its session, expiry, request and failure recovery. Do not give wildcard update, tagging or delete on existing distributions. Independently record and verify the new ID and configuration. |
+| Distribution import | The hosting stack service role reads the exact verified distribution and router, with any additional import-handler access justified separately. The operator is limited to the reviewed stack, import change set and service role. | Confirm `Id` against the actual template summary, compare configuration, check cross-Region ownership and inspect the change set. The provider's declared read actions do not prove the complete import permission set. Preserve the existing distribution and OAC. |
+| Ready update | Update the exact bucket policy to add the intended distribution's read grant; create the preview publisher role with the separately administered deny-all boundary and add its scoped inline policy. | Review the precise generated role name, creation and rollback actions, OIDC provider and trust. The boundary limits permissions but does not limit who can assume the role. Keep boundary administration separate and test effective denials before enabling publishing. |
+| Later operation and recovery | Give a human publisher and any eventual GitHub publisher only reviewed object and exact-distribution invalidation access. Handle infrastructure updates, retained resources and recovery through separately controlled operators. | A publisher's cooperative lock cannot stop a direct writer. Verify resource policies and all other effective grants; preserve the known-good artifact. Replacements introduce new IDs and require a new review. |
+
+The baseline's bucket-scoped `s3:PutBucketPublicAccessBlock` is a permissions-management action,
+and AWS maps both setting and deleting the bucket's public-access block to it. Likewise,
+`s3:PutBucketPolicy` can replace the entire policy, not merely append the desired statement. Exact
+bucket scoping therefore does not by itself enforce the four block settings, TLS deny or intended
+CloudFront principal. Protect the stack template, service role and who can operate the stack;
+inspect each change set and verify the resulting public-access block and policy. Do not assume a
+permissions boundary or simulation can inspect the contents of an arbitrary replacement policy.
+See the [S3 authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_s3.html)
+and [CloudFormation service-role behavior](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html).
+Investigate whether the provider actually requires the public-access-block mutation for the
+baseline and rollback; AWS states that enabling all four settings when creating a general-purpose
+bucket requires only `CreateBucket`, but CloudFormation may use separate calls. Do not remove a
+needed control or grant unverified permissions merely to make creation succeed.
+
+The same service role may be used for later stack operations by principals allowed to operate the
+stack, even without a fresh `iam:PassRole` check. Separate time-bounded grants and independent
+approval of each change-set execution are candidate operational controls, not automatic safeguards.
+Review rollback while permissions are active, expiry during long-running operations, access to role
+policy versions, and the consequences of a failed or partially completed stage. No deployed IAM
+policy has been created or validated from this inventory.
 The OAC ID is assigned on creation. Before approving an execution policy, demonstrate how creation,
 reads, updates, rollback and replacement remain confined to the preview OAC without granting
 access to the existing OAC or unrelated resources. A staged, independently administered exact-ID
