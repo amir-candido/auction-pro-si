@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, chmod, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -32,8 +32,12 @@ else if (args[0] === 'cloudfront' && args[1] === 'wait') {}
 else if (args[0] === 's3api' && args[1] === 'put-object') {
   const dest = path.join(store, get('--key')); fs.mkdirSync(path.dirname(dest), { recursive: true });
   try { fs.copyFileSync(get('--body'), dest, fs.constants.COPYFILE_EXCL); } catch (e) { if (e.code === 'EEXIST') { fs.writeSync(2, 'PreconditionFailed'); process.exit(1); } throw e; }
-} else if (args[0] === 's3api' && args[1] === 'get-object') fs.copyFileSync(path.join(store, get('--key')), args[args.indexOf('--key') + 2]);
-else if (args[0] === 's3' && args[1] === 'cp') fs.copyFileSync(args[2], path.join(store, args[3].split('/').pop()));
+} else if (args[0] === 's3api' && args[1] === 'delete-object') fs.unlinkSync(path.join(store, get('--key')));
+else if (args[0] === 's3api' && args[1] === 'get-object') fs.copyFileSync(path.join(store, get('--key')), args[args.indexOf('--key') + 2]);
+else if (args[0] === 's3' && args[1] === 'cp') {
+  if (process.env.FAIL_MARKER && args[3].endsWith('/version.json')) { fs.writeSync(2, 'marker upload failed'); process.exit(1); }
+  fs.copyFileSync(args[2], path.join(store, args[3].split('/').pop()));
+}
 else { console.error('unexpected AWS call', args); process.exit(1); }
 `}`;
   await writeFile(join(bin, 'aws'), aws); await chmod(join(bin, 'aws'), 0o755);
@@ -43,6 +47,13 @@ else { console.error('unexpected AWS call', args); process.exit(1); }
   await writeFile(preload, `import { readFile } from 'node:fs/promises';\nimport { join } from 'node:path';\nglobalThis.fetch = async url => new Response(await readFile(join(process.env.FAKE_STORE, new URL(url).pathname)));\n`);
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_STORE: store, NODE_OPTIONS: `--import ${preload}` };
   const args = ['infrastructure/frontend/bidder-web/deploy.mjs', artifact, 'preview-bucket', 'E123456', 'https://example.cloudfront.net', '123456789012', 'preview'];
+  // An existing publication lock must stop a second publisher before it changes
+  // any preview object, including when the lock was left by an interrupted run.
+  await mkdir(join(store, 'control'), { recursive: true });
+  await writeFile(join(store, 'control', 'publish.lock'), 'another publisher');
+  await assert.rejects(run(process.execPath, args, { env }), /publication lock/i);
+  await assert.rejects(readFile(join(store, 'index.html')), { code: 'ENOENT' });
+  await unlink(join(store, 'control', 'publish.lock'));
   // Publish once, then run the same artifact again to exercise the existing-asset
   // path. A valid retry reuses the immutable asset and republishes the entry.
   await run(process.execPath, args, { env });
@@ -51,8 +62,19 @@ else { console.error('unexpected AWS call', args); process.exit(1); }
   assert.equal(JSON.parse(await readFile(join(store, 'version.json'), 'utf8')).commit, 'a'.repeat(40));
   // Check the identity/target checks and publication order observed by the fake.
   const calls = await readFile(join(store, 'calls'), 'utf8');
-  assert.match(calls, /sts get-caller-identity\ncloudfront get-distribution\ns3api put-object\ns3 cp\ns3 cp\ncloudfront create-invalidation\ncloudfront wait/);
+  assert.match(calls, /sts get-caller-identity\ncloudfront get-distribution\ns3api put-object\ns3api put-object\ns3 cp\ns3 cp\ncloudfront create-invalidation\ncloudfront wait\ns3api delete-object/);
   assert.match(calls, /s3api get-object/);
+  // A failed marker upload leaves a mixed state. Republishing the retained
+  // known-good artifact restores and verifies both entry and marker.
+  const newer = join(dir, 'newer');
+  await writeFile(join(build, 'index.html'), '<html><head></head><body>new preview</body></html>');
+  await run(process.execPath, ['infrastructure/frontend/bidder-web/artifact.mjs', build, newer, 'b'.repeat(40)]);
+  await assert.rejects(run(process.execPath, [args[0], newer, ...args.slice(2)], { env: { ...env, FAIL_MARKER: '1' } }), /marker upload failed/);
+  assert.match(await readFile(join(store, 'index.html'), 'utf8'), /new preview/);
+  assert.equal(JSON.parse(await readFile(join(store, 'version.json'), 'utf8')).commit, 'a'.repeat(40));
+  await run(process.execPath, args, { env });
+  assert.match(await readFile(join(store, 'index.html'), 'utf8'), /<body>preview<\/body>/);
+  assert.equal(JSON.parse(await readFile(join(store, 'version.json'), 'utf8')).commit, 'a'.repeat(40));
   // A filename collision with different bytes must fail instead of overwriting an
   // asset that an existing browser session may still need.
   await writeFile(join(store, 'assets', 'app-ABC12345.js'), 'different bytes');

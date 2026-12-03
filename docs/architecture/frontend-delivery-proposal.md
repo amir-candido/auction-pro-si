@@ -202,6 +202,13 @@ when needed for rollback. Digest checks do not authenticate a manifest or its or
 publisher and its scoped permissions, serialization and deployed behavior remain to be reviewed
 and verified before deployment; local tests alone do not satisfy the delivery contract.
 
+The draft publisher serializes cooperating invocations with a conditional S3 lock held until the
+viewer checks finish. A process interruption or uncertain AWS response can leave the lock; recovery
+requires confirming no publisher is active before an operator removes it. Direct writes and other
+deployment tools can bypass this coordination. Restrict and coordinate all writers; verify lock
+behavior with AWS before relying on it. A local fake-AWS test restores the previous artifact after
+a marker upload failure, but does not demonstrate deployed recovery.
+
 **Identity and infrastructure.** The proposed CDK stack creates the private S3 origin, public
 CloudFront distribution with OAC and default HTTPS certificate, and routing function. Block public
 bucket access and grant CloudFront read access only for the intended distribution. Do not create
@@ -211,6 +218,18 @@ the intended preview objects and invalidate only the target distribution; limit 
 to the repository and approved deployment context. Pull requests receive no AWS deploy identity.
 Review actual CDK bootstrap, CloudFormation execution and publisher policies as synthesized;
 do not assume the standard administrator execution role is acceptable. Serialize deployments.
+
+Local review: the publisher trust limits OIDC audience and repository integration environment,
+but that subject does not constrain branches. Review GitHub environment protections and the
+pre-existing OIDC provider. The role can write the preview objects, invalidate/read the one
+distribution and read/write/delete the one lock object. Its mutable-object grants cannot enforce
+cooperative locking, and the script's operator profile is not yet connected to the OIDC role.
+AWS documents that the default CDK CloudFormation execution role uses AdministratorAccess without
+a permissions boundary; choose and review a suitably scoped execution policy and boundary before
+bootstrap rather than relying on that default. The actual account bootstrap state, deployer and
+execution policies, service permissions and role-passing constraints remain unverified.
+See [AWS CDK security guidance](https://docs.aws.amazon.com/cdk/v2/guide/best-practices-security.html)
+and [S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).
 
 **Recovery and evidence.** Preserve a known-good archive and its digest outside the mutable served
 objects. Roll back by republishing that archive through the same ordering, invalidation and smoke

@@ -116,6 +116,16 @@ tampering, publication ordering, a failed upload and retry, stale entry, asset v
 scope and caching. A fake-AWS test exercises target checks, a full publish, retry and an immutable
 asset conflict; it is not deployed evidence. The actual bidder build and sample catalogue test pass.
 
+The draft publisher now serializes cooperating publishers and rollback with a conditional S3 lock,
+held through viewer checks, and grants the synthesized publisher role access to that lock only.
+A local fake-AWS scenario covers a held lock and recovery of the previous artifact after a marker
+upload failure. A crash or uncertain AWS response can leave the lock; operator recovery must first
+confirm no publisher is running. Direct writers can bypass the lock. OIDC environment protections,
+the operator credential path and actual bootstrap/execution policies remain unverified; the default
+CDK administrator execution policy needs a scoped alternative. Next review those permissions and
+the deployment gate, including cost requirements, before operator-led AWS verification. No AWS
+resources were created or verified; the publisher remains a draft.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

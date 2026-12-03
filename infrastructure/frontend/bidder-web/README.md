@@ -33,5 +33,18 @@ The synthesized publisher role trusts the `integration` GitHub environment of
 `amir-candido/auction-pro-si`, limits object access to the preview, and limits CloudFront actions
 to its distribution. It assumes the account already has the GitHub OIDC provider. GitHub
 environment branch restrictions and protection must be configured and reviewed: the AWS OIDC
-environment subject alone does not restrict branches. Deployment serialization, bootstrap
-permissions, actual smoke checks and rollback remain to be completed and reviewed before use.
+environment subject alone does not restrict branches. No workflow currently assumes this role;
+the draft script requires a named AWS CLI profile. Review that credential path before use.
+
+Cooperating publisher invocations acquire `control/publish.lock` with a conditional S3 write
+before changing preview objects and hold it through verification. This includes rollback through
+the same script. A held lock rejects another publisher; it does not queue it. A crash or uncertain
+write or delete result can leave a lock behind. An operator must first establish that no publisher
+is still running and inspect the lock and target before deliberately removing it, then retry or
+restore the retained known-good artifact. Never automatically expire or remove the lock. The lock
+does not prevent direct writes or another tool that ignores it; restrict all writers and coordinate
+infrastructure changes operationally. Its behavior has only been exercised with a fake AWS CLI.
+
+The local fake-AWS test covers a failed marker upload followed by restoring the prior artifact; a
+failed recovery still leaves the environment untrusted. Bootstrap and execution permissions,
+actual smoke checks, concurrency and rollback remain to be reviewed and verified before use.

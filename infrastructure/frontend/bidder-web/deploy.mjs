@@ -51,6 +51,8 @@ try {
   // created after extraction and is not part of the archive whose digest it names.
   const marker = Buffer.from(`${JSON.stringify(manifest)}\n`);
   await writeFile(join(temp, 'version.json'), marker);
+  const lockFile = join(temp, 'publish.lock');
+  await writeFile(lockFile, `${manifest.commit} ${manifest.sha256}\n`);
   const contentTypes = { html: 'text/html; charset=utf-8', json: 'application/json', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', mp4: 'video/mp4' };
   // Adapt the publication sequence to AWS CLI uploads and HTTP reads. Only the
   // file types listed here are accepted by this draft publisher.
@@ -93,7 +95,17 @@ try {
     }
   };
   // Report success only after publication and all checks in publish() complete.
-  await publish({ assets, entry, marker }, remote);
+  try {
+    await aws('s3api', 'put-object', '--bucket', bucket, '--key', 'control/publish.lock', '--body', lockFile, '--if-none-match', '*');
+  } catch (error) {
+    if (String(error.stderr).includes('PreconditionFailed')) throw new Error('Publication lock is held; inspect it before recovery');
+    throw error;
+  }
+  try {
+    await publish({ assets, entry, marker }, remote);
+  } finally {
+    await aws('s3api', 'delete-object', '--bucket', bucket, '--key', 'control/publish.lock');
+  }
   process.stdout.write(`Verified preview ${manifest.commit} (${manifest.sha256})\n`);
 } finally {
   // Local extracted files are temporary; the input archive remains available for retry.

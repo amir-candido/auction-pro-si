@@ -63,6 +63,10 @@ test('publisher role trusts only the integration environment and its preview res
   assert.match(s3Resources, /version\.json/);
   assert.doesNotMatch(s3Resources, /\"Resource\":\"\*\"/);
   assert.equal((s3.Resource as unknown[]).length, 3);
+  const lock = statements.find(statement => statement.Action.includes('s3:DeleteObject'))!;
+  assert.deepEqual(lock.Action, ['s3:PutObject', 's3:DeleteObject', 's3:GetObject']);
+  assert.match(JSON.stringify(lock.Resource), /control\/publish\.lock/);
+  assert.doesNotMatch(JSON.stringify(lock.Resource), /assets|index\.html|version\.json/);
   const cloudfront = statements.find(statement => statement.Action.includes('cloudfront:CreateInvalidation'))!;
   assert.notEqual(cloudfront.Resource, '*');
 });

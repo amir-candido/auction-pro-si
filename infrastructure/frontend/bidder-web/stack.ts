@@ -53,6 +53,10 @@ export class FrontendStack extends Stack {
       actions: ['cloudfront:GetDistribution', 'cloudfront:CreateInvalidation', 'cloudfront:GetInvalidation'],
       resources: [distribution.distributionArn],
     }));
+    publisher.addToPolicy(new iam.PolicyStatement({
+      actions: ['s3:PutObject', 's3:DeleteObject', 's3:GetObject'],
+      resources: [bucket.arnForObjects('control/publish.lock')],
+    }));
     new CfnOutput(this, 'PreviewUrl', { value: `https://${distribution.distributionDomainName}` });
     new CfnOutput(this, 'PreviewBucket', { value: bucket.bucketName });
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
