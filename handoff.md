@@ -499,3 +499,21 @@ intermediate also introduces an unverified new parameter. The proposal now provi
 read-only identity and regional resource-schema commands to inventory distribution and function
 handler permissions. Next review their output and design stable staged synthesis before any AWS
 change. No deployed AWS commands were run during this experiment.
+
+The owner ran the prepared identity and regional type-schema reads. The identity matched account
+`373130539423` and `devAdmin`; the distribution primary identifier is `Id` and the function's is
+`FunctionARN`. The proposal records the handler findings, candidate exact-resource read scopes and
+the distinction between CloudFront API operation names and IAM actions. Handler declarations are
+not a proven minimum or effective-permission test. Next design a stable local staged-synthesis seam
+and review the complete creation, update and rollback policies before any deployment. No resources
+or policies were changed by these reads.
+
+The local `FrontendStack` now has test-only baseline and import synthesis modes. A regression test
+first failed because the distribution was not retained; after implementation the complete staged
+templates differ only by that retained distribution, and its properties match the normal full
+template. The baseline's OAC parameter is intentionally unused and produces a CDK warning. The
+17 infrastructure tests, infrastructure type-check and a structural comparison of the normal
+full template against its pre-change synthesis passed. These modes use bootstrapless synthesis;
+the later transition to the normal template, IAM policies, import acceptance and deployed behavior
+remain unverified. Next review that transition and the scoped baseline and import policies. No AWS
+operation was run.

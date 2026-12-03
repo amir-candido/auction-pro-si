@@ -4,6 +4,32 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { FrontendStack, OriginAccessControlStack } from '../stack.ts';
 
+test('staged distribution import adds only a retained distribution to the private baseline', () => {
+  const make = (stage: 'baseline' | 'import') => Template.fromStack(new FrontendStack(
+    new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,
+  )).toJSON();
+  const baseline = make('baseline');
+  const importing = make('import');
+  const distributions = Object.entries(importing.Resources as Record<string, { Type: string; DeletionPolicy?: string }>)
+    .filter(([, resource]) => resource.Type === 'AWS::CloudFront::Distribution');
+  assert.equal(distributions.length, 1);
+  assert.equal(distributions[0][1].DeletionPolicy, 'Retain');
+  delete importing.Resources[distributions[0][0]];
+  assert.deepEqual(importing, baseline);
+  const policy = Object.values(baseline.Resources as Record<string, { Type: string; Properties?: { PolicyDocument?: { Statement: Array<{ Effect: string }> } } }>)
+    .find(resource => resource.Type === 'AWS::S3::BucketPolicy');
+  assert.deepEqual(policy?.Properties?.PolicyDocument?.Statement.map(statement => statement.Effect), ['Deny']);
+});
+
+test('imported distribution has the same configuration as the full preview', () => {
+  const make = (stage?: 'import') => Template.fromStack(new FrontendStack(
+    new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,
+  ));
+  const importDistribution = Object.values(make('import').findResources('AWS::CloudFront::Distribution'))[0] as { Properties: unknown };
+  const fullDistribution = Object.values(make().findResources('AWS::CloudFront::Distribution'))[0] as { Properties: unknown };
+  assert.deepEqual(importDistribution.Properties, fullDistribution.Properties);
+});
+
 test('preview serves through CloudFront with a private distribution-scoped S3 origin', () => {
   const stack = new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } });
   const template = Template.fromStack(stack);

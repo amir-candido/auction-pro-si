@@ -22,8 +22,8 @@ export class OriginAccessControlStack extends Stack {
 }
 
 export class FrontendStack extends Stack {
-  constructor(scope: Construct, id: string, props: StackProps) {
-    super(scope, id, props);
+  constructor(scope: Construct, id: string, props: StackProps, stage?: 'baseline' | 'import') {
+    super(scope, id, stage ? { ...props, analyticsReporting: false, synthesizer: new BootstraplessSynthesizer() } : props);
 
     const bucket = new s3.Bucket(this, 'PreviewOrigin', {
       bucketName: `auctionpro-bidder-preview-${this.account}-${this.region}`,
@@ -39,10 +39,14 @@ export class FrontendStack extends Stack {
       description: 'ID of the separately managed preview origin access control',
       allowedPattern: '^[A-Z0-9]+$',
     });
+    if (stage === 'baseline') return;
     const originAccessControl = cloudfront.S3OriginAccessControl.fromOriginAccessControlId(
       this, 'OriginAccessControl', originAccessControlId.valueAsString,
     );
-    const origin = origins.S3BucketOrigin.withOriginAccessControl(bucket, { originAccessControl });
+    const originBucket = stage === 'import' ? s3.Bucket.fromBucketAttributes(this, 'ImportOrigin', {
+      bucketArn: bucket.bucketArn, bucketRegionalDomainName: bucket.bucketRegionalDomainName,
+    }) : bucket;
+    const origin = origins.S3BucketOrigin.withOriginAccessControl(originBucket, { originAccessControl });
     const distribution = new cloudfront.Distribution(this, 'PreviewDistribution', {
       defaultBehavior: {
         origin,
@@ -60,6 +64,10 @@ export class FrontendStack extends Stack {
     });
     const cfnDistribution = distribution.node.defaultChild as cloudfront.CfnDistribution;
     cfnDistribution.addPropertyOverride('DistributionConfig.ViewerCertificate.CloudFrontDefaultCertificate', true);
+    if (stage === 'import') {
+      cfnDistribution.applyRemovalPolicy(RemovalPolicy.RETAIN);
+      return;
+    }
     const publisherBoundary = new CfnParameter(this, 'PublisherBoundaryArn', {
       type: 'String',
       description: 'ARN of the separately administered publisher permissions boundary',

@@ -33,6 +33,13 @@ The preview app still uses the normal CDK bootstrap.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
 [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
 
+The `FrontendStack` class also has local `baseline` and `import` synthesis modes for reviewing a
+staged distribution import. They use a bootstrapless synthesizer, retain the distribution in the
+import stage and leave the bucket without a CloudFront read grant. They are test seams, not an
+approved deployment path. The baseline deliberately contains an unused OAC parameter and CDK emits
+a validation warning. The normal app still synthesizes the full stack; moving from the staged
+templates to it requires a separately reviewed update and bootstrap plan.
+
 CI packages the bidder build only after checks pass. `preview.tar.gz` contains the build and a
 commit marker in the entry HTML; the separate `manifest.json` records the commit, the archive's
 SHA-256 and the entry HTML's SHA-256. The archive digest is outside the archive to avoid a

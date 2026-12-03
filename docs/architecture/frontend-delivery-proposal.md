@@ -483,6 +483,25 @@ authorization reference is needed to build and validate a candidate policy. The 
 distribution must be excluded from mutation and tagging grants. No deployed AWS read or write was
 performed for this experiment.
 
+**Local CDK staging seam.** `FrontendStack` now accepts local-only `baseline` and `import` modes.
+Both use a bootstrapless synthesizer and omit outputs; the baseline contains the same OAC parameter
+as the import stage, although it is unused and CDK warns about it. In the import stage, a read-only
+bucket reference prevents the origin construct from adding its CloudFront bucket-policy grant;
+the new distribution has retain policies. A synthesized-template test compares the complete
+baseline and import templates after removing the distribution and confirms that the bucket policy
+contains only the TLS deny. A second test compares the distribution properties with the regular
+full-stack synthesis. The first test failed before implementation because the distribution had no
+retain policy; both tests now pass. The default full-stack template was also compared structurally
+with the synthesis captured before this change and matched.
+
+These checks do not establish CloudFormation acceptance or deployed permissions. The OAC parameter
+warning, service-role and stack settings, import mapping, tags, actual live configuration and the
+later update from bootstrapless stages to the regular full template all need review. In particular,
+the full template has a different synthesizer, outputs, publisher, bucket grant and distribution
+retention settings; do not deploy it as the next update without an explicit change-set review and
+retention decision. The stages are not exposed by the deployment app and do not authorize any AWS
+operation.
+
 For the next user-operated, read-only review, after confirming the approved `devAdmin` identity in
 account `373130539423`, retrieve only identifiers and handler permission declarations for the two
 regional resource types. These queries inspect the public resource-type schemas and do not create or
@@ -497,6 +516,38 @@ aws cloudformation describe-type --type RESOURCE --type-name AWS::CloudFront::Fu
 Compare the identity with the approved account and non-root user before running the schema reads.
 If a read fails or returns no handler information, retain the exact safe error and stop policy
 construction; do not broaden access or interpret an empty result as no permissions required.
+
+**Owner-operated schema results.** The identity check returned the approved account and non-root
+`devAdmin` user. The `ca-central-1` type schemas reported distribution primary identifier `Id` and
+function primary identifier `FunctionARN`. The distribution read handler declares
+`GetDistribution`, `GetDistributionConfig` and `ListTagsForResource`; its create and update
+handlers also list connection-group and VPC-origin operations, distribution operations and tagging.
+The delete handler lists `DeleteDistribution` and the two distribution reads. The function read
+handler declares `DescribeFunction`, `GetFunction` and `ListTagsForResource`; create and update
+also declare function publishing and tagging, while delete declares `DeleteFunction` and
+`DescribeFunction`. The list handlers declare `ListDistributions` and `ListFunctions` respectively.
+These are provider declarations, not evidence that every optional call is made for this template,
+or that import uses only the read handler. The current preview has neither a VPC origin nor a
+connection-group configuration; investigate an observed request before granting those actions.
+
+The schema lists `cloudfront:CreateDistributionWithTags` as a create-handler permission. AWS's
+[CloudFront authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
+maps that API operation to IAM actions including `cloudfront:CreateDistribution` and
+`cloudfront:TagResource`; do not assume the operation name is itself an independently valid IAM
+action. Confirm any optional dependent action against the actual request and validate the policy.
+The reference supports resource-specific distribution and function reads, including tag reads;
+it lists creation without a resource ARN. The name observed in local synthesis can identify a
+candidate function ARN, but must be verified against the exact final template and account.
+
+For review only, a potential import-stage read fragment, after independent identity and ownership
+checks, would grant the distribution read handler's three actions on
+`arn:aws:cloudfront::373130539423:distribution/PREVIEW_ID`, and the function read handler's three
+actions on `arn:aws:cloudfront::373130539423:function/VERIFIED_FUNCTION_NAME`. The placeholders
+are not usable policy values. Keep the existing distribution outside those statements. Neither
+fragment grants update, tagging, deletion, creation or stack operations; determine separately
+whether and when those are required. Test intended access and denied access to existing resources,
+including effective permissions from other policies, before relying on this design. No role or
+policy was changed by these schema reads.
 The OAC ID is assigned on creation. Before approving an execution policy, demonstrate how creation,
 reads, updates, rollback and replacement remain confined to the preview OAC without granting
 access to the existing OAC or unrelated resources. A staged, independently administered exact-ID
