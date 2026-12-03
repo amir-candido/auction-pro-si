@@ -226,6 +226,27 @@ required, so this does not enforce independent review. The GitHub read confirms 
 not an exercised denial or environment-rule enforcement. GitHub OIDC trust and deployed AWS
 resources remain uncreated; continue the scoped bootstrap and execution review.
 
+Agent-run read-only AWS checks, explicitly authorized by the owner, verified the approved STS
+identity and found the four expected `hnb659fds` deploy, file-publishing, image-publishing and
+lookup role names absent. The account already has a deployed CloudFront distribution and an OAC;
+no CloudFront functions were listed. Preserve those existing resources. AWS documents no OAC
+resource-tag condition, and its ID is assigned on creation, so a wildcard lifecycle grant could
+affect an existing site. Resolve and verify a bounded creation, rollback and replacement protocol
+before deploying; the candidate staged exact-ID policy is not yet a verified solution. No AWS
+resources were modified.
+
+The delivery proposal now describes a staged OAC import candidate: independently create a preview
+OAC, capture its ID, grant exact-ID lifecycle access, then import it into a separately managed
+CloudFormation stack and pass its ID to the preview. AWS documents OAC import support and prohibits
+creation or property changes in an import change set. This is a design candidate, not a tested
+procedure or authorization to create resources. Confirm the import identifier, execution and
+bootstrap policies, failure recovery, ownership and lifecycle; then implement and test the local
+CDK seam if the direction is suitable. A read-only regional CloudFormation schema check identifies
+the OAC primary identifier as `Id` and declares exact-resource get/update/delete handler actions;
+it does not validate import or effective permissions. Other handler schemas include optional
+actions and boundary removal, not a ready-to-grant policy. Existing CloudFront resources must
+remain untouched.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

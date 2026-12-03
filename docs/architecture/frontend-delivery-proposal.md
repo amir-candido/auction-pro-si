@@ -347,6 +347,67 @@ lifecycle are:
 | Origin access control | `cloudfront:CreateOriginAccessControl` on `*`; `cloudfront:GetOriginAccessControl`, `cloudfront:GetOriginAccessControlConfig`, `cloudfront:UpdateOriginAccessControl`, `cloudfront:DeleteOriginAccessControl` on the approved OAC ARN. | The OAC ID is assigned at creation, and AWS lists no tag condition for these actions. Initial creation, rollback and replacement require explicit containment and review. |
 | Publisher IAM role | `iam:CreateRole` with the boundary condition above; candidate role-scoped `iam:GetRole`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`, `iam:UpdateAssumeRolePolicy`, `iam:DeleteRole`. | Confirm tagging, policy lifecycle and other provider calls, trust constraints and prevention of changes to boundary policy and versions. |
 
+**Account inventory and containment, 2026-12-02.** Following the owner's authorization for
+agent-run read-only commands, STS identified the approved non-root `devAdmin` user in account
+`373130539423`. The expected `hnb659fds` deploy, file-publishing, image-publishing and lookup IAM
+role names each returned `NoSuchEntity`; this is not an inventory of differently named resources.
+CloudFront returned one deployed distribution (`E3UL1JZPAVAYZ0`), one existing origin access
+control (`E3MXXDOQIRABBK`), and no functions. These are global account resources; preserve them
+and do not infer ownership or absence of other AWS resources from this limited inventory.
+
+The existing distribution and OAC make broad initial lifecycle permissions a concrete risk. AWS's
+[CloudFront authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
+lists resource-tag conditions for distribution lifecycle actions, but no resource-tag condition for
+OAC lifecycle actions. A candidate distribution tag boundary still requires review of creation,
+tagging, tag mutation, service-provider calls and rollback; it does not solve OAC containment.
+The OAC ID is assigned on creation. Before approving an execution policy, demonstrate how creation,
+reads, updates, rollback and replacement remain confined to the preview OAC without granting
+access to the existing OAC or unrelated resources. A staged, independently administered exact-ID
+policy is a review option, not a verified CloudFormation deployment protocol. Do not proceed by
+granting wildcard OAC update or delete just to make deployment succeed. Recheck inventory and
+effective denial cases immediately before any eventual resource-changing action.
+
+**Staged OAC import candidate - local design review.** AWS lists `AWS::CloudFront::OriginAccessControl`
+as supporting [resource import and drift detection](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html).
+A possible way to know the ID before granting lifecycle access is:
+
+1. Independently administer a time-limited creator grant for `cloudfront:CreateOriginAccessControl`
+   on `*`; do not grant that identity broad OAC update or delete. Review the exact OAC config,
+   intended owner and unique preview name, and preserve the existing account inventory. Create
+   only after a separate resource-change decision; capture the ID and verify its full configuration.
+   If the response is uncertain, stop and reconcile the observed resources before any retry.
+2. Independently administer the execution policy with OAC reads and needed lifecycle permissions
+   scoped to that exact new ID. Explicitly verify denial for the existing OAC and review all other
+   effective grants. The ID is not an authorization claim from the browser or application.
+3. Import the identified OAC into a small, separately managed CloudFormation stack whose template
+   matches the actual configuration and specifies a deletion policy. AWS says an import change set
+   cannot simultaneously create, delete or change resource properties; verify the import identifier,
+   change set, provider permissions, and drift before relying on the result. Pass the verified ID to
+   the preview distribution; this requires a local CDK change and behavioral synthesis tests.
+4. For replacement, repeat creation and exact-ID policy review for the new OAC, keep both IDs
+   permitted only as necessary through the reviewed switch and rollback window, then retire the old
+   preview OAC deliberately after checking references and preserving evidence. Retention and cleanup
+   are explicit operator decisions. Never reuse or delete the pre-existing account OAC.
+
+The approved account's regional CloudFormation type schema reports `/properties/Id` as the OAC
+primary identifier. Its declared read handler uses `cloudfront:GetOriginAccessControl`; its update
+handler adds `cloudfront:UpdateOriginAccessControl`, and its delete handler adds
+`cloudfront:DeleteOriginAccessControl`. These declarations inform the exact-ID policy; they do not
+prove the permissions used by an import or effective denial in this account. Read-only schema
+inspection also found that the other resource handlers declare tagging and additional lifecycle
+actions beyond the initial candidate table. These broad handler declarations cover optional
+resource properties and are not a minimum policy; review the synthesized configuration and actual
+calls instead of granting the entire lists. In particular, the IAM role update handler declares
+boundary removal, which must not be granted to the execution role.
+
+This is not an approved or tested import procedure. A create-only grant still authorizes creation of
+an OAC anywhere in the account; restrict its holder and time window and review account-wide impact.
+The CloudFormation import mapping, service role permissions, failed-import recovery, stack
+and cross-stack lifecycle, ownership and deletion controls remain to be proven. In particular,
+import is not an automatic cleanup path. Review a complete scoped bootstrap and deploy-role policy,
+distribution containment, publisher boundary, OIDC and human publisher separately. See
+[CloudFormation manual import](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html).
+
 This list is an investigation starting point, not a claim that CloudFormation will succeed or that
 these are the only calls needed. AWS's [CloudFront authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
 identifies the supported ARN and condition keys. Do not treat the example publisher boundary as a
