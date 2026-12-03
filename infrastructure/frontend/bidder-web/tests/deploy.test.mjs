@@ -23,9 +23,10 @@ test('publisher verifies its target and publishes and retries a synthetic artifa
   const aws = `#!/usr/bin/env node\n${String.raw`
 const fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), store = process.env.FAKE_STORE;
+if (process.env.REQUIRE_ENV_CREDENTIALS && args.includes('--profile')) { fs.writeSync(2, 'unexpected profile'); process.exit(1); }
 const get = n => args[args.indexOf(n) + 1];
 fs.appendFileSync(path.join(store, 'calls'), args.slice(0, 2).join(' ') + '\n');
-if (args[0] === 'sts') fs.writeSync(1, JSON.stringify({ Account: '123456789012', Arn: 'arn:aws:iam::123456789012:role/operator' }));
+if (args[0] === 'sts') fs.writeSync(1, JSON.stringify({ Account: '123456789012', Arn: process.env.FAKE_IDENTITY || 'arn:aws:iam::123456789012:role/operator' }));
 else if (args[0] === 'cloudfront' && args[1] === 'get-distribution') fs.writeSync(1, JSON.stringify({ Distribution: { DomainName: 'example.cloudfront.net', DistributionConfig: { Origins: { Items: [{ DomainName: 'preview-bucket.s3.ca-central-1.amazonaws.com' }] } } } }));
 else if (args[0] === 'cloudfront' && args[1] === 'create-invalidation') fs.writeSync(1, JSON.stringify({ Invalidation: { Id: 'I1' } }));
 else if (args[0] === 'cloudfront' && args[1] === 'wait') {}
@@ -50,6 +51,16 @@ else { console.error('unexpected AWS call', args); process.exit(1); }
   // An existing publication lock must stop a second publisher before it changes
   // any preview object, including when the lock was left by an interrupted run.
   await mkdir(join(store, 'control'), { recursive: true });
+  // Environment credentials must resolve to the explicitly expected assumed role
+  // before the publisher changes any object.
+  const oidcArgs = [...args.slice(0, -1), '--environment', 'preview-publisher'];
+  const missingCredentials = { ...env, AWS_ACCESS_KEY_ID: '', AWS_SECRET_ACCESS_KEY: '', AWS_SESSION_TOKEN: '' };
+  await assert.rejects(run(process.execPath, oidcArgs, { env: missingCredentials }), /environment credentials/i);
+  const oidcEnv = { ...env, AWS_ACCESS_KEY_ID: 'synthetic', AWS_SECRET_ACCESS_KEY: 'synthetic', AWS_SESSION_TOKEN: 'synthetic' };
+  await assert.rejects(run(process.execPath, oidcArgs, { env: oidcEnv }), /expected assumed role/i);
+  await assert.rejects(readFile(join(store, 'index.html')), { code: 'ENOENT' });
+  await run(process.execPath, oidcArgs, { env: { ...oidcEnv, REQUIRE_ENV_CREDENTIALS: '1', FAKE_IDENTITY: 'arn:aws:sts::123456789012:assumed-role/preview-publisher/test-session' } });
+  await unlink(join(store, 'index.html'));
   await writeFile(join(store, 'control', 'publish.lock'), 'another publisher');
   await assert.rejects(run(process.execPath, args, { env }), /publication lock/i);
   await assert.rejects(readFile(join(store, 'index.html')), { code: 'ENOENT' });

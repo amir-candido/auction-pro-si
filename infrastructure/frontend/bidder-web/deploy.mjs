@@ -10,13 +10,15 @@ import { publish } from './publication.mjs';
 // the remaining review and deployed-verification work. Running this script makes AWS
 // changes; local fake-AWS tests do not establish that it is ready for deployment.
 const run = promisify(execFile);
-const [artifactDir, bucket, distribution, origin, account, profile] = process.argv.slice(2);
+const [artifactDir, bucket, distribution, origin, account, profile, expectedRole, ...extra] = process.argv.slice(2);
+const environmentCredentials = profile === '--environment';
 // Require explicit target details and a named profile so the operator can review
 // the intended account and resources before invoking the publisher.
-if (!artifactDir || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket ?? '') || !/^E[A-Z0-9]+$/.test(distribution ?? '') || !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(origin ?? '') || !/^\d{12}$/.test(account ?? '') || !profile || profile === 'default') {
-  throw new Error('Usage: node deploy.mjs ARTIFACT_DIR BUCKET DISTRIBUTION_ID https://HOST.cloudfront.net ACCOUNT_ID NON_DEFAULT_PROFILE');
+if (!artifactDir || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket ?? '') || !/^E[A-Z0-9]+$/.test(distribution ?? '') || !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(origin ?? '') || !/^\d{12}$/.test(account ?? '') || !profile || profile === 'default' || extra.length || (environmentCredentials ? !/^[\w+=,.@-]{1,64}$/.test(expectedRole ?? '') : expectedRole !== undefined || profile.startsWith('-'))) {
+  throw new Error('Usage: node deploy.mjs ARTIFACT_DIR BUCKET DISTRIBUTION_ID https://HOST.cloudfront.net ACCOUNT_ID NON_DEFAULT_PROFILE | --environment EXPECTED_ROLE_NAME');
 }
-const aws = async (...args) => (await run('aws', [...args, '--profile', profile, '--region', 'ca-central-1'], { maxBuffer: 5_000_000 })).stdout;
+if (environmentCredentials && !['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'].every(key => process.env[key])) throw new Error('Temporary environment credentials are required');
+const aws = async (...args) => (await run('aws', [...args, ...(environmentCredentials ? [] : ['--profile', profile]), '--region', 'ca-central-1'], { maxBuffer: 5_000_000 })).stdout;
 const hash = data => createHash('sha256').update(data).digest('hex');
 const dir = resolve(artifactDir);
 const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
@@ -27,6 +29,8 @@ if (manifest.version !== 1 || !/^[a-f0-9]{40}$/.test(manifest.commit) || !/^[a-f
 // Confirm the caller is a non-root identity in the account supplied by the operator.
 const identity = JSON.parse(await aws('sts', 'get-caller-identity', '--output', 'json'));
 if (identity.Account !== account || identity.Arn.endsWith(':root')) throw new Error('AWS identity does not match the approved non-root account');
+const [assumedRoleArn, roleName, sessionName, ...identityExtra] = identity.Arn.split('/');
+if (environmentCredentials && (assumedRoleArn !== `arn:aws:sts::${account}:assumed-role` || roleName !== expectedRole || !sessionName || identityExtra.length)) throw new Error('AWS identity is not the expected assumed role');
 // Cross-check the hostname and bucket against the chosen distribution before
 // uploading. The origin is expected in the selected Canada Central region.
 const target = JSON.parse(await aws('cloudfront', 'get-distribution', '--id', distribution, '--output', 'json')).Distribution;

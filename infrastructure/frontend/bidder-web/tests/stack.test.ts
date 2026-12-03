@@ -24,6 +24,20 @@ test('operator preview creates private hosting without a publisher role or boots
   assert.ok(template.toJSON().Outputs.PreviewUrl);
 });
 
+test('adding the publisher preserves the deployed operator hosting resources', () => {
+  const make = (stage: 'operator' | 'ready') => Template.fromStack(new FrontendStack(
+    new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,
+  )).toJSON();
+  const operator = make('operator');
+  const ready = make('ready');
+  const added = Object.entries(ready.Resources as Record<string, { Type: string }>).filter(([id]) => !operator.Resources[id]);
+  assert.deepEqual(added.map(([, resource]) => resource.Type).sort(), ['AWS::IAM::Policy', 'AWS::IAM::Role']);
+  for (const [id] of added) delete ready.Resources[id];
+  delete ready.Parameters.PublisherBoundaryArn;
+  delete ready.Outputs.PublisherRoleArn;
+  assert.deepEqual(ready, operator);
+});
+
 test('staged distribution import adds only a retained distribution to the private baseline', () => {
   const make = (stage: 'baseline' | 'import') => Template.fromStack(new FrontendStack(
     new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }, stage,

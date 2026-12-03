@@ -45,8 +45,9 @@ bootstrap plan.
 distribution, without CDK bootstrap or a GitHub publisher role. It requires the imported OAC ID.
 The bucket and distribution are retained, including after failed operations, and need deliberate
 cleanup. CloudFormation without a service role uses the operator's permissions, which can be broader
-than the resources in this template. Review the new-stack change set, identity, existing account
-resources and costs before execution; this is not evidence of a deployed site or a CI/CD workflow.
+than the resources in this template. The operator-led synthetic preview was deployed and initially
+checked on 2026-12-03; see the [handoff](../../../handoff.md). It does not establish a CI/CD workflow
+or verify a narrowly scoped execution role. Review subsequent changes and deployed operations separately.
 
 CI packages the bidder build only after checks pass. `preview.tar.gz` contains the build and a
 commit marker in the entry HTML; the separate `manifest.json` records the commit, the archive's
@@ -55,16 +56,21 @@ self-reference. This checksum detects changes but does not authenticate the arch
 retrieve both from the trusted successful CI run. CI retains them for 30 days: preserve a known-good
 copy elsewhere before expiry if rollback may be needed.
 
-`deploy.mjs` is an **unreviewed local draft**, not an approved deployment workflow. It has not been
-tested against AWS. Its intended order is assets, entry, marker, invalidation, wait, and content
+`deploy.mjs` remains a **draft**, not an approved automated deployment workflow. It published one
+synthetic artifact using the approved operator identity; repeat publication, scoped publisher access
+and deployed recovery remain unverified. Its order is assets, entry, marker, invalidation, wait, and content
 verification. Conditional asset writes protect existing filenames; a matching existing object can be
 reused. A failed publication can leave a partially updated preview and must be treated as failed.
 The synthesized publisher role trusts the `integration` GitHub environment of
 `amir-candido/auction-pro-si`, limits object access to the preview, and limits CloudFront actions
 to its distribution. It assumes the account already has the GitHub OIDC provider. GitHub
-environment branch restrictions and protection must be configured and reviewed: the AWS OIDC
-environment subject alone does not restrict branches. No workflow currently assumes this role;
-the draft script requires a named AWS CLI profile. Review that credential path before use.
+environment restrictions and branch protection were configured and read back, but their enforcement
+and workflow administration still need review: the AWS OIDC environment subject alone does not restrict
+branches. No workflow currently assumes this role. The draft script accepts a named non-default
+AWS CLI profile for operators, or `--environment EXPECTED_ROLE_NAME` for temporary environment
+credentials. The latter requires a session token and rejects an STS caller outside the named
+assumed role and target account before any writes. It does not prove GitHub OIDC provenance or
+effective permissions; those remain to be verified before enabling automated delivery.
 The stack requires the ARN of a separately administered publisher permissions boundary. The
 parameter's format check and local synthesis do not verify its contents, account or ownership.
 The proposed deny-all-first creation and subsequent exact-resource policy review are documented
@@ -77,8 +83,9 @@ write or delete result can leave a lock behind. An operator must first establish
 is still running and inspect the lock and target before deliberately removing it, then retry or
 restore the retained known-good artifact. Never automatically expire or remove the lock. The lock
 does not prevent direct writes or another tool that ignores it; restrict all writers and coordinate
-infrastructure changes operationally. Its behavior has only been exercised with a fake AWS CLI.
+infrastructure changes operationally. The uncontended path ran in the initial publication; contention,
+uncertain outcomes and recovery have only been exercised locally with a fake AWS CLI.
 
 The local fake-AWS test covers a failed marker upload followed by restoring the prior artifact; a
 failed recovery still leaves the environment untrusted. Bootstrap and execution permissions,
-actual smoke checks, concurrency and rollback remain to be reviewed and verified before use.
+deployed concurrency and rollback remain to be reviewed and verified before relying on them.

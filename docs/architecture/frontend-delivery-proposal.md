@@ -249,13 +249,67 @@ Local review: the publisher trust limits OIDC audience and repository integratio
 but that subject does not constrain branches. Review GitHub environment protections and the
 pre-existing OIDC provider. The role can write the preview objects, invalidate/read the one
 distribution and read/write/delete the one lock object. Its mutable-object grants cannot enforce
-cooperative locking, and the script's operator profile is not yet connected to the OIDC role.
+cooperative locking. The publisher's temporary environment credential mode is locally tested;
+no workflow currently connects it to the OIDC role.
 AWS documents that the default CDK CloudFormation execution role uses AdministratorAccess without
 a permissions boundary; choose and review a suitably scoped execution policy and boundary before
 bootstrap rather than relying on that default. The actual account bootstrap state, deployer and
 execution policies, service permissions and role-passing constraints remain unverified.
 See [AWS CDK security guidance](https://docs.aws.amazon.com/cdk/v2/guide/best-practices-security.html)
 and [S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).
+
+#### Publisher permission review - 2026-12-03
+
+The deployed operator stack has no publisher role and used `devAdmin` for the first publication.
+The proposed role is present only in the local full and ready templates. Comparing its policy with
+`deploy.mjs` gives this static mapping, not proof of effective permissions:
+
+| Publisher operation | Candidate permission and target |
+|---|---|
+| Check the selected distribution and origin | `cloudfront:GetDistribution` on the preview distribution |
+| Create assets; read an existing asset on a conditional-write conflict | `s3:PutObject` and `s3:GetObject` on the preview bucket's `assets/*` |
+| Publish entry and version marker | `s3:PutObject` on `index.html` and `version.json`; the candidate also allows `s3:GetObject` for these keys |
+| Acquire and release the cooperative lock | `s3:PutObject` and `s3:DeleteObject` on `control/publish.lock`; the candidate also allows `s3:GetObject` for inspection |
+| Invalidate and wait for invalidation | `cloudfront:CreateInvalidation` and `cloudfront:GetInvalidation` on the preview distribution |
+
+The script also calls STS `GetCallerIdentity` and reads public HTTPS responses. The initial
+publication with `devAdmin` cannot prove the candidate actions suffice under a restricted role,
+including AWS CLI transfer behavior. The candidate boundary limits identity permissions only; it
+does not grant access or by itself establish the effect of other applicable policies. Its trust
+targets the GitHub `integration` environment. The script also supports temporary environment
+credentials with an expected assumed role and account; this path has only been exercised with a
+fake AWS CLI. No workflow currently obtains those credentials or assumes the role. The existing CI job has
+read-only repository permission and no deployment step. GitHub protection settings have been read
+back, but effective enforcement and administrators' access require review. The lock is cooperative:
+the role's object writes do not enforce use of the lock by other writers.
+
+Before enabling automated delivery, review the actual target IDs, publisher and boundary policies,
+trust, workflow credential path and all other effective grants; verify intended operations and
+denials under the actual identity. Review infrastructure role lifecycle and service-role access
+separately. A missing or failed permission check is a blocker, not a reason to broaden access.
+No role, policy, workflow or AWS resource was changed by this local review.
+
+The candidate GitHub credential path uses the AWS-maintained
+[credentials action](https://github.com/aws-actions/configure-aws-credentials) to request an OIDC
+session and expose temporary credentials to a dedicated deployment job. That job would require
+`id-token: write`, the protected `integration` environment, a reviewed exact role and allowed
+account, and an action pinned to a reviewed immutable revision. It would invoke the publisher's
+`--environment EXPECTED_ROLE_NAME` mode. The publisher checks the returned STS account and assumed
+role name, which establishes the caller identity but does not independently prove how it assumed
+the role. Do not write credentials to an AWS profile or print them. Artifact provenance, job
+trigger, environment enforcement, action version and actual effective permissions must be reviewed
+and tested before this candidate becomes a deployment workflow.
+
+#### Operator-to-publisher template comparison - 2026-12-03
+
+Local synthesis of the current operator template structurally matched the stored template reviewed
+for the initial preview deployment. A synthesized-template test compared operator and ready stages
+with the same account, region and stack ID: the ready stage adds an IAM role and inline policy,
+the required boundary parameter and the publisher ARN output, with all other template content
+unchanged. This supports review of the existing-stack transition, but it is not a CloudFormation
+change set, a live drift check, or evidence of effective permission. It does not create the GitHub
+OIDC provider or the independently administered boundary. Verify those dependencies and inspect the
+actual change set, role trust, grants, boundary and denial cases before enabling any publisher.
 
 #### Local permission and bootstrap review - 2026-12-02
 

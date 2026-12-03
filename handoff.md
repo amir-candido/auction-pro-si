@@ -585,3 +585,39 @@ Scoped automated deployment permissions, repeat publication, recovery verificati
 remain separate work; completing the design review is not release acceptance. GitHub issue #3
 was updated with all five accepted criteria, the review evidence and these limitations, and closed
 as completed. The supporting local documentation changes are uncommitted.
+
+Issue #5 already tracks implementation of the preview tracer. Its acceptance criteria and evidence
+now record the initial synthetic deployment and the remaining scoped permission review, controlled
+delivery, repeat-publication and recovery verification, and teardown procedure. Its cost wording
+reflects spec version 0.6; a cost estimate is not a gate. Issue #5 remains open. Next select one
+bounded slice from that issue for implementation and verification.
+
+The first issue #5 permission-review slice maps the draft publisher's AWS operations to the local
+candidate role and boundary in the delivery proposal. The first deployed publish used `devAdmin`,
+so it did not verify scoped permissions. The named-profile script and GitHub OIDC trust have no
+implemented credential bridge; effective permissions, GitHub enforcement, transfer behavior,
+concurrency and recovery remain open. `npm run test:frontend-infra` passed 19 tests with the
+existing baseline unused-parameter warning; `npm run typecheck:frontend-infra` passed. The README
+now distinguishes the initial deployed check from unverified automation. Evidence was added to
+issue #5. No AWS changes were made; the local documentation remains uncommitted. Next review the
+concrete automated credential path and effective publisher permissions before enabling automation.
+
+The draft publisher now accepts explicit temporary environment credentials with an expected STS
+assumed role name, checking account and role before any write; its named-profile operator mode is
+retained. At the agreed fake-AWS publisher seam, the first regression run observed that an unknown
+mode was accepted and the wrong caller was not rejected; a second red run showed missing temporary
+credentials were not rejected before identity lookup. Both checks pass after implementation.
+`npm run test:frontend-infra` passed all 19 tests with the existing baseline unused-OAC-parameter
+warning; `npm run typecheck:frontend-infra` and `git diff --check` passed. The proposal describes a
+candidate GitHub OIDC action path, but no workflow or role is enabled and the role check does not
+prove OIDC provenance. Effective AWS permissions, workflow and GitHub controls, artifact provenance,
+repeat publication and recovery remain unverified. No deployed AWS action was run. Next review the
+actual scoped role and workflow controls before preparing any deployment or deployed verification.
+
+The local operator-to-ready template check now verifies that adding the publisher changes no
+existing template resources: it adds an IAM role, inline policy, boundary parameter and publisher
+output. Current operator synthesis also structurally matches the stored template reviewed for the
+initial deployment. `npm run test:frontend-infra` passed 20 tests with the existing baseline
+unused-OAC-parameter warning, and `npm run typecheck:frontend-infra` passed. This is a local template
+comparison, not a live drift check, change set or effective-permissions test. The OIDC provider,
+independent boundary and workflow controls remain to be reviewed before enabling a publisher.
