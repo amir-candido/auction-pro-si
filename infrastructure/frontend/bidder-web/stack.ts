@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { CfnOutput, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, CfnParameter, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -36,7 +36,13 @@ export class FrontendStack extends Stack {
     });
     const cfnDistribution = distribution.node.defaultChild as cloudfront.CfnDistribution;
     cfnDistribution.addPropertyOverride('DistributionConfig.ViewerCertificate.CloudFrontDefaultCertificate', true);
+    const publisherBoundary = new CfnParameter(this, 'PublisherBoundaryArn', {
+      type: 'String',
+      description: 'ARN of the separately administered publisher permissions boundary',
+      allowedPattern: '^arn:[a-z0-9-]+:iam::[0-9]{12}:policy/.+$',
+    });
     const publisher = new iam.Role(this, 'Publisher', {
+      permissionsBoundary: iam.ManagedPolicy.fromManagedPolicyArn(this, 'PublisherBoundary', publisherBoundary.valueAsString),
       assumedBy: new iam.WebIdentityPrincipal(
         `arn:${this.partition}:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
         { StringEquals: {

@@ -231,6 +231,165 @@ execution policies, service permissions and role-passing constraints remain unve
 See [AWS CDK security guidance](https://docs.aws.amazon.com/cdk/v2/guide/best-practices-security.html)
 and [S3 conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).
 
+#### Local permission and bootstrap review - 2026-12-02
+
+This is a review proposal, not a validated IAM policy or permission to bootstrap. The local
+`AuctionProBidderPreview` synthesis uses region `ca-central-1` and an unresolved account. It
+contains an S3 bucket and policy, a CloudFront function, origin access control and distribution,
+and an IAM publisher role with an inline policy. The bucket is retained on stack deletion. The
+assembly uses the default `hnb659fds` bootstrap qualifier, references its deploy, file-publishing,
+lookup and CloudFormation execution roles, and has a file asset for the template. It contains no
+Docker image asset. The current local bootstrap template also defines an image-publishing role and
+other shared resources; their presence does not mean this stack needs image publication. Review
+the actual existing bootstrap before any update, since it may serve other stacks.
+
+| Identity or component | Proposed minimum responsibility and review |
+| --- | --- |
+| Bootstrap operator | Separately reviewed, time-limited authority to create or update the bootstrap stack and its IAM resources. Inspect an existing bootstrap, its users, version, trust and execution policies first; never assume it is dedicated to this preview or change it implicitly. No cross-account trust is needed for the proposed same-account operator path. |
+| Infrastructure deployer | A named, non-root operator profile, with permission to use only the reviewed CDK deploy and file-publishing path and the intended CloudFormation stack. Review lookup permissions only if required. Limit passing the execution role to CloudFormation. Restrict who can create or update this stack: AWS notes that stack operators can use its existing service role even without a fresh `iam:PassRole` grant. |
+| CloudFormation execution role | A customer-managed policy and suitable boundary scoped to this stack's reviewed resources and lifecycle, separate from publisher permissions. S3 bucket creation and bucket-policy management, CloudFront function, origin access control and distribution lifecycle, and the publisher IAM role and inline policy need explicit review. Include the read, tagging, update and cleanup operations actually required by CloudFormation, and account for retained buckets and rollback. Do not infer a complete action list from the template alone. |
+| Publisher | Existing synthesized GitHub OIDC role: object access to the three preview paths and the lock, plus distribution-specific inspection and invalidation. Its trust has an exact repository/environment subject and `sts.amazonaws.com` audience. Verify the actual provider and integration environment protection, branch restrictions and who can modify workflows or approve deployments. PR CI has no deployment job or `id-token: write` grant. |
+| Human publisher | The draft CLI requires an explicit named AWS profile, but the synthesized role trusts GitHub OIDC only. For the operator-led tracer, prepare a separate, reviewed non-root human identity with the same narrowly scoped publishing actions, rather than assuming the existing GitHub trust lets a human use it. Restrict other object writers and require the same lock procedure. The precise identity and grants are not yet configured or verified. |
+
+The execution role needs additional guardrails. AWS's [CloudFront authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
+shows that creation of distributions, functions and origin access controls does not support a
+resource ARN, so those actions require `Resource: "*"` if granted. Scope supported operations to
+the intended resources, use supported request-tag conditions where effective, and review creation
+permissions separately. The generated bucket and publisher role names and distribution ID are not
+known from this account-independent synthesis; a policy claiming exact resource-level restrictions
+must resolve the creation and replacement lifecycle first. Creating a role and editing its inline
+policy can confer more authority than intended: constrain the permitted role and require a reviewed
+permissions boundary that cannot be removed or modified by the execution role. A boundary on the
+execution role alone does not automatically constrain the separate publisher role. Also control
+who can alter the execution policy, boundary, stack template, bucket policy and role trust.
+
+##### Candidate policy design - not ready to attach
+
+The following is a concrete review target for a dedicated preview, not a complete deployable
+execution policy. `ACCOUNT`, `PREVIEW_BUCKET`, `DISTRIBUTION_ID`, `PUBLISHER_ROLE_NAME` and
+`BOUNDARY_NAME` stand for values to be verified in the target account. They are not literal IAM
+policy variables. Account-specific resource names and replacement procedures must be resolved
+before creating an enabling policy. The local stack requires a `PublisherBoundaryArn` parameter
+and attaches that boundary to the publisher role. The parameter only checks the ARN shape; it does
+not establish that the policy belongs to the approved account, is properly administered or has the
+intended contents. The execution policy must require the exact reviewed ARN independently.
+
+The proposed publisher boundary, once the actual bucket and distribution are known, has the
+following maximum permissions. It can also inform the separate operator publisher policy; a
+boundary does not itself grant permissions. The action set matches the current synthesized
+publisher policy and script. Replace the placeholders only after reviewing actual resources:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::PREVIEW_BUCKET/assets/*",
+        "arn:aws:s3:::PREVIEW_BUCKET/index.html",
+        "arn:aws:s3:::PREVIEW_BUCKET/version.json"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::PREVIEW_BUCKET/control/publish.lock"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["cloudfront:GetDistribution", "cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      "Resource": "arn:aws:cloudfront::ACCOUNT:distribution/DISTRIBUTION_ID"
+    }
+  ]
+}
+```
+
+For the execution role's IAM portion, a candidate creation grant is limited to the one publisher
+role and requires the separately administered boundary at creation:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "iam:CreateRole",
+  "Resource": "arn:aws:iam::ACCOUNT:role/PUBLISHER_ROLE_NAME",
+  "Condition": {
+    "StringEquals": {
+      "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT:policy/BOUNDARY_NAME"
+    }
+  }
+}
+```
+
+Other role lifecycle actions must also be constrained to that role and, where supported, the same
+boundary; protect the boundary policy and its versions from the execution and publisher roles.
+Do not grant boundary removal. Restrict modification of the role's trust and inline policy to the
+reviewed stack and operator process; a boundary limits permissions but does not itself constrain
+who may assume a role. Review role recreation, updates and rollback. AWS documents the applicable
+conditions in its [IAM authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_iam.html).
+
+Candidate CloudFormation execution-policy action groups to review against the actual provider
+lifecycle are:
+
+| Resource | Candidate actions and intended scope | Open work |
+| --- | --- | --- |
+| S3 origin | `s3:CreateBucket`, `s3:GetBucketLocation`, `s3:GetBucketPublicAccessBlock`, `s3:PutBucketPublicAccessBlock`, `s3:GetBucketPolicy`, `s3:PutBucketPolicy`, `s3:DeleteBucketPolicy`; scope bucket operations to the approved preview bucket. | Confirm all provider read, tagging, rollback and deletion actions actually needed. The generated bucket name is unknown before creation; define a safe naming and replacement procedure before granting a pattern. Retention and later object deletion need a separate operator decision. |
+| CloudFront function | `cloudfront:CreateFunction` on `*`; `cloudfront:DescribeFunction`, `cloudfront:GetFunction`, `cloudfront:UpdateFunction`, `cloudfront:PublishFunction`, `cloudfront:DeleteFunction` on the approved function ARN. | Verify handler and tag actions, including `AutoPublish`, and name/replacement constraints. |
+| CloudFront distribution | `cloudfront:CreateDistribution` on `*`; `cloudfront:GetDistribution`, `cloudfront:GetDistributionConfig`, `cloudfront:UpdateDistribution`, `cloudfront:DeleteDistribution` on the approved distribution ARN. | The distribution ID is assigned at creation; review how the initial role can complete creation and rollback before exact-ID permissions are possible. Review required tagging and managed cache-policy reads. |
+| Origin access control | `cloudfront:CreateOriginAccessControl` on `*`; `cloudfront:GetOriginAccessControl`, `cloudfront:GetOriginAccessControlConfig`, `cloudfront:UpdateOriginAccessControl`, `cloudfront:DeleteOriginAccessControl` on the approved OAC ARN. | The OAC ID is assigned at creation, and AWS lists no tag condition for these actions. Initial creation, rollback and replacement require explicit containment and review. |
+| Publisher IAM role | `iam:CreateRole` with the boundary condition above; candidate role-scoped `iam:GetRole`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`, `iam:UpdateAssumeRolePolicy`, `iam:DeleteRole`. | Confirm tagging, policy lifecycle and other provider calls, trust constraints and prevention of changes to boundary policy and versions. |
+
+This list is an investigation starting point, not a claim that CloudFormation will succeed or that
+these are the only calls needed. AWS's [CloudFront authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
+identifies the supported ARN and condition keys. Do not treat the example publisher boundary as a
+boundary on the execution role.
+
+**Proposed creation order.** To handle resource IDs that do not exist yet, an independent IAM
+administrator first creates a dedicated customer-managed boundary with an explicit deny of all
+actions on all resources. A deny-all boundary is deliberately inactive for publishing. The
+reviewed execution policy requires that exact boundary on the publisher role and cannot edit,
+replace or delete it or its policy versions. The stack then creates its resources and the bounded
+role. After the operator verifies the account, bucket and distribution from the completed stack,
+the independent administrator reviews the exact-resource publisher policy above and makes it the
+boundary's default version. Only after reviewing the trust, all other applicable policies and
+denial cases should a permitted publisher be enabled. A failed step leaves publishing disabled or
+the environment untrusted until reviewed; do not automatically broaden or remove the boundary.
+
+The initial policy body is:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{ "Effect": "Deny", "Action": "*", "Resource": "*" }]
+}
+```
+
+Use a dedicated boundary: changing the default policy version affects every identity using that
+policy. Restrict who can edit it, set its default version or alter its attachments, and verify that
+no other identity uses it before an update. Review new exact IDs and deny publishing during any
+bucket or distribution replacement; preserve old assets and rollback evidence. The final boundary
+contains scoped allows, so its implicit denies do not necessarily restrict a same-account
+resource-based policy granting directly to an assumed-role session. Review resource policies and
+effective access as well; see [AWS's boundary evaluation rules](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html).
+The initial explicit deny and both policy stages have not been checked against deployed AWS.
+
+Before preparing a deploy command, establish an approved account and non-root profile, inspect the
+existing bootstrap and OIDC provider through user-operated AWS commands, and compare their actual
+policies and trust with this proposal. Produce and review the exact execution policy and boundary,
+including supported conditions and lifecycle operations; validate policy syntax and inspect a
+CloudFormation change set or CDK diff. Verify effective permissions and denial cases in the isolated
+synthetic account. IAM Access Analyzer validation and local synthesis do not establish effective
+permissions or a successful deployment. Do not weaken policies simply to get a deployment through.
+
+The deployment gate remains open: review estimated recurring and per-run cost and resource cleanup
+as required by the first-release spec; preserve a known-good artifact; confirm GitHub protections,
+publisher identity, scoped bootstrap and execution permissions, and operator-led synthetic HTTPS,
+origin-denial, route, concurrency and rollback checks. CloudFront is global and can incur charges.
+Provisioning and deployed verification require the separate account, region and profile approval
+described in `AGENTS.md`. GitHub issue #3 could not be retrieved during this local review, so its
+body and tracker evidence remain unreconciled.
+
 **Recovery and evidence.** Preserve a known-good archive and its digest outside the mutable served
 objects. Roll back by republishing that archive through the same ordering, invalidation and smoke
 checks; if recovery fails, mark the environment untrusted and stop promotion. Teardown is an

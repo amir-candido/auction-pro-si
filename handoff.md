@@ -126,6 +126,31 @@ CDK administrator execution policy needs a scoped alternative. Next review those
 the deployment gate, including cost requirements, before operator-led AWS verification. No AWS
 resources were created or verified; the publisher remains a draft.
 
+The 2026-12-02 local permission review inventories the synthesized stack and bootstrap roles and
+proposes separate bootstrap, infrastructure, CloudFormation, GitHub publisher and human publisher
+responsibilities in the [delivery proposal](docs/architecture/frontend-delivery-proposal.md#local-permission-and-bootstrap-review---2026-12-02).
+It identifies wildcard-only CloudFront creation actions, role-creation escalation risks and the
+operator/OIDC trust mismatch. The concrete execution policy and boundary, existing bootstrap and
+environment protections remain unverified. Next resolve those findings and review the required
+cost estimate before preparing an operator-led deployment. GitHub issue #3 was retried but remained
+unavailable. No AWS calls or infrastructure changes were made.
+
+The delivery proposal now includes a concrete candidate publisher-boundary policy, a guarded IAM
+role-creation statement and action-by-action execution-policy review targets. These are unverified
+drafts, not attachable deployment instructions. At that review the CDK publisher role had no
+boundary and the guarded creation statement would reject it; the subsequent local change below
+adds boundary attachment. CloudFront creation and replacement scope, existing
+bootstrap state, GitHub protections and the required cost review remain open. No AWS calls made.
+
+The local stack now requires a separately administered publisher boundary ARN and attaches it to
+the publisher role. A synthesized-template test initially failed for the missing parameter, then
+passed after implementation. The proposal starts with a dedicated explicit-deny-all boundary and
+updates it only after an independent administrator reviews the actual bucket and distribution IDs.
+This is a candidate operator sequence: policy ownership, exact execution policy, boundary version
+control, identity, effective permissions and replacement behavior remain to be reviewed and
+verified in AWS. No AWS commands or resources were used. Cost review is still required before
+provisioning; do not describe the artifact-delivery slice as deployed or complete.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

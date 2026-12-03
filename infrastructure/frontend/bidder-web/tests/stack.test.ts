@@ -70,3 +70,11 @@ test('publisher role trusts only the integration environment and its preview res
   const cloudfront = statements.find(statement => statement.Action.includes('cloudfront:CreateInvalidation'))!;
   assert.notEqual(cloudfront.Resource, '*');
 });
+
+test('publisher role requires a separately managed permissions boundary', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasParameter('PublisherBoundaryArn', Match.objectLike({ Type: 'String' }));
+  const parameters = template.toJSON().Parameters;
+  assert.equal(parameters.PublisherBoundaryArn.Default, undefined);
+  template.hasResourceProperties('AWS::IAM::Role', { PermissionsBoundary: { Ref: 'PublisherBoundaryArn' } });
+});

@@ -35,6 +35,10 @@ to its distribution. It assumes the account already has the GitHub OIDC provider
 environment branch restrictions and protection must be configured and reviewed: the AWS OIDC
 environment subject alone does not restrict branches. No workflow currently assumes this role;
 the draft script requires a named AWS CLI profile. Review that credential path before use.
+The stack requires the ARN of a separately administered publisher permissions boundary. The
+parameter's format check and local synthesis do not verify its contents, account or ownership.
+The proposed deny-all-first creation and subsequent exact-resource policy review are documented
+in the delivery proposal; neither the policy nor deployed permissions have been verified.
 
 Cooperating publisher invocations acquire `control/publish.lock` with a conditional S3 write
 before changing preview objects and hold it through verification. This includes rollback through
