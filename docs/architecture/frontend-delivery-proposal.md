@@ -1,10 +1,44 @@
-# Frontend tracer delivery design - draft for review
+# Frontend tracer delivery design
 
-This is a proposal for issue #3, not an approved design or authorization to provision AWS
-resources. The owner has agreed to TypeScript for CDK and confirmed a separate non-production
-AWS account. On 2026-12-02 the owner accepted Canada (Central), `ca-central-1`, for the origin
-and stated a $50 monthly budget; the currency was not specified. The account
-identity, region and resource impact require review before deployed AWS commands.
+The owner reviewed and accepted the delivery contract and dependency-aware breakdown for issue
+#3 on 2026-12-02, subject to the open implementation and verification work recorded below. The
+operator-led synthetic preview was deployed on 2026-12-03 with separate authorization. Candidate
+permissions and staged deployment approaches in this document are not automatically approved for
+use. Deployed AWS actions continue to require the identity and authorization checks in AGENTS.md.
+The selected CDK language is TypeScript, the origin region is `ca-central-1`, and the owner stated
+a $50 monthly budget with currency unspecified; cost estimation is not a deployment gate.
+
+## Preview lifecycle design - 2026-12-03
+
+The current synthetic preview is `AuctionProBidderPreview` in account `373130539423`, region
+`ca-central-1`: bucket `auctionpro-bidder-preview-373130539423-ca-central-1`, distribution
+`E32CHFJYNW3W6N` and its CloudFront router. The separately managed `AuctionProBidderPreviewOac`
+stack contains OAC `EW61BKQ768Z18`. Temporary OAC import roles also exist; determine their
+ownership and remaining use before changing them. Preserve unrelated distributions, OACs, roles
+and shared resources. The bucket and distribution have retain policies and can outlive the stack.
+
+**Stop and restart.** For a temporary stop, an operator can review and disable the preview
+distribution, wait for propagation and verify that the preview is no longer served. Disabling the
+distribution does not delete the bucket, objects, OAC or other resources and does not guarantee
+zero charges. Before restart, inspect the stack and live configuration, confirm the retained
+artifact and target identity, re-enable the distribution through a reviewed infrastructure change,
+wait for propagation, then verify HTTPS, the expected version and asset bytes, routing and direct
+origin denial. Reconcile any out-of-band configuration change with CloudFormation; do not assume
+the template reflects a manual disable or enable. This is a design, not an exercised runbook.
+
+**Recovery and teardown.** Preserve the approved artifact, manifest, revision, digests, stack and
+resource identifiers, change-set and verification evidence outside resources selected for deletion.
+Record any retained object versions and confirm no publisher is active; an uncertain lock requires
+inspection before deliberate removal. For recovery, republish a verified known-good artifact through
+the reviewed publication sequence and verify the served bytes; if recovery fails, treat the preview
+as untrusted. For deliberate teardown, inventory the actual stack, retained resources, associations
+and roles first. Review and authorize the exact resource-by-resource sequence: disable and delete
+the preview distribution after propagation, handle the retained bucket and its object versions only
+after an explicit data-preservation decision, and remove the preview router, OAC and dedicated roles
+only after confirming they have no remaining associations or uses. Reconcile retained resources and
+stack state throughout; never delete a shared bootstrap resource or unrelated account resource as
+part of preview cleanup. Verify the resulting inventory and retain the evidence. Teardown is
+destructive, is not exercised by this design, and needs separate authorization.
 
 ## First tracer
 

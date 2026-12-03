@@ -562,3 +562,26 @@ matched the local template. The change set is `CREATE_COMPLETE` / `AVAILABLE`, h
 and proposes exactly four additions: the preview bucket, bucket policy, CloudFront function and
 distribution. It has not been executed. The owner's authorization covered the checks; agent-run
 execution and publication still require explicit authorization under deployed AWS verification.
+
+The owner subsequently authorized execution, publication and HTTPS/private-origin checks. On
+2026-12-03 the agent verified `devAdmin` in account `373130539423`, rechecked the available change
+set, and executed it in `ca-central-1`. Stack `AuctionProBidderPreview` reached `CREATE_COMPLETE`.
+The synthetic preview is at https://d8otylmvd6o1y.cloudfront.net, distribution `E32CHFJYNW3W6N`,
+with private bucket `auctionpro-bidder-preview-373130539423-ca-central-1`. The operator publisher
+verified the entry, marker and all assets for revision `b6e9eac706477d90661a520d3bb979d4efd07109`
+and archive SHA-256 `7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc9018f`.
+HTTPS root and a nested auction route returned the expected entry digest; HTTP redirected to HTTPS,
+a missing asset returned 403, and an anonymous direct S3 request for `index.html` returned 403.
+These are point-in-time synthetic preview checks, not release acceptance or a complete security
+review. The retained bucket and distribution remain and may incur charges. Automated deployment,
+publisher permission review, recovery and further deployed verification remain outstanding.
+
+On 2026-12-03 the owner accepted the issue #3 criterion assessment: the design review meets
+criteria 1, 2, 3 and 5, with implementation and verification tracked separately. The preview
+lifecycle design now describes stop, restart, recovery, evidence preservation and deliberate
+teardown for criterion 4; those operations are not exercised or authorized by the design. The
+delivery proposal's opening now records the accepted review and the deployed operator-led tracer.
+Scoped automated deployment permissions, repeat publication, recovery verification and teardown
+remain separate work; completing the design review is not release acceptance. GitHub issue #3
+was updated with all five accepted criteria, the review evidence and these limitations, and closed
+as completed. The supporting local documentation changes are uncommitted.
