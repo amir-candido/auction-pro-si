@@ -1,5 +1,19 @@
 # Current handoff
 
+## Preview tracer decision - 2026-12-03
+
+The owner chose to move on from the synthetic preview and defer durable known-good artifact
+preservation, a recovery or forward-fix rehearsal, scoped-permission verification and teardown
+verification. GitHub OIDC automation remains deferred. The deployed and repeat-publication evidence
+and limitations are in the [delivery proposal](docs/architecture/frontend-delivery-proposal.md).
+Issue #5 is closed as not planned at the owner's request; its deferred criteria are not claimed complete. This decision does not
+authorize release, teardown, broader permissions or a change to the CI/CD direction for client
+deployments. The browser visual check remains unverified.
+
+The next independent open issue is #4, a bounded design review of bid replay authorization and
+closing-worker selection. It does not authorize implementation of the bid engine. Await the owner's
+choice of next work; the earlier instruction not to build the API or database remains in force.
+
 ## Current objective
 
 Restart the API using Express and rebuild the database code from scratch. Retain the bidder and

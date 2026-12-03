@@ -1,5 +1,90 @@
 # Frontend tracer delivery design
 
+## Bidder preview tracer status - 2026-12-03
+
+**Decision (2026-12-03):** The owner chose to move on from preview work and defer durable artifact preservation, a recovery or forward-fix rehearsal, scoped-permission verification and teardown verification. GitHub OIDC automation remains deferred. This does not change the accepted CI/CD direction for initial client deployments or authorize broader permissions, teardown or production release. The runbook and design below remain historical reference.
+
+**Deployed:** In account `373130539423`, region `ca-central-1`, stack `AuctionProBidderPreview` serves https://d8otylmvd6o1y.cloudfront.net through distribution `E32CHFJYNW3W6N`, private bucket `auctionpro-bidder-preview-373130539423-ca-central-1` and a CloudFront router. Stack `AuctionProBidderPreviewOac` manages OAC `EW61BKQ768Z18`. This is the operator-stage stack: the initial publish used `devAdmin`; no publisher role or GitHub OIDC workflow was deployed. Resources were created during deployment on 2026-12-03; subsequent local review did not change AWS resources.
+
+**Evidence recorded:** [handoff](../../handoff.md) records the initial HTTPS and deep-link entry digest, HTTP redirect, missing-asset and direct-S3 403 checks, and publisher verification of entry, marker and assets. Deployed revision `b6e9eac706477d90661a520d3bb979d4efd07109` has archive SHA-256 `7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc9018f`. OAC import and drift were checked. These are point-in-time checks, not release acceptance.
+
+**Status:** The operator-led synthetic preview was deployed and republished; evidence follows. The owner has chosen not to pursue the remaining preview verification now. Issue #5 was closed as not planned at the owner's request; its deferred acceptance criteria are unverified and the tracer is not claimed as release-ready. The browser banner has not been visually checked.
+
+**Deferred from this milestone:** OIDC provider, publisher boundary and role deployment, privileged GitHub workflow, artifact-selection logic, and their security review. Run `46545924441` had no retained artifact when inspected; CI contains an upload step, but successful retention has not been demonstrated for that run. Before automation, demonstrate a retained trusted artifact and review environment approvals, workflow protections and action pinning. Local ready-stage templates are not deployed or approved. Budget currency and actual spend remain unverified; the owner removed cost estimation as a deployment gate.
+
+**Working tree:** clean at the start of this review. Revision-check work is already committed as `493f4f0`; it is a local check, not proof of artifact provenance. Preserve it pending deliberate review; no revert or new commit is implied.
+
+### Repeat-publication evidence - 2026-12-03
+
+With explicit session authorization, the agent verified STS identity `devAdmin` in account
+`373130539423`, region `ca-central-1`. At approximately 21:25 UTC, `curl -sS -i` against the
+CloudFront root and `/auctions/123` returned 200 HTML containing the disconnected-preview banner;
+`/assets/does-not-exist.js` returned 403 XML, and anonymous direct S3 access to `index.html`
+returned 403. `/version.json` returned the recorded revision and archive digest. A browser visual
+check could not run because the browser access host was unavailable; HTML content is not visual proof.
+
+At approximately 21:27 UTC the following repeat publication exited 0 and reported verified preview
+`b6e9eac706477d90661a520d3bb979d4efd07109` and archive SHA-256
+`7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc9018f` after the publisher's
+entry, marker and asset byte checks and invalidation. This rewrote preview objects and created a
+CloudFront invalidation. The artifact was verified locally against the recorded digest first.
+
+```sh
+node infrastructure/frontend/bidder-web/deploy.mjs /tmp/auctionpro-operator-artifact auctionpro-bidder-preview-373130539423-ca-central-1 E32CHFJYNW3W6N https://d8otylmvd6o1y.cloudfront.net 373130539423 devAdmin
+```
+
+Repeat publication is not a recovery rehearsal; the owner has deferred a distinct known-good artifact and a recovery or forward-fix rehearsal. The artifact in `/tmp` is temporary. Effective scoped
+permissions, lock recovery, concurrent publishers, and teardown remain unverified. Issue #5 was later
+closed as not planned; its controlled-delivery and scoped-permissions criteria were deferred.
+
+## Bidder preview operator runbook
+
+These commands target synthetic preview account `373130539423`, region `ca-central-1`, profile `devAdmin`. The operator runs deployed AWS and endpoint commands under the repository's AWS policy. Confirm the target and non-root identity before every session; stop on a mismatch. Repeat publication changes S3 objects and creates a CloudFront invalidation, with possible charges. Teardown is destructive and requires separate authorization and a data-preservation decision. Do not run the teardown merely because it is documented.
+
+### Capture verification evidence
+
+Record UTC timestamp, operator, command, result and any failure in issue #5 once access is available. Avoid credentials and sensitive data. The previous evidence is in [handoff](../../handoff.md); these checks add current evidence rather than replacing it.
+
+```sh
+date -u '+%Y-%m-%dT%H:%M:%SZ'
+aws sts get-caller-identity --profile devAdmin --region ca-central-1
+curl -sSI https://d8otylmvd6o1y.cloudfront.net/
+curl -sSI https://d8otylmvd6o1y.cloudfront.net/auctions/123
+curl -sSI https://d8otylmvd6o1y.cloudfront.net/assets/does-not-exist.js
+curl -sSI https://auctionpro-bidder-preview-373130539423-ca-central-1.s3.ca-central-1.amazonaws.com/index.html
+curl -fsS https://d8otylmvd6o1y.cloudfront.net/version.json
+```
+
+Expect HTTPS 200 HTML for root and the deep-link response, a 403 or 404 for the missing asset without HTML fallback, and 403 for anonymous direct S3 access. Compare the version response with the artifact manifest, not just the current Git HEAD. Open both routes in a browser and record whether the disconnected synthetic preview banner is visible; headers alone cannot establish this.
+
+The original artifact currently exists at `/tmp/auctionpro-operator-artifact`, which is temporary and may disappear. Before reuse, check its manifest and archive digest against the status snapshot above, and preserve both files in an operator-controlled location outside temporary storage. The publisher performs further archive and entry checks. Do not substitute a freshly built artifact and call it the same artifact.
+
+```sh
+cat /tmp/auctionpro-operator-artifact/manifest.json
+sha256sum /tmp/auctionpro-operator-artifact/preview.tar.gz
+node infrastructure/frontend/bidder-web/deploy.mjs /tmp/auctionpro-operator-artifact auctionpro-bidder-preview-373130539423-ca-central-1 E32CHFJYNW3W6N https://d8otylmvd6o1y.cloudfront.net 373130539423 devAdmin
+```
+
+Run from the repository root only after identity, digest and target match. Capture the publisher's result, including its byte verification. If the artifact is missing or fails validation, stop and record the gap. A same-artifact repeat is not a rollback rehearsal: identify and verify a distinct known-good artifact and republish it, or agree and exercise a forward-fix rehearsal under issue #5's acceptance criteria. If neither is available, record the gap; do not claim recovery was verified. A failed publish can leave mixed content; follow the lock and recovery guidance in the [hosting README](../../infrastructure/frontend/bidder-web/README.md).
+
+### Teardown preparation - do not execute without authorization
+
+1. Verify identity and inventory stack resources and live associations. Preserve the artifact, manifests and evidence outside the resources to be deleted. Confirm no publisher is active and inspect any publication lock. The router's physical ID must be discovered from the stack; do not guess it.
+
+   ```sh
+   aws cloudformation list-stack-resources --stack-name AuctionProBidderPreview --profile devAdmin --region ca-central-1
+   aws cloudformation list-stack-resources --stack-name AuctionProBidderPreviewOac --profile devAdmin --region ca-central-1
+   aws cloudfront get-distribution --id E32CHFJYNW3W6N --profile devAdmin --region ca-central-1
+   aws s3api list-object-versions --bucket auctionpro-bidder-preview-373130539423-ca-central-1 --profile devAdmin --region ca-central-1
+   ```
+
+2. Agree which objects, object versions and evidence to retain and obtain specific authorization for deletion. Inspect stack deletion policies and dependencies: the bucket and distribution are retained, and the distribution can still reference the router and OAC. Review a resource-by-resource deletion plan and any required stack changes before taking action.
+3. Disable distribution `E32CHFJYNW3W6N`, wait for deployment, then delete that exact distribution using its current configuration and ETag. Verify it is gone before removing the router or OAC. Preserve all unrelated distributions and OACs.
+4. Reconcile `AuctionProBidderPreview` and remove its remaining managed router and bucket policy in a reviewed order. Handle retained bucket `auctionpro-bidder-preview-373130539423-ca-central-1` and its object versions only as authorized; verify the bucket's ownership and contents before any removal.
+5. Confirm OAC `EW61BKQ768Z18` has no remaining associations, then reconcile `AuctionProBidderPreviewOac` and its retained OAC before any authorized removal. Inspect the dedicated IAM roles `/auctionpro/bidder-preview/oac-creator`, `/auctionpro/bidder-preview/oac-execution` and `/auctionpro/bidder-preview/oac-import-operator`, their policies, trust and remaining uses; decide separately whether to retain or delete each. Do not delete shared bootstrap resources.
+6. Verify final stack and resource inventories, account for retained resources and preserve dated teardown evidence. Exact mutating commands require a fresh inventory and reviewed deletion plan; they are intentionally not inferred from historical state.
+
+
 The owner reviewed and accepted the delivery contract and dependency-aware breakdown for issue
 #3 on 2026-12-02, subject to the open implementation and verification work recorded below. The
 operator-led synthetic preview was deployed on 2026-12-03 with separate authorization. Candidate
