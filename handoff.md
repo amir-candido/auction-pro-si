@@ -73,6 +73,33 @@ before connecting an API. Finalize the estimate and review the delivery contract
 implementation. GitHub issue #3 could not be retrieved because GitHub API access failed;
 reconcile its body once accessible. No resources were provisioned.
 
+On 2026-12-02 the owner accepted `ca-central-1`, stated a $50 monthly budget (currency and scope
+not specified), and did not know expected usage. The proposal now records a planning scenario and
+budget alert considerations. Current regional unit prices, other charges, account usage and the
+budget currency still need verification before a reliable estimate or deployment review. GitHub
+issue #3 remained inaccessible when retried. Continue the delivery design; do not interpret the
+budget as permission to provision.
+
+The owner subsequently asked to skip cost estimation for now and proceed with the rest. A concrete
+draft delivery contract now covers current bidder routes, artifact publication and recovery,
+permissions and testing seams. Cost estimation is deferred, not a current design task; the accepted
+spec still requires a cost review before provisioning, so reconcile that requirement at the deployment
+gate. The owner accepted the delivery contract and issue breakdown and authorized proceeding.
+
+The local CDK frontend foundation adds a private retained S3 origin, distribution-scoped CloudFront
+access, HTTPS redirect and navigation routing, with local synthesis and tests. It is not deployed.
+The next slice is artifact delivery, including preview labeling, caching, version identity, scoped
+publisher permissions and recovery. Bootstrap/execution permissions remain unreviewed; do not deploy
+this foundation independently or treat local assertions as deployed verification. GitHub issue #3
+remains unreconciled while access is unavailable.
+
+Local verification on 2026-12-02: `npm run test:frontend-infra`,
+`npm run typecheck:frontend-infra` and `npm run synth:frontend-infra` passed; bidder build and
+sample tests, and staff typecheck and build also passed. The staff build reported its existing
+large-chunk warning. Routing and stack tests initially failed before implementation; the stack
+test also exposed an assertion expecting a literal account rather than the synthesized account
+pseudo-parameter, which was corrected. CI has been updated locally but has not run remotely.
+
 A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
 has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker

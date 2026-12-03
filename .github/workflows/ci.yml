@@ -24,6 +24,12 @@ jobs:
         run: npm run build:bidder-web
       - name: Test bidder sample catalogue
         run: npm run test:bidder-web
+      - name: Type-check frontend infrastructure
+        run: npm run typecheck:frontend-infra
+      - name: Test frontend infrastructure
+        run: npm run test:frontend-infra
+      - name: Synthesize frontend infrastructure
+        run: npm run synth:frontend-infra > /dev/null
       - name: Type-check staff preview
         run: npm run typecheck:staff-web
       - name: Build staff preview

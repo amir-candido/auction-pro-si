@@ -2,7 +2,8 @@
 
 This is a proposal for issue #3, not an approved design or authorization to provision AWS
 resources. The owner has agreed to TypeScript for CDK and confirmed a separate non-production
-AWS account. Evaluate Canada (Central), `ca-central-1`, before finalizing the region. The account
+AWS account. On 2026-12-02 the owner accepted Canada (Central), `ca-central-1`, for the origin
+and stated a $50 monthly budget; the currency was not specified. The account
 identity, region, cost estimate and resource impact require review before deployed AWS commands.
 
 ## First tracer
@@ -52,20 +53,25 @@ Deployed AWS verification remains user-operated by default. Following design rev
 prepares commands and the operator approves the account, region and non-root profile, verifies
 identity, and runs them unless explicitly instructing the agent otherwise in that session.
 
-## Cost and lifecycle - unresolved
+## Cost and lifecycle - deferred
 
-The owner wants the minimum practical cost needed for verification. Estimate recurring and
+On 2026-12-02 the owner asked to skip cost estimation for now and proceed with the rest of the
+delivery design. The accepted first-release spec still requires an estimated ongoing and per-run
+cost review before provisioning; this deferral does not remove that existing deployment gate.
+The owner wants the minimum practical cost needed for verification. Eventually estimate recurring and
 per-deployment costs before provisioning using current AWS prices and
 explicit assumptions for S3 storage and requests, CloudFront requests and transfer, invalidations,
 DNS, logging, GitHub Actions and CDK bootstrap resources. Free-tier eligibility and current account
-usage are unknown; do not assume either. Agree an expected usage scenario and budget, then document
+usage are unknown; do not assume either. Use the planning scenario below, then document
 resource tags, cost monitoring, ownership, stop/restart options and deliberate teardown, including
 evidence preservation and treatment of retained S3 objects. CloudFront and other services can
 continue to incur charges even when nobody is actively using the preview.
 
 ## Open decisions and verification
 
-- Agree a minimal usage scenario and cost estimate. Before future API work, confirm the authoritative
+- Cost estimation is deferred at the owner's request. Before provisioning, reconcile the existing
+  cost-review requirement in the first-release spec; confirm budget currency if a comparison is made.
+  Before future API work, confirm the authoritative
   hosted zone, account ownership and DNS change process without affecting the existing website.
 - Confirm region and any data-location requirements; verify service availability and cost.
 - Review the exact bootstrap and deployment permissions, artifact retention, caching and failure
@@ -124,11 +130,12 @@ retrieved from GitHub in this environment and must be reconciled when access is 
 
 ### Cost estimate - preliminary and incomplete
 
-Candidate monthly scenario, awaiting owner confirmation: 1 GB total S3 Standard storage including
+Planning scenario, not a forecast: 1 GB total S3 Standard storage including
 retained artifacts, 10 GB CloudFront transfer to viewers, 100,000 HTTPS requests, 20 deployments,
-and 20 invalidation paths. Origin request counts, deployment upload counts, log retention and
+and 20 invalidation paths. The owner does not know expected usage. Origin request counts, deployment upload counts, log retention and
 GitHub usage still need measurement. Currency is USD; taxes excluded. Do not treat this as a
-budget or provisioning approval.
+total estimate or provisioning approval. The owner stated a $50 monthly budget without specifying
+currency; the budget scope and currency must be confirmed before a cost comparison.
 
 | Component | Preliminary estimate or outstanding input |
 | --- | --- |
@@ -139,6 +146,15 @@ budget or provisioning approval.
 | Certificates | The frontend uses CloudFront's default certificate. Future API certificate and renewal costs require review. |
 | Other | S3 requests, retained bootstrap assets, logging, GitHub Actions minutes/artifacts, alarms and any tax remain to be estimated. No reliable total or per-deployment price is yet available. |
 
+Cost control proposal: use a monthly AWS Budgets alert for the agreed account scope, with actual
+and forecast notifications before the ceiling. AWS says monitoring and notifications without
+actions are free. Budget notifications are delayed and do not cap spending; verify the recipient,
+currency, billing scope and response procedure before creating one. GitHub charges, where
+applicable, are outside an AWS budget. Public traffic can exceed the planning scenario. Sources:
+[AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/),
+[AWS Budgets update frequency](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html),
+[GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
 Sources: [AWS CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/),
 [AWS invalidation pricing](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PayingForInvalidation.html),
 [AWS Route 53 alias pricing](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-cloudfront-distribution.html),
@@ -146,15 +162,78 @@ Sources: [AWS CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/),
 [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 [indicative regional S3 rates](https://cloud-credits.org/prices/s3/ca-central-1).
 
+### Concrete delivery contract - draft 0.1, 2026-12-02
+
+The owner reviewed and accepted this delivery contract and the breakdown on 2026-12-02, subject
+to the unresolved details stated below. The current bidder app is a Vite build using React Router's
+`BrowserRouter`; CI runs `npm ci`, the bidder build and sample-catalogue tests alongside staff
+checks. Its sign-in, registration and bid actions are simulations. Public delivery must clearly
+identify the whole application as a disconnected synthetic preview, including on direct deep links.
+
+**Routing.** On viewer requests, rewrite `/` and known application navigation paths to
+`/index.html` using a small CloudFront Function. Match the actual route shapes for `/login`,
+`/signup`, `/account`, `/account/details`, `/my-auctions`, `/invoices`, `/invoices/:invoiceId`,
+`/registration-examples`, `/auctions/:auctionId`, `/auctions/:auctionId/register`,
+`/auctions/:auctionId/lots` and `/auctions/:auctionId/lots/:lotId`. Treat path parameters as one
+nonempty segment. Do not rewrite `/assets/`, files or arbitrary unmatched paths; missing assets and
+unmatched paths must return an error instead of HTML with a successful status. An unknown ID within
+a recognized route may render the app's not-found page. For the current preview, path parameters
+containing a literal dot or space are treated as file-like paths and are not rewritten. Preserve query strings and test both
+normal navigation and refresh. Review this route list when application routes change.
+
+**Artifact and publication.** A successful CI run produces one archive of the bidder build plus a
+manifest identifying its source commit and cryptographic digest. A deployment consumes that exact
+archive, verifies its digest, and uploads content-hashed assets before the entry document. Keep
+prior hashed assets so existing sessions and rollback do not break. Serve hashed assets with long
+immutable caching; serve the entry document and version marker with short or no caching, with
+CloudFront policy consistent with their headers. After publishing the entry document and marker,
+invalidate the affected entry and marker paths and wait for completion. Publication is not atomic:
+a failed or interrupted upload must be reported as failed, and the operator must be able to rerun
+the same artifact or restore a known-good artifact. Do not claim success from marker identity alone:
+fetch fresh entry and marker, verify expected identity, and check representative referenced assets.
+The manifest definition must avoid a self-referential digest and be specified in the implementation
+issue. Retention period and precise version-to-entry binding remain review items.
+
+The local foundation initially disables CloudFront caching for all objects. The artifact-delivery
+slice must implement and verify the agreed asset and entry-point caching behavior before deployment;
+this foundation alone does not satisfy the delivery contract.
+
+**Identity and infrastructure.** The proposed CDK stack creates the private S3 origin, public
+CloudFront distribution with OAC and default HTTPS certificate, and routing function. Block public
+bucket access and grant CloudFront read access only for the intended distribution. Do not create
+the API, database, DNS records or application secrets in this tracer. Separate the operator's
+reviewed infrastructure-change path from an artifact publisher role. The latter can upload only
+the intended preview objects and invalidate only the target distribution; limit GitHub OIDC trust
+to the repository and approved deployment context. Pull requests receive no AWS deploy identity.
+Review actual CDK bootstrap, CloudFormation execution and publisher policies as synthesized;
+do not assume the standard administrator execution role is acceptable. Serialize deployments.
+
+**Recovery and evidence.** Preserve a known-good archive and its digest outside the mutable served
+objects. Roll back by republishing that archive through the same ordering, invalidation and smoke
+checks; if recovery fails, mark the environment untrusted and stop promotion. Teardown is an
+operator action after evidence and required artifacts are preserved. It must explicitly address
+the distribution, origin, retained objects, deployment identity and shared bootstrap resources;
+never automatically delete shared bootstrap resources. Existing spec requirements and the
+operator-led AWS approval and identity checks apply before any deployed operation.
+
+**Testing seams.** Locally test routing decisions at the function boundary, including deep links,
+query strings, unknown paths and missing asset paths; assert synthesized access policies and
+distribution configuration; exercise artifact identity, publication ordering and failure/retry
+using controlled test doubles. In the synthetic deployed environment, independently check HTTPS,
+direct origin denial, preview labeling, deep-link refresh, missing assets, deployed identity,
+repeat deployment and rollback or forward-fix. Record the exact revision and results. Local checks
+do not prove deployed security or release readiness.
+
 ### Candidate implementation breakdown - for review, not published
 
 Each ticket is a proposed bounded outcome, not authorization to implement. Final dependencies and
 testing seams require review after the remaining decisions.
 
-1. **Finalize delivery contract and cost envelope.** Confirm account, region, public-preview
-   labeling, usage, complete cost estimate and budget, artifact and rollback
+1. **Finalize delivery contract.** Confirm account, region, public-preview
+   labeling, artifact and rollback
    behavior, roles, logging and teardown. Acceptance: owner reviews versioned specification and
-   testing seams; no resources created. Blocks all implementation below.
+   testing seams; no resources created. Blocks implementation below. Cost estimation is deferred;
+   reconcile the existing pre-provisioning cost-review requirement at the deployment gate.
 2. **CDK tracer foundation and local checks.** Depends on 1. Define hosting stack
    boundaries, private origin, distribution, default certificate and narrowly scoped execution
    permissions. Acceptance: local synthesis and assertions cover policies, region, routing and
@@ -164,7 +243,7 @@ testing seams require review after the remaining decisions.
    rollback. Acceptance: meaningful workflow/artifact tests demonstrate identity, route/asset and
    failure behavior; no pull-request deployment credentials. Can proceed alongside finalization of
    2 only after their shared contracts are fixed.
-4. **Operator-led synthetic tracer verification.** Depends on 2 and 3, approved cost/permissions,
+4. **Operator-led synthetic tracer verification.** Depends on 2 and 3, reviewed cost requirements and permissions,
    approved account/region/profile. Review synthesized changes, verify
    caller identity and execute deployment under the user-operated policy. Acceptance: evidence of
    HTTPS, private origin, version, routing, asset failures, repeat deployment,

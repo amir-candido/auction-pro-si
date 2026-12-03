@@ -50,6 +50,7 @@ Implement one issue at a time using [TDD](.agents/skills/tdd/SKILL.md): write on
 - For a defect, retain a passing regression test and record the test, commands, results and limitations. A fix may be **locally verified** on the working tree; record its commit when one exists and verify that it contains the tested fix before describing the committed fix as verified.
 - Run applicable feature readiness checks before claiming its outcome; a marker check does not establish that tests ran or passed. Distinguish implementation, verification and release acceptance.
 - Commit only on request and after verification.
+- When reporting a completed task, state what is next and propose a Git commit message.
 
 ## Current work and issue tracker
 
