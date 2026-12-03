@@ -15,6 +15,9 @@ npm run synth:frontend-infra
 
 Synthesis needs no AWS credentials. The template retains the origin bucket on stack deletion or
 replacement; preserve required evidence and deliberately handle retained objects during teardown.
+The bucket name includes the target account and region so deployment permissions can be scoped.
+Review any existing bucket with that name; a fixed name also requires a deliberate migration if
+the bucket must be replaced. Local synthesis does not establish name availability or ownership.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
 [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
 

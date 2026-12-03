@@ -33,6 +33,11 @@ test('preview serves through CloudFront with a private distribution-scoped S3 or
   assert.equal(bucket.UpdateReplacePolicy, 'Retain');
 });
 
+test('preview origin has an account and region specific name for scoped permissions', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasResourceProperties('AWS::S3::Bucket', { BucketName: 'auctionpro-bidder-preview-123456789012-ca-central-1' });
+});
+
 test('hashed assets have a separate cache behavior while the entry remains uncached', () => {
   const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
   template.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: Match.objectLike({
@@ -77,4 +82,9 @@ test('publisher role requires a separately managed permissions boundary', () => 
   const parameters = template.toJSON().Parameters;
   assert.equal(parameters.PublisherBoundaryArn.Default, undefined);
   template.hasResourceProperties('AWS::IAM::Role', { PermissionsBoundary: { Ref: 'PublisherBoundaryArn' } });
+});
+
+test('publisher role occupies a preview-specific IAM path', () => {
+  const template = Template.fromStack(new FrontendStack(new App(), 'Preview', { env: { account: '123456789012', region: 'ca-central-1' } }));
+  template.hasResourceProperties('AWS::IAM::Role', { Path: '/auctionpro/bidder-preview/' });
 });

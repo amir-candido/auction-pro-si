@@ -5,6 +5,13 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Cost review - 2026-12-02
+
+The owner removed the cost-review requirement from the first-release specification. Cost
+estimation is not a prerequisite for provisioning; resource identification, cleanup, access and
+the separate deployment approval remain required. This decision does not establish a price or
+authorize AWS operations. Record actual charges when needed for operational or client agreements.
+
 ## Integration hostnames - 2026-12-02
 
 The owner selected the CloudFront-provided hostname for the disconnected bidder frontend tracer
@@ -14,7 +21,7 @@ frontend-only; no API or EC2 deployment is authorized by this decision.
 
 The API hostname is a temporary integration direction; its production use is not decided.
 Before connecting an API, review HTTPS and trusted certificate issuance and renewal, cross-origin
-access, host validation, DNS ownership and least-privilege changes, network controls and cost.
+access, host validation, DNS ownership and least-privilege changes and network controls.
 Preserve the existing website and its DNS. The account, region, delivery design and provisioning
 remain subject to review, and deployed AWS operations remain user-operated by default.
 

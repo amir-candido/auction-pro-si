@@ -11,6 +11,7 @@ export class FrontendStack extends Stack {
     super(scope, id, props);
 
     const bucket = new s3.Bucket(this, 'PreviewOrigin', {
+      bucketName: `auctionpro-bidder-preview-${this.account}-${this.region}`,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true,
       removalPolicy: RemovalPolicy.RETAIN,
@@ -42,6 +43,7 @@ export class FrontendStack extends Stack {
       allowedPattern: '^arn:[a-z0-9-]+:iam::[0-9]{12}:policy/.+$',
     });
     const publisher = new iam.Role(this, 'Publisher', {
+      path: '/auctionpro/bidder-preview/',
       permissionsBoundary: iam.ManagedPolicy.fromManagedPolicyArn(this, 'PublisherBoundary', publisherBoundary.valueAsString),
       assumedBy: new iam.WebIdentityPrincipal(
         `arn:${this.partition}:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
