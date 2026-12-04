@@ -481,7 +481,7 @@ scheduling, implementation and verification remain open except as decided below.
   or issued proof link may continue until it finishes or expires. Link lifetime, storage revocation
   and security review remain open.
 - Staff and bidders use separate Cognito sign-in. Browser credentials are held in tab memory, with
-  initial 15-minute access and ID tokens and an eight-hour rotating refresh lifetime. Reload or tab
+  a five-minute access-token lifetime, a 15-minute ID-token lifetime and an eight-hour rotating refresh lifetime. The five-minute access-token direction supersedes the earlier 15-minute access-token choice. Reload or tab
   closure requires sign-in again. Sign-out clears the tab and attempts remote revocation; offline
   verification may not detect Cognito-only revocation until access-token expiry. This direction has
   not been implemented or accepted for release; detailed session implementation remains open.

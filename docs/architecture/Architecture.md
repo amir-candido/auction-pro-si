@@ -232,7 +232,7 @@ reconnection, and verify live-update freshness through the deployed path.
 
 **Browser sessions (product direction accepted 2026-11-25):** Use separate staff and bidder
 Cognito sign-in with authorization code and PKCE, and keep browser credentials in tab memory only.
-Start with 15-minute access/ID tokens and an eight-hour refresh lifetime with rotation. Reloading or
+Use a five-minute access-token lifetime, a 15-minute ID-token lifetime and an eight-hour refresh lifetime with rotation. Reloading or
 closing a tab clears its credentials; provider sign-in may ease reauthentication. Protected actions
 require current application authorization. Cognito-only revocation may not be visible to offline
 token checks until the access token expires. Sign-out clears the tab and attempts provider revocation;

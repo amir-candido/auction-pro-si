@@ -52,7 +52,9 @@ new requests using affected tokens must be denied within five minutes after Cogn
 or individual token revocation. The accepted practical default is a five-minute access-token lifetime,
 local validation and refresh-token revocation on logout; verify the bound during implementation,
 including browser-session handling if managed login is used. A bounded local implementation issue is
-drafted. Reconcile and finish #10 in the tracker; backend implementation remains unauthorized.
+drafted. Issue #10 is closed as a completed design review with implementation and verification
+follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
+is prepared locally for review under open issue #11. Backend implementation remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count
