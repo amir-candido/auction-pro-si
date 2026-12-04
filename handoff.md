@@ -55,7 +55,7 @@ including browser-session handling if managed login is used. A bounded local imp
 drafted. Issue #10 is closed as a completed design review with implementation and verification
 follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
 records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
-freshness review #12. Backend implementation remains unauthorized.
+freshness review #12, now active via the [review task](issues/012-freshness-review/01-freshness-protocol-review.md) and [working evidence](docs/evidence/012-freshness-review/freshness-review.md). The owner confirmed SSE. A broad-refresh PostgreSQL notification candidate now describes startup, markers, snapshots and recovery; marker authenticity, evidence age, queue-related bid failures, writer coverage and timing remain unresolved. No mechanism is approved for implementation. GitHub access failed on 2026-12-04; reconcile tracker criteria when available. Backend implementation remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count

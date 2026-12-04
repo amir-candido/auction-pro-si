@@ -172,6 +172,9 @@ financial, security, deployment and live-update designs and release evidence rem
   state to affected audiences only when reliably known. Disconnect slow streams rather than permit
   unbounded backlogs. End private stream access when the applicable session or permissions expire
   or are revoked; define and test the detection delay.
+- If a narrower affected scope cannot be established reliably, disable bidding across the affected
+  bidding view. When freshness is lost while a bid is being processed, allow the bidder to see or
+  recover its authorized authoritative decision; keep new bids disabled until freshness returns.
 - Test initially for changes to appear within two seconds from commit under the tested capacity
   envelope and for freshness evidence to expire after eight seconds. These are test targets, not
   measured guarantees; the existing two-second checkpoint interval is a separate target. Prove
