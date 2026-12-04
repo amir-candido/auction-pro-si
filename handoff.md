@@ -8,6 +8,11 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 
 ## Current work
 
+The owner selected the original 25-item first-release issue proposal for local drafting. Its
+numbered folders are under [issues/](issues/); their numbers are proposal identifiers, not GitHub
+issue numbers. Reconcile the tracker, acceptance criteria, dependencies and testing seams before
+publication or implementation. Creating the folders does not authorize backend work.
+
 The owner selected workflow and context management improvements. The ordered
 [workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
 numbered local issue task folders are described in the
