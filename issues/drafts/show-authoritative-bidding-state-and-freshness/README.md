@@ -9,6 +9,8 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 Published design/discovery issue: [#12](https://github.com/amir-candido/auction-pro-si/issues/12). Implementation proposals in this folder remain unpublished.
 
+Working follow-up: [authoritative bidding view and SSE freshness](01-freshness-implementation.md).
+
 ## Refined proposal: Review SSE freshness protocol
 
 The owner chose a separate design issue before the bidding-view implementation. Review snapshot

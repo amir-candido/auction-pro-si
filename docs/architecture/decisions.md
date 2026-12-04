@@ -180,6 +180,11 @@ financial, security, deployment and live-update designs and release evidence rem
   measured guarantees; the existing two-second checkpoint interval is a separate target. Prove
   races, stalled delivery, restart, recovery and representative load before relying on the protocol.
   If the design cannot meet its requirements, return alternatives for review.
+- Treat the eight-second expiry as a target for recent delivery evidence, not a promise that a
+  suspended browser will visibly change on time. Check freshness on resume and immediately before
+  submitting a new bid; if it cannot be established, disable bidding and recover with a fresh
+  snapshot and renewed evidence. Determine and verify actual timing, browser behavior and capacity
+  during implementation and release checks.
 
 ### Currency and finance
 
