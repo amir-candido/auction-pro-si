@@ -3,7 +3,7 @@
 Initial design input, 2026-12-04. This is a candidate for review, not an approved schema,
 implementation, exhaustive SQL lock proof or test result. The database and runtime roles do not
 exist yet. [Issue #9](https://github.com/amir-candido/auction-pro-si/issues/9) was read via GitHub
-API; it remains open. Inputs: [bid contract](../../architecture/bid-transaction.md),
+API; it was later closed as an accepted design review. Inputs: [bid contract](../../architecture/bid-transaction.md),
 [database and authorization](../../architecture/database-and-rls.md),
 [#4 combined review](../004-bid-replay-and-close-selection/combined-review-2026-12-03.md),
 and [#8 schedule review](../008-staggered-schedules/schedule-contract-review.md).
@@ -104,5 +104,5 @@ The accepted schedule decisions are mapped above, but actual constraints, precis
 predicates, SQL and effective roles are unresolved. Issue #10's identity coordination, complete
 writer and implicit-lock inventory, worker snapshot design, meaningful test schedules and agreed
 capacity targets gate approval of the protocol or dependent implementation. No PostgreSQL,
-privilege, concurrency, worker or capacity checks have run. This initial document does not complete
-issue #9's full review; continue with the physical interface and lock/privilege analysis.
+privilege, concurrency, worker or capacity checks have run. The completed review leaves physical interface and lock/privilege analysis as blockers for
+protocol approval and dependent implementation.

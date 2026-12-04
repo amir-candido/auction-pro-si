@@ -1,8 +1,9 @@
 # Issue #9 review reconciliation
 
-2026-12-04. This records the review's current evidence and limitations for owner review; it does
-not approve the protocol, complete identity review or authorize implementation. The
-[GitHub issue](https://github.com/amir-candido/auction-pro-si/issues/9) was open when read.
+2026-12-04. The owner accepted this as a completed design review with the blockers below. The
+[GitHub issue](https://github.com/amir-candido/auction-pro-si/issues/9) is closed; identity
+inputs were added to [#10](https://github.com/amir-candido/auction-pro-si/issues/10). This does
+not approve the protocol, complete identity review or authorize implementation.
 
 | Issue criterion | Review evidence and remaining boundary |
 | --- | --- |
@@ -22,7 +23,6 @@ not approve the protocol, complete identity review or authorize implementation. 
 - Agree test budgets and operating workload with the operator; exercise the proposed authorization,
   transaction and concurrency scenarios and capacity checks against the actual implementation.
 
-Issue #9 permits a completed design review with explicit unresolved blockers. The evidence above is
-prepared for review; acceptance and tracker status are separate. No PostgreSQL, security,
+Issue #9 permits a completed design review with explicit unresolved blockers. The owner accepted the review outcome; the issue was closed with these limitations recorded. No PostgreSQL, security,
 concurrency, worker or capacity checks ran. Documentation verification: `git diff --check` passed;
 GitHub API read of #9 and #10 succeeded. This evidence does not establish implementation readiness.
