@@ -71,9 +71,25 @@ to the active task when one has been selected; creating a folder does not select
 When GitHub is unavailable, mark tracker details as unverified and reconcile them before relying on
 the issue's acceptance criteria or writing to the tracker. Small self-contained issues need no folder.
 
-The existing first-release proposal folders use local proposal identifiers and may each describe
-multiple future issues. Keep them as working context when publishing that breakdown, and link each
-proposal to its actual GitHub issue or issues. Their names do not represent tracker numbers.
+Use the GitHub issue number as the only issue number in a local folder name:
+
+1. Keep an unpublished issue draft in an unnumbered descriptive folder under `issues/drafts/`,
+   such as `issues/drafts/protected-registration-read/`. Do not predict a GitHub issue number.
+2. After the issue is published, create or move its router to
+   `issues/<GitHub-number>-<short-name>/`, padding the number to at least three digits: GitHub
+   issue #10, for example, uses `issues/010-identity-authorization-review/`. Link the router to
+   the actual tracker issue and its applicable task files and evidence.
+3. Update local links and the handoff when moving a draft. If a draft describes more than one
+   issue, retain the shared material under `issues/drafts/` and link each published issue router
+   to its relevant context; publishing one issue does not publish or authorize the others.
+4. Check affected links after a move. Keep an explicit mapping when former identifiers or paths
+   are needed to understand historical records. Do not change a GitHub issue's number or status
+   to match a local folder.
+
+Numbered task files within an issue folder indicate task order, not separate GitHub issues. The
+[historical first-release proposal mapping](../issues/drafts/README.md) records the former local
+proposal identifiers and links to published reviews. Existing issue-specific folders need no move
+merely because their numbers already match GitHub.
 
 A design or discovery issue may conclude with an explicit record of unresolved decisions and
 follow-up blockers when its review outcome is met. That result does not establish readiness for an

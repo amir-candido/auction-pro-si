@@ -9,8 +9,8 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 ## Current work
 
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
-numbered folders are under [issues/](issues/); their numbers are proposal identifiers, not GitHub
-issue numbers. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
+original proposals are retained under [issues/drafts/](issues/drafts/README.md); published reviews
+have separate folders numbered to match GitHub. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
 identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
 dependencies, acceptance criteria and testing seams. Twelve approved design/discovery issues were
 published as [#8–#19](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
@@ -38,7 +38,7 @@ priority: schedule (#8), transaction protocol (#9), identity (#10), staff access
 (#12), proof (#13), notifications (#14), exceptional interventions (#15), invoice/payment (#16),
 settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
-selected [schedule review #8](issues/08-design-staggered-schedules-and-closing-groups/01-schedule-contract-review.md);
+selected [schedule review #8](issues/008-staggered-schedules/01-schedule-contract-review.md);
 its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
 review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. Next is identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10), using the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
@@ -78,7 +78,7 @@ numbered local issue task folders are described in the
 from its historical record. A bounded workflow trial and review have been recorded below.
 The tracker reconciliation checked repository identity and the available issue records; its
 [point-in-time evidence](docs/evidence/cross-cutting/handoff-reconciliation-2026-12-03.md) records
-the result. The local issue task folder is not yet published to GitHub.
+the result. The local task folders route to published issues where available; drafts remain unpublished.
 
 The owner selected the draft [bid replay authorization review](issues/004-bid-replay-and-close-selection/01-bid-replay-authorization.md)
 as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
