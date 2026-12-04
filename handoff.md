@@ -44,8 +44,13 @@ rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as
 review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. Next is identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10), using the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
 reading their own registration, and accepted the API identity trust boundary and related
 [first-slice decisions](docs/evidence/010-identity-authorization/first-protected-read-decisions.md).
-Continue #10 with the concrete database role, policy and privilege design; the review and
-backend implementation remain incomplete.
+A [concrete role, policy and privilege proposal](docs/evidence/010-identity-authorization/protected-read-design-proposal.md)
+has received independent engineering critique, reconciled in the proposal, and the owner accepted
+its direction and a shared 404 for inactive/unmapped identities and inaccessible registrations.
+Database suspension takes effect for reads whose snapshots follow its commit. The owner agreed that
+new requests using affected tokens must be denied within five minutes after Cognito confirms logout
+or individual token revocation; the mechanism and verification remain open. A bounded local
+implementation issue is drafted. Finish #10; backend implementation remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count

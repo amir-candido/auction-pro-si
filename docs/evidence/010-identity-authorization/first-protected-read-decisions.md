@@ -29,7 +29,8 @@ Return bidder-facing registration status, rejection reason, missing requirements
 when supplied by synthetic data. Exclude private staff notes, proof contents and private document
 locations. Do not invent calculation rules for missing requirements or next actions. Missing and
 other bidders' registrations receive the same 404 response. Missing or invalid authentication
-receives 401; inactive or unmapped accounts are denied without exposing registration details.
+receives 401; inactive or unmapped accounts receive the same 404 as an inaccessible or missing
+registration, as subsequently selected by the owner.
 
 ## Verification and remaining review
 
