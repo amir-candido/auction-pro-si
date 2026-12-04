@@ -28,6 +28,15 @@ possible, and use negative phrasing only when it communicates a material limitat
 Read [handoff.md](handoff.md) for the current objective and next action; update it when those change.
 The handoff is a navigation aid and does not replace the authoritative specifications or tracker.
 
+For multi-step work, use `issues/<issue-number>-<short-name>/` for a local task router and numbered
+task files, as described in [the development workflow](docs/dev-workflow.md#local-issue-task-folders).
+Read the current task and its relevant supporting contracts just in time. A folder does not itself
+authorize its tasks; preserve the owner's scope and decisions. A self-contained issue need not have
+a folder. GitHub Issues remains the intended tracker.
+
+For each future issue, create an issue-specific folder under `docs/evidence/` for its evidence;
+follow the [evidence organization convention](docs/dev-workflow.md#evidence-organization).
+
 Read the relevant specification, acceptance criteria, code and applicable design contracts before implementation. Use the issue body as the spec for a clear, bounded issue; no separate grilling, spec or issue is required for routine work. For a feature or unresolved product decisions, follow [grill-me](.agents/skills/grill-me/SKILL.md) and [grilling](.agents/skills/grilling/SKILL.md), synthesize a versioned product spec with [to-spec](.agents/skills/to-spec/SKILL.md), and propose [small tickets](.agents/skills/to-tickets/SKILL.md) with outcomes, acceptance criteria and genuine blockers. Ask only decisions needing user judgment; present the breakdown for review before publishing. Record agreed testing seams in the spec or issue and reuse them. Adapt the upstream skills to these repository rules; the [license](.agents/skills/MATT-POCOCK-LICENSE) is included, from `mattpocock/skills` revision `bbadaa631c37af594e5a05c9cefacd9956136b18`.
 
 Implement one issue at a time using [TDD](.agents/skills/tdd/SKILL.md): write one meaningful behavioral test, run it and record the observed failure; implement the minimum to pass, then refactor while green before the next test. An existing failing test can establish the red step if it exercises the defect; run it and record the observed failure. Database function and privilege boundaries are valid test seams. Use appropriate checks for investigation and documentation changes rather than artificial tests. Follow the testing requirements below and update canonical documentation after verified durable changes.

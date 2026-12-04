@@ -6,7 +6,7 @@
 
 **Deployed:** In account `373130539423`, region `ca-central-1`, stack `AuctionProBidderPreview` serves https://d8otylmvd6o1y.cloudfront.net through distribution `E32CHFJYNW3W6N`, private bucket `auctionpro-bidder-preview-373130539423-ca-central-1` and a CloudFront router. Stack `AuctionProBidderPreviewOac` manages OAC `EW61BKQ768Z18`. This is the operator-stage stack: the initial publish used `devAdmin`; no publisher role or GitHub OIDC workflow was deployed. Resources were created during deployment on 2026-12-03; subsequent local review did not change AWS resources.
 
-**Evidence recorded:** [handoff](../../handoff.md) records the initial HTTPS and deep-link entry digest, HTTP redirect, missing-asset and direct-S3 403 checks, and publisher verification of entry, marker and assets. Deployed revision `b6e9eac706477d90661a520d3bb979d4efd07109` has archive SHA-256 `7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc9018f`. OAC import and drift were checked. These are point-in-time checks, not release acceptance.
+**Evidence recorded:** The [historical handoff](../evidence/cross-cutting/handoff-history-2026-12-03.md) records the initial HTTPS and deep-link entry digest, HTTP redirect, missing-asset and direct-S3 403 checks, and publisher verification of entry, marker and assets. Deployed revision `b6e9eac706477d90661a520d3bb979d4efd07109` has archive SHA-256 `7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc9018f`. OAC import and drift were checked. These are point-in-time checks, not release acceptance.
 
 **Status:** The operator-led synthetic preview was deployed and republished; evidence follows. The owner has chosen not to pursue the remaining preview verification now. Issue #5 was closed as not planned at the owner's request; its deferred acceptance criteria are unverified and the tracer is not claimed as release-ready. The browser banner has not been visually checked.
 
@@ -43,7 +43,7 @@ These commands target synthetic preview account `373130539423`, region `ca-centr
 
 ### Capture verification evidence
 
-Record UTC timestamp, operator, command, result and any failure in issue #5 once access is available. Avoid credentials and sensitive data. The previous evidence is in [handoff](../../handoff.md); these checks add current evidence rather than replacing it.
+Record UTC timestamp, operator, command, result and any failure in issue #5 once access is available. Avoid credentials and sensitive data. Previous evidence is in the [historical handoff](../evidence/cross-cutting/handoff-history-2026-12-03.md); these checks add current evidence rather than replacing it.
 
 ```sh
 date -u '+%Y-%m-%dT%H:%M:%SZ'

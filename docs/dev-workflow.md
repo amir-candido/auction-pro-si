@@ -5,6 +5,72 @@ auction journey, supported by short feedback loops and explicit product decision
 adapts the local skills from `mattpocock/skills` to the project; [AGENTS.md](../AGENTS.md) owns
 the execution rules, safeguards and stop conditions.
 
+## Workflow improvement plan
+
+This ordered plan adapts the short live status, task routing and just-in-time reading practices from
+`auction-pro-mt` to this repository. It is a plan for subsequent work; it does not change the current
+execution rules, authorize product implementation or establish that the steps are complete.
+
+1. **Inventory the handoff.** Review `handoff.md` for current direction, owner instructions,
+   unresolved decisions and verification evidence. Identify the authoritative destination for each
+   material item and any conflicts or information found only in the handoff. Preserve existing
+   owner decisions and distinguish historical evidence from current status.
+2. **Reconcile durable records.** Put unique material decisions and contracts in the relevant
+   spec or architecture document, and task status, blockers and verification evidence in the
+   relevant issue or existing evidence document. Link to existing records instead of duplicating
+   them. Verify GitHub repository and access before tracker writes; if unavailable, record the
+   limitation and retain the material locally for later reconciliation.
+3. **Shorten the handoff.** Replace the chronology with the current objective and authorization,
+   current state, active task or owner decision, immediate next action, task-specific constraints
+   and links to authoritative records. Preserve standing owner instructions. Keep it a navigation
+   aid, not a changelog; aim for about 30–50 lines when practical, without omitting critical context.
+4. **Define the routing rules.** Update `AGENTS.md` and this workflow as needed: start with the
+   agent rules, short handoff and active issue or other explicitly selected task; read relevant
+   supporting specifications, code and contracts just in time. Search large documents and read
+   the applicable sections, expanding the context whenever dependencies or safeguards require it.
+   Use local issue folders for multi-step work as described below; a clear, self-contained issue
+   need not have one. Replace handoff status when it changes rather than appending a work history.
+5. **Try the workflow on one bounded task.** Use the selected issue to check whether its outcome,
+   acceptance criteria, blockers and supporting references are sufficient. Record results and
+   limitations in the owning issue or appropriate evidence document, update durable contracts as
+   needed, and leave a concise next-action handoff. Respect the current authorization and stop
+   conditions throughout.
+6. **Review and adjust.** Check whether the next session can find the task and its necessary context
+   without reading historical logs, and whether any important information was missed. Consider a
+   lightweight link or handoff-structure check only if it solves an observed problem. Such a check
+   cannot prove that status is accurate or that verification passed. Capture reusable solutions
+   selectively in existing records; introduce a separate store only if a real need emerges.
+
+The single-client architecture, product scope, existing safeguards and user-operated deployed AWS
+verification remain governed by the current project instructions. The other repository is a workflow
+reference, not an authority for this project's architecture or permissions.
+
+## Evidence organization
+
+For each future issue, create `docs/evidence/<issue-number>-<short-name>/` for its evidence as
+part of the issue work. For a slice spanning related issues, a descriptive slice folder may also
+hold shared evidence; link it from the affected issues. Link evidence from its owning task and
+tracker issue when available. Use `docs/evidence/cross-cutting/` for records that span unrelated
+work and cannot be accurately assigned to one issue. Record the context, date, commands and results, limitations and verification state as
+applicable; preserve original evidence and avoid copying it into the live handoff. Historical
+records do not supersede current decisions or constitute current authorization.
+
+## Local issue task folders
+
+For work that benefits from multiple focused tasks, create `issues/<issue-number>-<short-name>/`
+using the corresponding GitHub issue number. Its `README.md` routes readers to the outcome,
+scope, acceptance criteria, dependencies, tracker issue and numbered tasks. Each numbered task
+states its outcome, relevant reads and expected output. Read one task at a time, expanding to other
+contracts when necessary for correctness or safeguards. A broader slice spanning several issues
+may use a descriptive slice folder and must identify its associated issues explicitly.
+
+GitHub Issues remains the intended tracker for status, blockers and verification; local task files
+provide focused working context. Link each side when access permits and reconcile discrepancies
+before relying on either. Do not duplicate changing status in every task file. The handoff points
+to the active task when one has been selected; creating a folder does not select or authorize work.
+When GitHub is unavailable, mark tracker details as unverified and reconcile them before relying on
+the issue's acceptance criteria or writing to the tracker. Small self-contained issues need no folder.
+
 ## Planning and feedback rhythm
 
 Use a Scrum-inspired sprint rhythm with continuous integration, delivery practices and TDD. Start
