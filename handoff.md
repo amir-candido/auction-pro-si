@@ -56,6 +56,12 @@ drafted. Issue #10 is closed as a completed design review with implementation an
 follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
 records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
 freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/evidence/012-freshness-review/freshness-review.md) and the [unpublished implementation follow-up](issues/drafts/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. Next in the owner's working priority is proof-security review #13.
+
+The owner requested a clearer outcome-oriented backlog. GitHub uses `type:design`,
+`type:implementation`, and the existing `bug` label; published design reviews now identify the
+feature and known implementation work they support. The [review-to-implementation map](issues/review-implementation-map.md)
+distinguishes published work, local drafts and missing follow-ups. Refine and implement selected
+vertical slices as decisions allow; design reviews are not a mandatory queue before implementation.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count

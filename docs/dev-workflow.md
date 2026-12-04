@@ -108,6 +108,13 @@ outcome or a concrete safeguard. Order work by value, risk, dependencies and wha
 revise the order as evidence changes. Use the first-release spec and architecture as the accepted
 product and technical boundaries.
 
+Use GitHub labels `type:design` for design or discovery, `type:implementation` for implementation
+work, and the existing `bug` label for defects. A design review records its supported feature and
+links to the implementation issue or identifies its unpublished draft or missing follow-up. The
+[review-to-implementation map](../issues/review-implementation-map.md) provides local navigation;
+GitHub remains authoritative for published issues. Refine only the decisions needed for a selected
+slice; a design issue closing does not establish that a capability is implemented or verified.
+
 Refine upcoming work throughout the sprint. Investigate uncertainty and apply the feature
 discovery, spec and ticket workflow below where needed. A ready issue has an observable outcome,
 acceptance criteria, applicable decisions and safeguards, agreed testing seams and genuine blockers.
