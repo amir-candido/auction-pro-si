@@ -12,7 +12,7 @@ The owner selected workflow and context management improvements. The ordered
 [workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
 numbered local issue task folders are described in the
 [routing convention](docs/dev-workflow.md#local-issue-task-folders). This handoff was consolidated
-from its historical record; the remaining plan steps have not been claimed complete.
+from its historical record. A bounded workflow trial and review have been recorded below.
 The tracker reconciliation checked repository identity and the available issue records; its
 [point-in-time evidence](docs/evidence/cross-cutting/handoff-reconciliation-2026-12-03.md) records
 the result. The local issue task folder is not yet published to GitHub.
@@ -23,8 +23,10 @@ record the review; no implementation is authorized. The owner accepted the two r
 decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
 On 2026-12-03 a GitHub read confirmed issue #4 is open. The owner selected closing-worker review;
 its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
-is ready for review. The next candidate is the [combined review and reconciliation](issues/004-bid-replay-and-close-selection/03-review-and-reconcile.md),
-subject to the owner's direction; implementation and capacity verification remain outstanding.
+and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
+are recorded as proposals. The next candidate is a concrete schema, interface and lock-graph
+review, subject to the owner's direction; no backend implementation is authorized. Issue #4
+remains open and implementation and capacity verification remain outstanding.
 
 ## Standing direction
 

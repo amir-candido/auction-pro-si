@@ -67,6 +67,10 @@ the eventual SQL, privileges or performance.
 These findings do not change accepted product behavior. The proposed replay, worker and lock details
 remain subject to review; implementation and capacity acceptance require the evidence below.
 
+The 2026-12-03 [combined replay and worker review](../evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
+records proposed interfaces and outstanding schema, privilege, lock-graph and progress questions.
+It does not approve the detailed protocol.
+
 ### Proposed field ownership
 
 These names describe a candidate schema, not existing tables. `principal(id, provider, pool,
