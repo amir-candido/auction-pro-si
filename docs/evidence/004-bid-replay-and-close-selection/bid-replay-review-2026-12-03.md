@@ -52,6 +52,12 @@ and endpoint response details remain open. No claim may commit without its compl
   rejection, suspension or bidding ineligibility, and approved the protected-read ordering above.
   Define any other auction-specific access restrictions in the future access matrix. Global
   principal changes must also follow the ultimately reviewed coordination protocol.
+- The review's access cases are: an authenticated active owner may read their own retained
+  decision even after close or bidding ineligibility; a disabled account or caller without the
+  required current access is denied; a different bidder cannot read it. A changed request does
+  not grant access to another resource. Other restrictions are not defined by the current
+  decisions and must not be invented here. Ordinary error handling must avoid revealing a stored
+  decision to an unauthorized caller; the eventual endpoint and policy need security testing.
 - With actual runtime roles and RLS, test own versus another bidder's key, changed lot and amount,
   nonexistent keys and denial paths, including direct access and indistinguishable outward errors.
   Force both orders of auction-specific and global revocation against replay in independent

@@ -26,7 +26,8 @@ its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing
 and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
 are recorded as proposals. The next candidate is a concrete schema, interface and lock-graph
 review, subject to the owner's direction; no backend implementation is authorized. Issue #4
-remains open and implementation and capacity verification remain outstanding.
+was closed as a completed design review on 2026-12-03. Implementation and capacity verification
+remain outstanding.
 
 ## Standing direction
 

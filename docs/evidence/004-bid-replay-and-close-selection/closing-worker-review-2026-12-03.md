@@ -1,8 +1,9 @@
 # Closing-worker selection review - 2026-12-03
 
 Status: proposed contract for review, not an approved protocol, implementation or test result.
-This addresses task 02 of [issue #4](https://github.com/amir-candido/auction-pro-si/issues/4);
-the combined review and concrete schema and lock graph remain outstanding.
+This addresses task 02 of [issue #4](https://github.com/amir-candido/auction-pro-si/issues/4).
+The [combined review](combined-review-2026-12-03.md) is complete; the concrete schema and lock
+graph remain outstanding.
 
 ## Existing boundaries
 
@@ -19,11 +20,13 @@ and concurrent bids must be observed by the eventual close decision.
    observed effective deadline, auction ID and lot ID. It returns only identifiers and ordering
    fields required for closing, not bidder or proof data. Selection is advisory: its snapshot can
    be stale and no lease or close decision follows from appearing in the page.
-2. Within a scan pass, advance a keyset cursor past every examined candidate, including busy,
-   failed and no-longer-due candidates. Fetch subsequent bounded pages rather than restarting
-   at the first busy auction. At the end of a pass restart from the beginning; a restart after a
-   crash also starts a new pass. The cursor is only a scan hint, never proof of completion. Rows
-   inserted or moved behind it are reconsidered on the next pass.
+2. At the start of each pass, materialize a finite snapshot of currently due candidate identifiers
+   and their observed ordering fields, in deadline, auction ID and lot ID order. This snapshot is
+   advisory and is held separately from the close transactions; no auction lock is retained.
+   Process that fixed list in bounded pages, advancing past busy, failed and no-longer-due
+   candidates. After its last entry, discard it and take a fresh snapshot for the next pass.
+   Newly due lots and changed deadlines are picked up on a later pass. A crash discards the
+   transient list and restart begins with a fresh snapshot.
 3. For each candidate use a separate short transaction. Attempt to acquire that auction's lock
    without waiting indefinitely; on a busy lock roll back or skip that attempt and continue to the
    next candidate. Apply a bounded transaction deadline to other waits as well. Never hold an
@@ -40,12 +43,12 @@ and concurrent bids must be observed by the eventual close decision.
    committed results remain; a restarted scan finds any remaining due open lots. A persistent
    failure must remain visible and retryable rather than silently disappearing.
 
-The cursor, any per-pass work budget, scheduler cadence and concurrency limits need a concrete
-design. A bounded page alone does not bound a pass or establish fairness. Concurrent changes to
-deadlines can move candidates across the cursor, so liveness requires recurring complete passes
-or another reviewed mechanism that guarantees equivalent revisit opportunities. Overlap may waste
-work; busy auctions are not guaranteed to progress while their lock remains unavailable. Any
-claim of bounded progress depends on measured workload, available capacity and lock availability.
+Snapshot creation and storage, scheduling, pass duration and concurrency limits require concrete
+design and measurement: a finite list is not necessarily small or quick to create. No long-lived
+database transaction or auction lock should be held while processing it. Recurring completed passes
+revisit eligible lots under finite workloads and successful retries; repeated crashes, unavailable
+locks or overload can prevent progress. Overlapping workers may duplicate work. No numeric latency
+or starvation-free guarantee follows without workload, capacity and failure assumptions and tests.
 
 ## Privileges, observability and review
 
@@ -66,8 +69,8 @@ retention and exact monitoring interface during implementation design.
 Use synthetic data and independent real PostgreSQL sessions with actual runtime roles. Force a
 busy auction ahead of another due auction across page boundaries and show the latter can progress;
 release the first and show it is revisited. Exercise multiple workers selecting the same lot,
-restart mid-pass and after commit, retryable failures, unknown acknowledgement, and deadlines
-moving across the cursor. Verify each outcome, count, audit and notification intent exactly once.
+restart mid-pass and after commit, retryable failures, unknown acknowledgement, new due lots and
+deadline changes during a pass. Verify each outcome, count, audit and notification intent exactly once.
 Force both orders of bid/close, extension, postponement and withdrawal, including overlapping
 shared groups; assert fresh deadline and state checks. Test denied direct table and unrelated
 function access as well as intended narrow privileges.
