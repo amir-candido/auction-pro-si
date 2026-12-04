@@ -41,7 +41,11 @@ of blockers: schedule and transaction reviews coordinate, as do the financial re
 selected [schedule review #8](issues/08-design-staggered-schedules-and-closing-groups/01-schedule-contract-review.md);
 its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
-review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. Next is identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10), using the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized.
+review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. Next is identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10), using the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
+reading their own registration, and accepted the API identity trust boundary and related
+[first-slice decisions](docs/evidence/010-identity-authorization/first-protected-read-decisions.md).
+Continue #10 with the concrete database role, policy and privilege design; the review and
+backend implementation remain incomplete.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count
