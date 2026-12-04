@@ -41,7 +41,7 @@ of blockers: schedule and transaction reviews coordinate, as do the financial re
 selected [schedule review #8](issues/008-staggered-schedules/01-schedule-contract-review.md);
 its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
-review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. Next is identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10), using the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
+review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
 reading their own registration, and accepted the API identity trust boundary and related
 [first-slice decisions](docs/evidence/010-identity-authorization/first-protected-read-decisions.md).
 A [concrete role, policy and privilege proposal](docs/evidence/010-identity-authorization/protected-read-design-proposal.md)
@@ -54,7 +54,8 @@ local validation and refresh-token revocation on logout; verify the bound during
 including browser-session handling if managed login is used. A bounded local implementation issue is
 drafted. Issue #10 is closed as a completed design review with implementation and verification
 follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
-is prepared locally for review under open issue #11. Backend implementation remains unauthorized.
+records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
+freshness review #12. Backend implementation remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count

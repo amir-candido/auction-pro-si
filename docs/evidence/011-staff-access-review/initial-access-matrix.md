@@ -1,7 +1,7 @@
 # Initial staff access and audit matrix
 
-**Status:** Local review draft for #11, based on accepted decisions. Open cells require further
-review; this is not an implemented or verified access control. The matrix has been checked against the tracker issue acceptance criteria.
+**Status:** Completed initial review for #11, based on accepted decisions, with capability-specific
+follow-ups recorded below. This is not an implemented or verified access control.
 
 Sources: [first-release specification](../../specs/001-first-release/spec.md),
 [staff access and audit decisions](../../docs/architecture/decisions.md#staff-access), and
@@ -24,6 +24,20 @@ A blank or unspecified permission is not a grant.
 The same restrictions and redaction must apply to API responses, staff screens, exports, audit
 views and alternate access paths. Free-text reasons, private review notes, proof contents, private
 links and email contents are not exposed merely because they are attached to an audit event.
+
+## Required audit coverage and follow-up ownership
+
+Accepted requirements include attributable staff role changes; registration decisions and limit
+changes; published schedule changes, postponements and other consequential auction changes; and
+authorized proof viewing and review. Financial actions and corrections retain attributable history.
+The individual event fields and projections remain to be specified for each capability, under the
+common redaction rules above. Role management is an implementation follow-up; proof access and link
+lifetime belong to #13; exceptional interventions to #15; and financial actions and exports to
+#16–#18. Owner bootstrap and recovery should be resolved alongside role management and #19. These
+follow-ups do not grant permissions or block unrelated reviews.
+
+The identity review #10 supplies the separate staff-pool and current database-permission boundary;
+actual staff roles, grants, RLS and revocation ordering still require implementation and tests.
 
 ## Review scenarios and implementation seams
 
