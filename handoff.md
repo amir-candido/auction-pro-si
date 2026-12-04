@@ -17,6 +17,14 @@ The tracker reconciliation checked repository identity and the available issue r
 [point-in-time evidence](docs/evidence/cross-cutting/handoff-reconciliation-2026-12-03.md) records
 the result. The local issue task folder is not yet published to GitHub.
 
+The owner selected the draft [bid replay authorization review](issues/004-bid-replay-and-close-selection/01-bid-replay-authorization.md)
+as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
+record the review; no implementation is authorized. The owner accepted the two replay access
+decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
+On 2026-12-03 a GitHub read confirmed issue #4 is open; worker selection and the combined review
+remain outstanding. The next candidate is [closing-worker selection](issues/004-bid-replay-and-close-selection/02-close-worker-selection.md),
+subject to the owner's direction.
+
 ## Standing direction
 
 - The owner chooses whether to resume the architecture critique interview; do not resume it

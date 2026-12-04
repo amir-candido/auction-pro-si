@@ -5,6 +5,20 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Bid replay access - 2026-12-03
+
+- An active bidder retains access to their own historical bid decision when their auction
+  registration is rejected, suspended or otherwise no longer eligible to bid. Permission to
+  read that decision is distinct from permission to submit a new bid; account-level revocation
+  still denies private access. Replays remain subject to current identity, ownership and other
+  applicable access controls.
+- An authorized replay read may finish when its protected authorization decision precedes an
+  auction-specific access revocation. A read whose authorization snapshot follows the committed
+  revocation is denied. The concrete database policy, snapshot boundary, global revocation
+  coordination, privileges and lock graph remain subject to review and verification.
+
+These decisions do not establish an implemented or verified protocol.
+
 ## Cost review - 2026-12-02
 
 The owner removed the cost-review requirement from the first-release specification. Cost
