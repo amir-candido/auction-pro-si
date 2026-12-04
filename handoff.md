@@ -37,8 +37,29 @@ blockers without claiming implementation readiness. The owner approved the break
 priority: schedule (#8), transaction protocol (#9), identity (#10), staff access (#11), freshness
 (#12), proof (#13), notifications (#14), exceptional interventions (#15), invoice/payment (#16),
 settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
-of blockers: schedule and transaction reviews coordinate, as do the financial reviews. Next select
-the first review for execution; publication and prioritization do not authorize backend work.
+of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
+selected [schedule review #8](issues/08-design-staggered-schedules-and-closing-groups/01-schedule-contract-review.md);
+its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
+rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
+review and #9 records its inputs. Next is the transaction review #9; backend work remains unauthorized.
+The owner chose
+decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
+postponement. If the calculated deadline equals the current deadline, neither deadline nor count
+changes; the spec and decision record reflect that decision. Continue schedule-generation review.
+The owner also chose generation by consecutive lot count and a review-and-confirm step before
+regeneration replaces deadlines or group assignments, including manual edits. Remaining lots form
+a smaller final group, and the generated stagger interval must be greater than zero. Pre-opening
+manual edits may give different lots or groups the same deadline; each auction has a named time
+zone and staff resolve ambiguous local times before applying a schedule. Nonexistent local times
+are rejected, generated intervals use elapsed time, and deadlines must remain after bidding start.
+Lots added after publication need valid deadlines and shared-group membership before bidder
+visibility; a pre-opening group move uses the destination group's deadline.
+The owner also chose positive whole-number group sizes and configured caps (omitted means unlimited),
+fixed time zones after publication, rejection of stale regeneration previews, bidder-visible
+postponement reasons, and unchanged group deadline/count after a lot is withdrawn.
+The owner chose positive windows/durations, the first-deadline generation rule, and visible
+notice plus audit for pre-opening edits to published schedules. Schedule-change email requirements
+remain for #14. No transaction or capacity checks have run.
 The proposal folders remain working context; GitHub owns changing issue status and blockers.
 
 The owner selected workflow and context management improvements. The ordered

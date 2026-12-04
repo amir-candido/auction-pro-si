@@ -15,9 +15,10 @@ A bid decided at or after the deadline is rejected. A committed request identity
 result are retained for safe authorized retries; changing the request conflicts and retrying must
 not repeat its effects. An uncertain outcome remains unknown until safely resolved.
 
-The auctioneer chooses individual or shared soft close before bidding opens. A qualifying bid
-extends the relevant lot or shared group according to the configured window, duration and optional
-cap. A due lot with an accepted bid becomes sold; a due lot without one becomes passed. Withdrawal,
+The auctioneer chooses individual or shared soft close before bidding opens. A qualifying bid can
+extend the relevant lot or shared group according to the configured window, duration and optional
+cap, subject to the calculated-deadline rule in the product spec. A due lot with an accepted bid
+becomes sold; a due lot without one becomes passed. Withdrawal,
 postponement and other staff actions require their specified permissions, reasons and audit.
 
 Accepted state, winning counts and required audit and outbox effects belong in the relevant

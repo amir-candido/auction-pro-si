@@ -1,8 +1,7 @@
 # 08: Design staggered schedules and closing groups
 
-**Status:** Local proposal. The number identifies this proposal, not a GitHub issue.
-The tracker, acceptance criteria, dependencies and testing seams must be reconciled and reviewed
-before publication or implementation. Creating this folder does not select or authorize work.
+**Status:** Owner-confirmed design review; GitHub issue #8 closed as completed. The folder number
+originated as a local proposal identifier. This review does not authorize implementation.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
@@ -19,3 +18,11 @@ Blocked by: none; use the closed #4 review and coordinate with [Transaction sche
    Review staggered deadlines, groups, editing and soft close. Accept when rules, interactions,
    unresolved decisions and proposed concurrency tests are documented for review. Seam: worked
    schedules and transaction scenarios; no capacity claim.
+
+## Review tasks
+
+1. [Map accepted rules and open decisions](01-schedule-contract-review.md), including synthetic
+   schedules and transaction interactions; obtain owner decisions where required.
+2. Reconcile the resulting contract and concurrency scenarios with issue #9 and record remaining
+   blockers and verification limitations. The owner confirmed the review and issue #9 records its
+   inputs; the actual protocol, implementation and tests remain outstanding.
