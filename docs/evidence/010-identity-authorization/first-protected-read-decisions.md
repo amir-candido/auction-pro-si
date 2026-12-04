@@ -40,9 +40,8 @@ unmapped accounts; other-bidder access; role privileges and RLS; and context res
 connections after commit and rollback. Exercise signature and token-claim validation, and the
 signing-key failure path. These are proposed tests, not evidence that tests have run.
 
-Issue #10 still needs a concrete role, grant, policy and effective execution identity design,
-including who can set context and the consequences of SQL access, as identified in the
-[transaction interface review](../009-transaction-schema-lock-graph/interface-privilege-review.md).
+The [protected-read proposal](protected-read-design-proposal.md) records the accepted role, grant,
+policy and execution-identity direction and the practical logout and revocation default. Actual
+privileges, policies and the five-minute denial target require implementation and verification.
 Account lifecycle, identity linking, staff authorization, and the wider registration workflow
-remain separate review topics. Review the final interfaces and allowed and denied scenarios before
-implementation. The owner's confirmation of these decisions does not authorize backend work.
+remain separate review topics. These decisions do not authorize backend work.

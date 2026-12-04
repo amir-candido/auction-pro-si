@@ -1,6 +1,6 @@
 # Proposal for critique: bidder registration read authorization
 
-**Status:** Owner accepted the proposed direction for issue #10; details and verification remain open, 2026-12-04. The owner confirmed the first-slice
+**Status:** Owner accepted the proposed direction for issue #10; implementation and verification remain outstanding, 2026-12-04. The owner confirmed the first-slice
 outcomes and API trust boundary in [first protected read decisions](first-protected-read-decisions.md).
 The mechanics below are recommendations for independent review, not approved architecture,
 implemented controls, or authorization to build. No backend or new database exists yet. Synthetic
@@ -224,14 +224,15 @@ revocation target:
 
 **Token revocation:** After Cognito confirms logout or individual token revocation, new protected
 requests using affected tokens must be denied within five minutes; an already-running request may
-finish. A current database status check denies a suspended bidder on reads whose snapshots start
-after suspension commits. This is an agreed target, not verified behavior. A candidate mechanism
-is a five-minute access-token lifetime and offline verification; verify the actual bound, including
-clock skew and refresh-token revocation, before adopting it. Offline signature and expiry checks
-alone can accept an already-revoked token until expiry. The login and logout flow must handle the
-Cognito managed-login browser session separately if used; its cookie can outlive the access token.
-Review failure handling, the exact mechanisms and deployed configuration before claiming the target
-is met. See [Cognito token revocation](https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html)
+finish. Use a five-minute access-token lifetime, local token validation without an expiry grace
+period that exceeds the target, and refresh-token revocation on logout as the practical default.
+Verify the bound and refresh behavior during implementation, including clock handling and applicable
+Cognito configuration. Handle the managed-login browser session separately if it is used. If the
+implementation cannot meet the target, record the evidence and revisit the design. Offline signature
+and expiry checks alone can accept an already-revoked token until expiry. A current database status
+check separately denies a suspended bidder on reads whose snapshots start after suspension commits.
+This is an accepted design direction, not verified behavior. Deployed verification remains separate
+and user-operated. See [Cognito token revocation](https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html)
 and [access-token lifetime and managed-login behavior](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html).
 
 The shared 404 response applies to inactive or unmapped identities and to missing or inaccessible

@@ -49,8 +49,10 @@ has received independent engineering critique, reconciled in the proposal, and t
 its direction and a shared 404 for inactive/unmapped identities and inaccessible registrations.
 Database suspension takes effect for reads whose snapshots follow its commit. The owner agreed that
 new requests using affected tokens must be denied within five minutes after Cognito confirms logout
-or individual token revocation; the mechanism and verification remain open. A bounded local
-implementation issue is drafted. Finish #10; backend implementation remains unauthorized.
+or individual token revocation. The accepted practical default is a five-minute access-token lifetime,
+local validation and refresh-token revocation on logout; verify the bound during implementation,
+including browser-session handling if managed login is used. A bounded local implementation issue is
+drafted. Reconcile and finish #10 in the tracker; backend implementation remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count

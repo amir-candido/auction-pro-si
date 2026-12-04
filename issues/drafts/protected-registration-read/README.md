@@ -2,8 +2,8 @@
 
 **Status:** Local draft for review; not published and not authorization to implement. The owner
 accepted the [design direction](../../../docs/evidence/010-identity-authorization/protected-read-design-proposal.md).
-Issue #10's review and the mechanism for the accepted token-revocation target remain open.
-Reconcile them before finalizing this issue or implementing the affected authentication behavior.
+The owner selected a practical default for the token-revocation target; its behavior must be
+verified during implementation. Issue #10 remains the tracker for the design review.
 
 ## Outcome
 
@@ -20,8 +20,10 @@ the database; a compromised SQL-capable runtime can impersonate another identity
 - Pre-provision synthetic provider/pool/subject mappings, bidder accounts and registrations using
   separate privileged setup. Never link by email or trust a caller-supplied identity or bidder ID.
 - After Cognito confirms logout or individual token revocation, deny new protected requests using
-  affected tokens within five minutes; an already-running request may finish. Review and verify
-  the mechanism, including refresh, clock skew and managed-login session handling if applicable.
+  affected tokens within five minutes; an already-running request may finish. Configure a five-minute
+  access-token lifetime, validate locally without expiry grace that exceeds the target, and revoke
+  the refresh token on logout. Verify expiry, logout and refresh behavior, clock handling and the
+  managed-login browser session if used; record deployed verification separately.
 - At a single protected-read statement's snapshot, enforce active bidder status and ownership in
   PostgreSQL. A suspension committed before that snapshot denies the read. Return the same 404
   for inactive or unmapped identities and missing or other bidders' registrations.
@@ -40,8 +42,9 @@ the database; a compromised SQL-capable runtime can impersonate another identity
 
 ## Blockers and boundaries
 
-Complete issue #10's review, including the mechanism and verification for the agreed five-minute individual token
-revocation and logout target, and reconcile any resulting changes to this draft. No account creation,
+Complete issue #10's tracker review and reconcile any resulting changes to this draft. Verify the
+agreed five-minute revocation and logout target during implementation, not as a prerequisite to
+finishing the design review. No account creation,
 identity linking, registration submission, proof access, staff access, bidding, or deployed AWS
 verification is included. The first read does not decide bid eligibility. Backend implementation
 requires separate owner direction.
