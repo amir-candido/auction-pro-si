@@ -23,3 +23,8 @@ The protocol resolves the relevant safety questions or records explicit blockers
 ## Blocked by
 
 Proposal 8 and reconciliation with issue #4. The handoff identifies this as a candidate, subject to owner direction.
+
+The closed [issue #4](https://github.com/amir-candido/auction-pro-si/issues/4) produced inputs,
+not the complete protocol. Schedule and lock-graph design may need iteration; whether all of
+proposal 8 must precede this review remains to be decided during refinement. See the
+[reconciliation](../../docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md).

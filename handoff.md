@@ -10,8 +10,10 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
 numbered folders are under [issues/](issues/); their numbers are proposal identifiers, not GitHub
-issue numbers. Reconcile the tracker, acceptance criteria, dependencies and testing seams before
-publication or implementation. Creating the folders does not authorize backend work.
+issue numbers. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
+identifies overlap with closed issues #3–#5 and remaining refinement. Next refine the breakdown,
+acceptance criteria, dependencies and testing seams for owner review before publication or
+implementation. Creating the folders does not authorize backend work.
 
 The owner selected workflow and context management improvements. The ordered
 [workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
@@ -26,7 +28,7 @@ The owner selected the draft [bid replay authorization review](issues/004-bid-re
 as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
 record the review; no implementation is authorized. The owner accepted the two replay access
 decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
-On 2026-12-03 a GitHub read confirmed issue #4 is open. The owner selected closing-worker review;
+The owner selected closing-worker review;
 its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
 and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
 are recorded as proposals. The next candidate is a concrete schema, interface and lock-graph

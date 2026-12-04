@@ -23,3 +23,9 @@ The design identifies unresolved decisions, genuine dependencies and reviewable 
 ## Blocked by
 
 None.
+
+## Tracker reconciliation
+
+Closed [issue #3](https://github.com/amir-candido/auction-pro-si/issues/3) substantially overlaps
+this proposal. Identify concrete remaining decisions from its review before proposing new work;
+see the [reconciliation](../../docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md).

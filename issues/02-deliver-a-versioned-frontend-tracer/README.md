@@ -23,3 +23,10 @@ The tested artifact and deployed version are identifiable and the documented smo
 ## Blocked by
 
 Proposal 1 and approval of the deployment design.
+
+## Tracker reconciliation
+
+Closed [issue #5](https://github.com/amir-candido/auction-pro-si/issues/5) substantially overlaps
+this proposal and records an initial operator-led tracer as well as outstanding delivery and
+verification work. Refine the remaining work against its evidence rather than duplicate it; see the
+[reconciliation](../../docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md).
