@@ -21,9 +21,10 @@ The owner selected the draft [bid replay authorization review](issues/004-bid-re
 as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
 record the review; no implementation is authorized. The owner accepted the two replay access
 decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
-On 2026-12-03 a GitHub read confirmed issue #4 is open; worker selection and the combined review
-remain outstanding. The next candidate is [closing-worker selection](issues/004-bid-replay-and-close-selection/02-close-worker-selection.md),
-subject to the owner's direction.
+On 2026-12-03 a GitHub read confirmed issue #4 is open. The owner selected closing-worker review;
+its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
+is ready for review. The next candidate is the [combined review and reconciliation](issues/004-bid-replay-and-close-selection/03-review-and-reconcile.md),
+subject to the owner's direction; implementation and capacity verification remain outstanding.
 
 ## Standing direction
 
