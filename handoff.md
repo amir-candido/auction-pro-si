@@ -41,11 +41,11 @@ of blockers: schedule and transaction reviews coordinate, as do the financial re
 selected [schedule review #8](issues/08-design-staggered-schedules-and-closing-groups/01-schedule-contract-review.md);
 its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
-review and #9 records its inputs. Next is the transaction review #9; backend work remains unauthorized.
+review and #9 records its inputs. The active work is [transaction review #9](issues/009-transaction-schema-lock-graph/README.md); its [initial schema and lock inventory](docs/evidence/009-transaction-schema-lock-graph/schema-lock-inventory.md) records candidate relationships and unresolved safety gates. Its [interface and privilege analysis](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md) identifies identity-context trust, effective-role and implicit-lock questions for #10. The [review reconciliation](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) records criteria, blockers and verification limits; next seek owner review of the outcome and coordinate its identity inputs with #10. Backend work remains unauthorized.
 The owner chose
 decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
 postponement. If the calculated deadline equals the current deadline, neither deadline nor count
-changes; the spec and decision record reflect that decision. Continue schedule-generation review.
+changes; the spec and decision record reflect that decision. The schedule-generation review is complete as part of #8.
 The owner also chose generation by consecutive lot count and a review-and-confirm step before
 regeneration replaces deadlines or group assignments, including manual edits. Remaining lots form
 a smaller final group, and the generated stagger interval must be greater than zero. Pre-opening
