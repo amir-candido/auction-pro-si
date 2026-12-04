@@ -7,6 +7,12 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#8](https://github.com/amir-candido/auction-pro-si/issues/8). Implementation proposals in this folder remain unpublished.
+
+The owner chose a separate schedule review coordinated with the transaction review. Neither must
+finish before the other starts; relevant schedule interactions must be resolved before the
+transaction protocol is approved.
+
 ## Refined proposal: Schedule contract
 
 Blocked by: none; use the closed #4 review and coordinate with [Transaction schema and lock graph](../12-review-bid-close-and-revocation-transaction-protocol/README.md).

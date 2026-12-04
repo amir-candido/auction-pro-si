@@ -7,7 +7,13 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#11](https://github.com/amir-candido/auction-pro-si/issues/11). Implementation proposals in this folder remain unpublished.
+
 ## Refined proposal: Staff access and audit matrix
+
+The owner chose one initial matrix review. Record unresolved decisions explicitly; unrelated
+reviews may proceed in parallel, while each implementation requires its applicable access
+decisions to be settled.
 
 Blocked by: none. Deliver a reviewable matrix
    of actions, fields, exports, support visibility, audit and alternate paths. Accept when it covers

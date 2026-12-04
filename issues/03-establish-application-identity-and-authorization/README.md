@@ -7,6 +7,16 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#10](https://github.com/amir-candido/auction-pro-si/issues/10). Implementation proposals in this folder remain unpublished.
+
+## Refined proposal: Review identity and authorization design
+
+The owner chose a separate review before the first protected synthetic path. Review identity
+mapping, current database permissions, bidder ownership, RLS, runtime-role boundaries and
+transaction-local context. Accept when the interfaces, unresolved decisions and allowed and
+denied test scenarios are reviewable. Seam: identity and database privilege review, including
+connection reuse and context reset; this design does not establish that controls have been tested.
+
 ## Refined proposal: Protected synthetic path
 
 Blocked by: reviewed access design and backend authorization.

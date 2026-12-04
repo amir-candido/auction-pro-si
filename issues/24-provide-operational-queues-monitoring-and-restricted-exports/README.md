@@ -9,6 +9,14 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 ## Refined proposal: Operational visibility for each journey
 
+The owner chose smaller issues alongside the journeys they support, rather than one broad
+implementation issue for this proposal. Refine each queue, metric or export with its owning
+journey and preserve the full critical-path coverage required by AGENTS.md.
+Each journey requiring email also owns acceptance of its visible failed-delivery state, using the
+shared [sending and retry capability](../18-deliver-and-monitor-auction-notifications/README.md).
+The owner also chose to include critical-path instrumentation in the issue introducing that path;
+separate staff queues and exports are appropriate when they have distinct, reviewable outcomes.
+
 Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md) and each observed capability;
     create smaller issues alongside those slices. Authorized staff can act on relevant failures
     and provider support sees restricted operational information. Accept when each selected queue,

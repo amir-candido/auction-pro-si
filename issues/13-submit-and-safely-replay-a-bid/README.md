@@ -11,6 +11,9 @@ The bid, soft-close and closing slices must remain safe at every intermediate st
 applicable behavior is present and verified, prevent affected configurations or bidding journeys
 from being made available; define the rollout in the reviewed protocol.
 
+The owner chose separate bid, soft-close and closing issues with this shared rollout gate. The
+gate applies to each issue; the concrete rollout remains subject to protocol review.
+
 ## Refined proposal: Bid decision and replay
 
 Blocked by: [Transaction schema and lock graph](../12-review-bid-close-and-revocation-transaction-protocol/README.md), [Configure and review schedules](../09-configure-and-review-an-auction-schedule/README.md), [Review registration and readiness](../11-review-registration-and-communicate-readiness/README.md) and a reviewed safe rollout for

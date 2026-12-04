@@ -7,10 +7,21 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-## Refined proposal: External buyer payment and deposit records
+The owner chose separate issues for invoice-related buyer payments and deposits held for bidders
+without wins. The reviewed financial workflow must define the exact boundaries.
 
-Blocked by: [Invoice and payment workflow review](../19-specify-invoicing-payments-and-corrections/README.md) and applicable invoice
-    behavior from [Winner invoice](../20-issue-and-view-winner-invoices/README.md). Finance records external actions and sees balances, credits and follow-up.
-    Accept when histories retain corrections and overpayments, and money is not moved automatically.
-    Seam: financial histories, access and overpayment tests. Refine deposits without wins separately
-    if they can be safely delivered without an invoice.
+## Refined proposal: Record invoice-related buyer payments
+
+Blocked by: reviewed [invoice and payment workflow](../19-specify-invoicing-payments-and-corrections/README.md)
+and applicable [invoice behavior](../20-issue-and-view-winner-invoices/README.md). Finance records
+external actions and sees balances, credits and follow-up. Accept when histories retain corrections
+and overpayments and money is not moved automatically. Seam: financial history, access and
+overpayment tests.
+
+## Refined proposal: Track deposits held without wins
+
+Blocked by: the applicable reviewed [invoice and payment workflow](../19-specify-invoicing-payments-and-corrections/README.md)
+and availability of the registration and auction outcome information the workflow needs. Finance
+can identify deposits held for bidders without wins and record applicable external actions. Accept
+when the history is attributable and no deposit is automatically applied or returned. Seam:
+financial history, authorization and no-win outcome tests. Invoice issuance is not an assumed blocker.

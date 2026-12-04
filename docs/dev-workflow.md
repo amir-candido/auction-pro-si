@@ -71,6 +71,14 @@ to the active task when one has been selected; creating a folder does not select
 When GitHub is unavailable, mark tracker details as unverified and reconcile them before relying on
 the issue's acceptance criteria or writing to the tracker. Small self-contained issues need no folder.
 
+The existing first-release proposal folders use local proposal identifiers and may each describe
+multiple future issues. Keep them as working context when publishing that breakdown, and link each
+proposal to its actual GitHub issue or issues. Their names do not represent tracker numbers.
+
+A design or discovery issue may conclude with an explicit record of unresolved decisions and
+follow-up blockers when its review outcome is met. That result does not establish readiness for an
+implementation that depends on those decisions.
+
 ## Planning and feedback rhythm
 
 Use a Scrum-inspired sprint rhythm with continuous integration, delivery practices and TDD. Start

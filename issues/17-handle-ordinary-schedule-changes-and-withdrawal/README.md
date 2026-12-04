@@ -7,9 +7,30 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-## Refined proposal: Postpone and withdraw
+Published design/discovery issue: [#15](https://github.com/amir-candido/auction-pro-si/issues/15). Implementation proposals in this folder remain unpublished.
 
-Blocked by: [Transaction schema and lock graph](../12-review-bid-close-and-revocation-transaction-protocol/README.md), [Configure and review schedules](../09-configure-and-review-an-auction-schedule/README.md), [Bid decision and replay](../13-submit-and-safely-replay-a-bid/README.md) and applicable [closing integration](../16-close-due-lots-reliably/README.md). Staff postpone open lots/groups or withdraw lots with reasons and audit; withdrawal updates
-    winning counts transactionally. Accept when shortening/reopening is denied and withdrawal
-    cannot award the lot. Seam: database race, authorization, audit and count tests. Split the two
-    journeys if the reviewed protocol permits independent safe delivery.
+The owner chose separate postponement and withdrawal issues. Their exact dependencies remain
+proposed for review against the transaction protocol.
+
+## Refined proposal: Discover exceptional auction interventions
+
+The owner chose a separate discovery issue for exceptional interventions, including cancellation
+after bidding opens and material changes that could make bids unfair. Review their effects,
+permissions, audit, notifications and unresolved owner decisions. Accept when the decisions and
+proposed test scenarios are recorded for review. Seam: worked intervention and concurrent auction
+scenarios. No exceptional behavior is authorized by this proposal.
+
+## Refined proposal: Postpone an open lot or group
+
+Staff postpone an open lot or group with a reason, audit and bidder-visible effect. Accept when
+shortening and reopening are denied. Proposed blockers: reviewed
+[transaction protocol](../12-review-bid-close-and-revocation-transaction-protocol/README.md),
+[schedule](../09-configure-and-review-an-auction-schedule/README.md) and applicable bid/close
+integration. Seam: database deadline races, authorization and audit tests.
+
+## Refined proposal: Withdraw an open lot
+
+Staff withdraw an open lot with a reason and audit; winning counts update transactionally and the
+lot cannot be automatically awarded. Proposed blockers: reviewed
+[transaction protocol](../12-review-bid-close-and-revocation-transaction-protocol/README.md)
+and applicable bid/close integration. Seam: database races, authorization, audit and count tests.

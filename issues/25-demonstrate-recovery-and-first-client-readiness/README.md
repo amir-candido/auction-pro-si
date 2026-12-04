@@ -7,7 +7,12 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#19](https://github.com/amir-candido/auction-pro-si/issues/19). Implementation proposals in this folder remain unpublished.
+
 ## Refined proposal: Recovery and release acceptance design
+
+The owner chose one initial design issue for recovery and first-client acceptance criteria.
+Propose individual exercises separately as capabilities become available.
 
 Blocked by: none to begin; align with actual
     delivery design and available capabilities. Agree on synthetic recovery procedures, scenarios,

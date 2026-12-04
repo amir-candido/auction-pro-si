@@ -7,6 +7,16 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#13](https://github.com/amir-candido/auction-pro-si/issues/13). Implementation proposals in this folder remain unpublished.
+
+## Refined proposal: Review private proof storage and access
+
+The owner chose a separate design issue before registration implementation. Review private,
+encrypted, installation-scoped storage, upload validation, restricted short-lived access,
+ownership, staff permissions and required access audit. Accept when the proposed controls,
+unresolved security decisions and synthetic authorization and audit test seams are reviewable.
+Seam: threat and access-path review with allowed and denied scenarios; no private proof is exposed.
+
 ## Refined proposal: Submit registration
 
 Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../03-establish-application-identity-and-authorization/README.md), [Draft and publish an auction](../06-create-and-publish-an-auction/README.md) and reviewed proof access/storage design.

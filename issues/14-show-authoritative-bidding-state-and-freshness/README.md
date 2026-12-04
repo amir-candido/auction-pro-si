@@ -7,6 +7,17 @@ See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
+Published design/discovery issue: [#12](https://github.com/amir-candido/auction-pro-si/issues/12). Implementation proposals in this folder remain unpublished.
+
+## Refined proposal: Review SSE freshness protocol
+
+The owner chose a separate design issue before the bidding-view implementation. Review snapshot
+and SSE checkpoint behavior, freshness bounds, disconnects, races and recovery. Accept when the
+protocol identifies how fresh state is established, when bidding is disabled, remaining decisions
+and proposed verification scenarios. Seam: reviewed event/snapshot race and failure schedules;
+implementation and proof of bounds require later tests. Coordinate with the bid and snapshot
+contracts; no polling or authoritative push state is implied.
+
 ## Refined proposal: Fresh bidding view
 
 Blocked by: reviewed SSE freshness protocol and available

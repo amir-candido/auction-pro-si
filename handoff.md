@@ -12,9 +12,34 @@ The owner selected the original 25-item first-release issue proposal for local d
 numbered folders are under [issues/](issues/); their numbers are proposal identifiers, not GitHub
 issue numbers. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
 identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
-dependencies, acceptance criteria and testing seams for owner review. Next review their granularity
-and blockers before publication; implementation requires separate direction.
-Creating the folders does not authorize backend work.
+dependencies, acceptance criteria and testing seams. Twelve approved design/discovery issues were
+published as [#8–#19](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
+the tracker. Implementation proposals remain unpublished and backend work requires separate direction.
+
+The owner requested an issue-breakdown interview. The first round selected separate bid,
+soft-close and closing issues with a shared safety gate; separate postponement and withdrawal;
+three coordinated financial reviews; and operational issues alongside their journeys. A second
+round split no-win deposits, seller payments, and invoice/settlement corrections, and assigned each
+email journey its own failure visibility with shared sending and retry. The third round retained
+separate, coordinated schedule and transaction reviews; requires meaningful testing seams in
+implementation issue acceptance; assigns critical-path instrumentation to its introducing issue;
+and selects design/discovery issues for publication first after breakdown review, with implementation
+issues refined and published as decisions settle.
+
+The fourth round selected separate SSE freshness and proof-security design issues, one initial
+staff access-matrix review without blocking unrelated reviews, and one initial recovery/acceptance
+design issue followed by capability-specific exercises. The fifth round selected separate identity
+and authorization and notification-delivery design reviews, plus discovery of exceptional auction
+interventions.
+
+The sixth round allows design issues to conclude with explicit unresolved decisions and follow-up
+blockers without claiming implementation readiness. The owner approved the breakdown and a working
+priority: schedule (#8), transaction protocol (#9), identity (#10), staff access (#11), freshness
+(#12), proof (#13), notifications (#14), exceptional interventions (#15), invoice/payment (#16),
+settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
+of blockers: schedule and transaction reviews coordinate, as do the financial reviews. Next select
+the first review for execution; publication and prioritization do not authorize backend work.
+The proposal folders remain working context; GitHub owns changing issue status and blockers.
 
 The owner selected workflow and context management improvements. The ordered
 [workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
@@ -32,8 +57,8 @@ decisions in the [decision record](docs/architecture/decisions.md#bid-replay-acc
 The owner selected closing-worker review;
 its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
 and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
-are recorded as proposals. The next candidate is a concrete schema, interface and lock-graph
-review, subject to the owner's direction; no backend implementation is authorized. Issue #4
+are recorded as proposals. The concrete schema, interface and lock-graph review is issue #9 and
+coordinates with schedule review #8; no backend implementation is authorized. Issue #4
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification
 remain outstanding.
 
