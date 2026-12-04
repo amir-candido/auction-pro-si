@@ -5,21 +5,12 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A bidder sees current state, their history and readiness, with SSE refresh hints and bidding disabled when freshness cannot be established.
+## Refined proposal: Fresh bidding view
 
-## Proposed tasks
-
-1. Review the open freshness protocol and bounds.
-2. Implement snapshots and hints.
-3. Expose current and next bids, deadline and bidder-specific state.
-4. Test races and recovery.
-
-## Acceptance outcome
-
-The reviewed freshness guarantees are demonstrated and stale or unconfirmed state cannot be used to submit a bid.
-
-## Blocked by
-
-Proposal 13 and review of the currently open SSE protocol.
+Blocked by: reviewed SSE freshness protocol and available
+    authoritative bid snapshot from [Bid decision and replay](../13-submit-and-safely-replay-a-bid/README.md). Show current and bidder-specific state using SSE refresh
+    hints. Accept when races, disconnects and recovery preserve the reviewed freshness guarantee,
+    and unconfirmed state disables bidding. Seam: API snapshots and browser/SSE failure and race
+    tests. Do not assume periodic polling or authoritative push state.

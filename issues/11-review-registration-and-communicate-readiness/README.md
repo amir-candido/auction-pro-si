@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Authorized staff can review registrations, record a decision and limit; bidders can see status, requirements and permitted next actions.
+## Refined proposal: Review registration and readiness
 
-## Proposed tasks
-
-1. Build the staff review and bidder status journeys.
-2. Support rejection reasons and resubmission.
-3. Enforce limit changes and audit.
-4. Test role and ownership boundaries.
-
-## Acceptance outcome
-
-Decisions are attributable, private staff notes stay private and timely resubmission follows the configured deadline.
-
-## Blocked by
-
-Proposal 10.
+Blocked by: [Submit registration](../10-register-a-bidder-with-accepted-terms/README.md). Authorized staff decide and set
+    limits; bidders see their status and may timely resubmit. Accept when decisions are audited,
+    private notes remain private and limit changes obey the spec. Seam: API/RLS role, ownership,
+    deadline and audit tests.

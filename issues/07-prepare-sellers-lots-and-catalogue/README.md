@@ -5,21 +5,10 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Staff can use reusable seller records, assign and order lots, and visitors can browse published lots and photos.
+## Refined proposal: Prepare catalogue
 
-## Proposed tasks
-
-1. Add seller and lot preparation.
-2. Implement catalogue display.
-3. Support permitted post-publication corrections with visible audit.
-4. Test edit boundaries.
-
-## Acceptance outcome
-
-A multi-seller auction can be prepared and its published catalogue viewed without exposing drafts.
-
-## Blocked by
-
-Proposal 6.
+Blocked by: [Draft and publish an auction](../06-create-and-publish-an-auction/README.md). Staff prepare sellers, ordered lots and photos;
+   visitors browse published lots. Accept when drafts stay private and permitted corrections are
+   visible and audited. Seam: API authorization and catalogue journey tests.

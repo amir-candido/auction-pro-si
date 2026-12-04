@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A reviewed financial workflow covers invoice issuance, external payments, deposits, credits, refunds and corrections.
+## Refined proposal: Invoice and payment workflow review
 
-## Proposed tasks
-
-1. Work through outstanding finance decisions.
-2. Define calculations and histories.
-3. Specify roles, notifications and testing seams.
-4. Propose any necessary further splits.
-
-## Acceptance outcome
-
-The workflow resolves the decisions needed for implementation without inventing tax rates or automatic money movement.
-
-## Blocked by
-
-None; input from proposal 4 is needed for the final access matrix.
+Blocked by: none to begin; input from [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md) gates
+    final access decisions. Review invoice, external payment, deposit, credit, refund and correction
+    rules. Accept when open owner decisions, reproducible calculations, histories and proposed test
+    seams are recorded. Seam: worked financial examples and role-based review.

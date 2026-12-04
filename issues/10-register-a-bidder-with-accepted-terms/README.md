@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A bidder can accept versioned terms and submit a registration, including proof only when required.
+## Refined proposal: Submit registration
 
-## Proposed tasks
-
-1. Implement registration and terms acceptance.
-2. Enforce registration deadlines and ownership.
-3. Validate and privately store synthetic proof.
-4. Audit protected access.
-
-## Acceptance outcome
-
-A bidder can submit their own registration and cannot submit or read another bidder’s proof.
-
-## Blocked by
-
-Proposals 3, 4 and 6; proof-storage and access details require security review.
+Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../03-establish-application-identity-and-authorization/README.md), [Draft and publish an auction](../06-create-and-publish-an-auction/README.md) and reviewed proof access/storage design.
+   A bidder accepts versioned terms and submits their own timely registration and required proof.
+   Accept when ownership, deadline, private storage, validation and access audit are enforced.
+   Seam: API, RLS and private-storage authorization tests with synthetic proof.

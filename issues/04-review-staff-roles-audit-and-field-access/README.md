@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A reviewed action and field matrix covers support access, financial access, exports and required audit events.
+## Refined proposal: Staff access and audit matrix
 
-## Proposed tasks
-
-1. Map each staff journey and protected field.
-2. Identify owner-only actions.
-3. Define audit and redaction requirements.
-4. Resolve decisions requiring owner judgment.
-
-## Acceptance outcome
-
-The matrix covers the specified roles and alternate access paths sufficiently to guide implementation.
-
-## Blocked by
-
-None.
+Blocked by: none. Deliver a reviewable matrix
+   of actions, fields, exports, support visibility, audit and alternate paths. Accept when it covers
+   the specified roles and records unresolved owner decisions. Seam: review representative
+   authorized and denied journeys and redaction cases against the matrix.

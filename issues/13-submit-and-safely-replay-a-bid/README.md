@@ -5,21 +5,16 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-An eligible bidder can submit a binding bid and safely recover an uncertain response.
+The bid, soft-close and closing slices must remain safe at every intermediate state. Until the
+applicable behavior is present and verified, prevent affected configurations or bidding journeys
+from being made available; define the rollout in the reviewed protocol.
 
-## Proposed tasks
+## Refined proposal: Bid decision and replay
 
-1. Implement the reviewed transaction and bid confirmation.
-2. Retain request identity and result.
-3. Reauthorize replay.
-4. Test eligibility, increments, limits, concurrency and changed-payload conflicts.
-
-## Acceptance outcome
-
-Accepted and rejected decisions satisfy the transaction contract, and retries do not repeat side effects.
-
-## Blocked by
-
-Proposals 9, 11 and 12.
+Blocked by: [Transaction schema and lock graph](../12-review-bid-close-and-revocation-transaction-protocol/README.md), [Configure and review schedules](../09-configure-and-review-an-auction-schedule/README.md), [Review registration and readiness](../11-review-registration-and-communicate-readiness/README.md) and a reviewed safe rollout for
+    extension and closing. An eligible bidder submits a binding bid and replays an uncertain
+    result after current access is checked. Accept when eligibility, increments, limits, deadline,
+    idempotency and changed-payload conflicts hold atomically. Seam: real PostgreSQL functions,
+    API authorization and independent concurrent transactions.

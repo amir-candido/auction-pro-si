@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Required auction emails are queued outside business transactions, with failures visible for follow-up.
+## Refined proposal: Auction notification delivery
 
-## Proposed tasks
-
-1. Identify notification triggers and content.
-2. Implement delivery and retry.
-3. Expose failures to authorized staff.
-4. Test delivery failure independently of auction outcomes.
-
-## Acceptance outcome
-
-Failure to send cannot undo a bid, close or withdrawal and is visible for follow-up.
-
-## Blocked by
-
-The relevant triggering journeys in proposals 11 and 16–17. Individual notification types can be delivered with their owning slice if that proves smaller.
+Blocked by: the relevant triggering journey and a
+    reviewed delivery contract; notification types may accompany their owning slice. Accept when
+    failure is visible and cannot undo bid, close or withdrawal. Seam: transactional effects and
+    worker tests with simulated delivery failure; no email inside business transactions.

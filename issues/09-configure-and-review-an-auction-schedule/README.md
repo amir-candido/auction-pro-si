@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A manager can generate staggered deadlines, adjust lots or groups before bidding, and review soft-close settings.
+## Refined proposal: Configure and review schedules
 
-## Proposed tasks
-
-1. Implement schedule generation and review.
-2. Configure individual or shared close and caps.
-3. Enforce pre-opening restrictions.
-4. Test representative schedules.
-
-## Acceptance outcome
-
-Staff can review a valid schedule before publication and prohibited changes are rejected.
-
-## Blocked by
-
-Proposals 7 and 8.
+Blocked by: [Prepare catalogue](../07-prepare-sellers-lots-and-catalogue/README.md), accepted applicable design from [Schedule contract](../08-design-staggered-schedules-and-closing-groups/README.md) and [Transaction schema and lock graph](../12-review-bid-close-and-revocation-transaction-protocol/README.md).
+   Staff configure valid staggered lots, groups and soft-close settings before bidding. Accept when
+   the published schedule is reviewable and prohibited changes fail. Seam: API and database tests
+   for representative schedules and lifecycle boundaries.

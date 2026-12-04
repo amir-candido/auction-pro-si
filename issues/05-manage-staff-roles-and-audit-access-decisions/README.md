@@ -5,21 +5,11 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Owners can manage staff roles, with current permissions enforced and changes attributable.
+## Refined proposal: Owner role management
 
-## Proposed tasks
-
-1. Implement the role-management journey.
-2. Enforce role checks at protected boundaries.
-3. Record audit events.
-4. Test revocation and denied actions.
-
-## Acceptance outcome
-
-Only owners can change roles and current permissions govern subsequent operations.
-
-## Blocked by
-
-Proposals 3 and 4.
+Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../03-establish-application-identity-and-authorization/README.md). Owners change roles with attributable audit;
+   subsequent protected actions use current permissions. Accept when non-owners are denied and
+   revocation takes effect. Seam: API, database roles and concurrent authorization tests where
+   the reviewed revocation contract requires them.

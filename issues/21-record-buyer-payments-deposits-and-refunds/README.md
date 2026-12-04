@@ -5,21 +5,12 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Finance staff can record external actions and see balances, credits, overdue invoices and deposits held without wins.
+## Refined proposal: External buyer payment and deposit records
 
-## Proposed tasks
-
-1. Record payments and explicit deposit actions.
-2. Support corrections and refunds as separate entries.
-3. Display balances and follow-up.
-4. Test histories and overpayments.
-
-## Acceptance outcome
-
-Records reflect external actions without automatically applying, refunding or moving money.
-
-## Blocked by
-
-Proposals 19 and 20.
+Blocked by: [Invoice and payment workflow review](../19-specify-invoicing-payments-and-corrections/README.md) and applicable invoice
+    behavior from [Winner invoice](../20-issue-and-view-winner-invoices/README.md). Finance records external actions and sees balances, credits and follow-up.
+    Accept when histories retain corrections and overpayments, and money is not moved automatically.
+    Seam: financial histories, access and overpayment tests. Refine deposits without wins separately
+    if they can be safely delivered without an invoice.

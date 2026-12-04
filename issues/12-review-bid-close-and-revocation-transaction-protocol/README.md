@@ -5,26 +5,14 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A reviewed schema, interface and lock graph covers bid decisions, replay, revocation, withdrawal and closing interactions.
+## Refined proposal: Transaction schema and lock graph
 
-## Proposed tasks
-
-1. Reconcile the existing replay and closing-worker reviews.
-2. Specify locks and decision time.
-3. Design concurrency tests.
-4. Identify capacity verification.
-
-## Acceptance outcome
-
-The protocol resolves the relevant safety questions or records explicit blockers before implementation.
-
-## Blocked by
-
-Proposal 8 and reconciliation with issue #4. The handoff identifies this as a candidate, subject to owner direction.
-
-The closed [issue #4](https://github.com/amir-candido/auction-pro-si/issues/4) produced inputs,
-not the complete protocol. Schedule and lock-graph design may need iteration; whether all of
-proposal 8 must precede this review remains to be decided during refinement. See the
-[reconciliation](../../docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md).
+Blocked by: none to begin; an accepted schedule
+   contract from [Schedule contract](../08-design-staggered-schedules-and-closing-groups/README.md) and resolution of interacting access decisions gate final protocol approval.
+   Review schema, interfaces, all relevant explicit and implicit locks, RLS, grants and worker
+   boundaries using the #4 findings. Accept when unsafe schedules are resolved or recorded as
+   blockers and synthetic concurrency and capacity checks are specified. Seam: schema/privilege
+   review and forced independent-transaction schedules. Coordinate iteratively with the
+   [schedule contract](../08-design-staggered-schedules-and-closing-groups/README.md).

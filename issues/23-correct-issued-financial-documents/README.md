@@ -5,21 +5,21 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Finance staff can make attributable corrections while preserving originals and seeing affected settlements.
+## Refined proposal: Financial correction workflow review
 
-## Proposed tasks
+Blocked by: none to begin; coordinate with
+    [Invoice and payment workflow review](../19-specify-invoicing-payments-and-corrections/README.md) and [Settlement workflow review](../22-specify-and-manage-seller-settlements/README.md). Define effective dates, original preservation, revised balances and affected
+    settlement follow-up. Accept when unresolved mechanics and owner decisions are explicit. Seam:
+    worked invoice, payment and settlement correction examples.
 
-1. Define and implement the reviewed correction process.
-2. Show changed amounts and revised balances.
-3. Notify bidders as required.
-4. Flag settlement follow-up and test history.
 
-## Acceptance outcome
+## Refined proposal: Correct financial documents
 
-Corrections preserve original documents and payment history and do not move money automatically.
-
-## Blocked by
-
-Proposals 19–22 and resolution of detailed correction mechanics.
+Blocked by: reviewed [Financial correction workflow review](../23-correct-issued-financial-documents/README.md) and the document workflows
+    being corrected in [Winner invoice](../20-issue-and-view-winner-invoices/README.md) and [Prepare and finalize settlements](../22-specify-and-manage-seller-settlements/README.md); notification support from [Auction notification delivery](../18-deliver-and-monitor-auction-notifications/README.md) where applicable. Finance records
+    attributable corrections preserving originals and payment history. Accept when revised amounts
+    and settlement follow-up are visible and no money moves automatically. Seam: history,
+    authorization, calculations and notification-failure tests. Split invoice and settlement
+    corrections if independently implementable under the approved workflow.

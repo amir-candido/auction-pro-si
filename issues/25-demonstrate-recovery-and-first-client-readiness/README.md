@@ -5,21 +5,21 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Reviewable evidence covers installation, deployment, backup and restore, security, monitoring and end-to-end auction scenarios.
+## Refined proposal: Recovery and release acceptance design
 
-## Proposed tasks
+Blocked by: none to begin; align with actual
+    delivery design and available capabilities. Agree on synthetic recovery procedures, scenarios,
+    evidence and operational ownership. Accept when remaining decisions and measurable checks are
+    reviewed; 15-minute data-loss and four-hour restoration targets remain unverified. Seam:
+    procedure walkthroughs and explicit pass/fail criteria.
 
-1. Agree on acceptance scenarios and recovery procedures.
-2. Exercise them in synthetic environments.
-3. Record results and limitations.
-4. Present remaining gaps for a separate release decision.
 
-## Acceptance outcome
+## Refined proposal: Demonstrate first-client readiness
 
-The agreed evidence is complete and reviewed. The 15-minute data-loss and four-hour restoration figures remain unverified design targets until tested.
-
-## Blocked by
-
-The relevant implemented product and delivery capabilities, plus reviewed acceptance criteria.
+Blocked by: [Recovery and release acceptance design](../25-demonstrate-recovery-and-first-client-readiness/README.md) and the implemented capabilities
+    needed for agreed scenarios, security, deployment, backup and monitoring. Record synthetic
+    installation, recovery and end-to-end evidence and its limits. Accept when agreed evidence is
+    reviewed; release acceptance is a separate owner decision. Seam: operator-run deployed checks,
+    restore exercise and end-to-end scenarios under the repository's AWS policy.

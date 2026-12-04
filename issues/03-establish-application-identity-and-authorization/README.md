@@ -5,21 +5,12 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A protected synthetic application path authenticates a user and enforces current database permissions and ownership.
+## Refined proposal: Protected synthetic path
 
-## Proposed tasks
-
-1. Review identity and role boundaries.
-2. Implement the smallest protected operation.
-3. Verify denied access, RLS and transaction-context reset.
-4. Document the testing seam.
-
-## Acceptance outcome
-
-Authorized access succeeds and invalid, inactive and unauthorized identities fail safely.
-
-## Blocked by
-
-Reviewed access design and authorization to begin the backend rebuild.
+Blocked by: reviewed access design and backend authorization.
+   Authenticate an identity and enforce current database ownership and permissions on one real
+   protected operation. Accept when authorized access succeeds and invalid, inactive and other
+   owners are denied; transaction context resets on connection reuse. Seam: API plus disposable
+   PostgreSQL, RLS and runtime-role tests.

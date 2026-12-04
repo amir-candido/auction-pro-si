@@ -5,22 +5,20 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-A reviewed settlement workflow is followed by preparation, finalization and external payment recording for eligible sold lots.
+## Refined proposal: Settlement workflow review
 
-## Proposed tasks
+Blocked by: none to begin; coordinate with [Invoice and payment workflow review](../19-specify-invoicing-payments-and-corrections/README.md) and [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md).
+    Resolve eligibility, commission, adjustments, payment recording and reconciliation. Accept when
+    open decisions and proposed calculation, duplicate-inclusion and access seams are recorded.
+    Seam: worked examples and review of original and corrected statements.
 
-1. Resolve open settlement and reconciliation decisions.
-2. Calculate per-lot commission and adjustments.
-3. Finalize statements.
-4. Prevent duplicate inclusion.
-5. Record external seller payments.
 
-## Acceptance outcome
+## Refined proposal: Prepare and finalize settlements
 
-Eligible lots can be settled with reproducible amounts and attributable payment history.
-
-## Blocked by
-
-Proposals 19–21 and review of the settlement workflow. Split into design and implementation issues during refinement if open decisions warrant it.
+Blocked by: reviewed [Settlement workflow review](../22-specify-and-manage-seller-settlements/README.md) and eligible paid invoice
+    evidence from [Winner invoice](../20-issue-and-view-winner-invoices/README.md) and [External buyer payment and deposit records](../21-record-buyer-payments-deposits-and-refunds/README.md). Finance finalizes statements for eligible lots and records external seller
+    payments. Accept when amounts are reproducible and a lot cannot appear in multiple finalized
+    settlements outside the reviewed correction process. Seam: exact-money, concurrent inclusion,
+    role and history tests. Split payment recording if it can be demonstrated independently.

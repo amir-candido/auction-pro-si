@@ -5,21 +5,13 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Authorized staff and provider support can see appropriate work queues and operational failures without unnecessary private data.
+## Refined proposal: Operational visibility for each journey
 
-## Proposed tasks
-
-1. Define role-specific views and exports.
-2. Instrument the specified critical paths.
-3. Surface failures and backlog.
-4. Test redaction and alternate access paths.
-
-## Acceptance outcome
-
-Relevant failures are actionable and support views exclude bidder names and contact details.
-
-## Blocked by
-
-Proposal 4 and the capabilities each queue or metric observes. Split by operational journey as those capabilities are built.
+Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md) and each observed capability;
+    create smaller issues alongside those slices. Authorized staff can act on relevant failures
+    and provider support sees restricted operational information. Accept when each selected queue,
+    metric or export is actionable and its alternate paths enforce field restrictions. Seam:
+    role/redaction tests and injected failures. Cover the critical paths in AGENTS.md over the
+    resulting slices, rather than treating one generic dashboard as complete coverage.

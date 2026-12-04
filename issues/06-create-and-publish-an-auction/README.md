@@ -5,21 +5,10 @@ The tracker, acceptance criteria, dependencies and testing seams must be reconci
 before publication or implementation. Creating this folder does not select or authorize work.
 See the [first-release spec](../../specs/001-first-release/spec.md) and [handoff](../../handoff.md).
 
-## Outcome
+These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-An authorized owner or manager can create a draft, configure accepted pre-publication terms and publish it.
+## Refined proposal: Draft and publish an auction
 
-## Proposed tasks
-
-1. Build the draft and publication journey.
-2. Enforce role and publication rules.
-3. Show published information to visitors.
-4. Test draft privacy and fixed terms.
-
-## Acceptance outcome
-
-A synthetic auction can be published and unauthorized or prohibited edits are rejected.
-
-## Blocked by
-
-Proposals 3 and 4.
+Blocked by: [Staff access and audit matrix](../04-review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../03-establish-application-identity-and-authorization/README.md). Owners and managers publish configured
+   drafts; visitors see published information. Accept when draft privacy, role checks and fixed
+   published terms are enforced. Seam: API and RLS access tests with a synthetic auction.

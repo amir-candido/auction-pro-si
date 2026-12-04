@@ -11,9 +11,10 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
 numbered folders are under [issues/](issues/); their numbers are proposal identifiers, not GitHub
 issue numbers. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
-identifies overlap with closed issues #3–#5 and remaining refinement. Next refine the breakdown,
-acceptance criteria, dependencies and testing seams for owner review before publication or
-implementation. Creating the folders does not authorize backend work.
+identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
+dependencies, acceptance criteria and testing seams for owner review. Next review their granularity
+and blockers before publication; implementation requires separate direction.
+Creating the folders does not authorize backend work.
 
 The owner selected workflow and context management improvements. The ordered
 [workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
