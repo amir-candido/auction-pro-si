@@ -337,7 +337,7 @@ scheduling, implementation and verification remain open except as decided below.
 
 ## Seller settlement
 
-- Finance staff manually select eligible lots for each settlement from a view showing those lots and their amounts. Staff download the finalized statement and provide it to the seller externally. Staff record multiple external seller payments against the finalized settlement, with the remaining balance and separate attributable correction entries. The [settlement design proposal](../../docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) remains under review and is not implemented or verified.
+- Finance staff manually select eligible lots for each settlement from a view showing those lots and their amounts. Staff download the finalized statement and provide it to the seller externally. Staff record multiple external seller payments against the finalized settlement, with the remaining balance and separate attributable correction entries. The owner accepted the [settlement design proposal](../../docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) with its remaining decisions and verification blockers; it is not implemented or verified.
 
 - Staff may prepare a seller settlement for sold lots whose buyer invoices are fully paid. Show
   sale proceeds and commission separately and record the eventual payment to the seller as an
