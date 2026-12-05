@@ -1,6 +1,6 @@
 # Private deposit proof: simplified security proposal
 
-**Status:** The owner accepted this simplified design direction on 2026-12-04 and selected practical defaults for the decision table, recorded below. This is a completed design decision with implementation and verification follow-ups, not evidence of implemented security or permission to build the backend. GitHub was unreachable when the issue body was last checked; reconcile issue #13 before changing its status.
+**Status:** The owner accepted this simplified design direction on 2026-12-04 and selected practical defaults for the decision table, recorded below. [Issue #13](https://github.com/amir-candido/auction-pro-si/issues/13) was reconciled and closed on 2026-12-05 as a completed design review with implementation and verification follow-ups. This is not evidence of implemented security or permission to build the backend.
 
 ## Context and problem
 
