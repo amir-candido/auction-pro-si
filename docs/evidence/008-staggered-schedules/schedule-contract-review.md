@@ -109,9 +109,8 @@ these are proposed scenarios, not tests already run or newly agreed seams.
   client-supplied authorization or stale state. Confirm how audit and refresh effects commit.
 - Review precision and database time representation against the agreed boundary semantics, and
   force the proposed bid/close/postponement/withdrawal interleavings using independent sessions.
-- Notification issue #14 should determine which schedule changes require email. Exceptional
-  intervention issue #15 owns changes outside ordinary editing, including a published time-zone
-  change. Capacity targets and proof of worker progress remain unresolved.
+- Notification issue #14 should determine which schedule changes require email. Capacity targets
+  and proof of worker progress remain unresolved.
 
 No PostgreSQL, worker, concurrency or capacity checks have run for this review. Preserve the
 proposed worker selection and lock-graph limitations from the [#4 combined review](../004-bid-replay-and-close-selection/combined-review-2026-12-03.md).

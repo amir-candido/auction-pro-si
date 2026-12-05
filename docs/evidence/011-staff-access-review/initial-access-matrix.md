@@ -13,7 +13,7 @@ A blank or unspecified permission is not a grant.
 | --- | --- | --- |
 | Grant, change or revoke staff roles | Account owner only; managers, finance and support cannot change roles. | Owner bootstrap and recovery, role combinations and audit fields. |
 | Create, edit and publish auctions | Owners and auction managers. Finance cannot create, edit or publish. | Specific field permissions and other roles. |
-| Ordinary postponement and withdrawal | Owners and auction managers, subject to the applicable timing, reason and audit rules. | Exceptional interventions are reviewed in #15. |
+| Ordinary postponement and withdrawal | Owners and auction managers, subject to the applicable timing, reason and audit rules. | Permissions for other actions remain open. |
 | Review registrations and set winning limits | Owners, managers and finance; decisions and changes require reason and audit. | Field-level access and detailed proof-review rules, coordinated with #13. |
 | Auction and lot status, current bids and outcomes | Finance may view them; managers may view outcomes. Support may use status and opaque references for triage. | Exact projections and access for other roles. |
 | Buyer invoices, payments, deposits and seller settlements | Owners and finance perform the specified financial actions; managers need the finance role to do so. | Detailed actions and fields depend on reviews #16–#18. |
@@ -32,7 +32,7 @@ changes; published schedule changes, postponements and other consequential aucti
 authorized proof viewing and review. Financial actions and corrections retain attributable history.
 The individual event fields and projections remain to be specified for each capability, under the
 common redaction rules above. Role management is an implementation follow-up; proof access and link
-lifetime belong to #13; exceptional interventions to #15; and financial actions and exports to
+lifetime belong to #13; and financial actions and exports to
 #16–#18. Owner bootstrap and recovery should be resolved alongside role management and #19. These
 follow-ups do not grant permissions or block unrelated reviews.
 

@@ -12,8 +12,8 @@ The owner selected the original 25-item first-release issue proposal for local d
 original proposals are retained under [issues/drafts/](issues/drafts/README.md); published reviews
 have separate folders numbered to match GitHub. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
 identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
-dependencies, acceptance criteria and testing seams. Twelve approved design/discovery issues were
-published as [#8–#19](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
+dependencies, acceptance criteria and testing seams. Approved design/discovery issues are
+published in the [tracker](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
 the tracker. Notification follow-ups #20 and #21 are published; other implementation proposals remain unpublished and backend work requires separate direction.
 
 The owner requested an issue-breakdown interview. The first round selected separate bid,
@@ -29,13 +29,12 @@ issues refined and published as decisions settle.
 The fourth round selected separate SSE freshness and proof-security design issues, one initial
 staff access-matrix review without blocking unrelated reviews, and one initial recovery/acceptance
 design issue followed by capability-specific exercises. The fifth round selected separate identity
-and authorization and notification-delivery design reviews, plus discovery of exceptional auction
-interventions.
+and authorization and notification-delivery design reviews.
 
 The sixth round allows design issues to conclude with explicit unresolved decisions and follow-up
 blockers without claiming implementation readiness. The owner approved the breakdown and a working
 priority: schedule (#8), transaction protocol (#9), identity (#10), staff access (#11), freshness
-(#12), proof (#13), notifications (#14), exceptional interventions (#15), invoice/payment (#16),
+(#12), proof (#13), notifications (#14), invoice/payment (#16),
 settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
 selected [schedule review #8](issues/008-staggered-schedules/01-schedule-contract-review.md);

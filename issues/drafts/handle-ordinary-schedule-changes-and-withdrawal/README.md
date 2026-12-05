@@ -7,18 +7,10 @@ See the [first-release spec](../../../specs/001-first-release/spec.md) and [hand
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Published design/discovery issue: [#15](https://github.com/amir-candido/auction-pro-si/issues/15). Implementation proposals in this folder remain unpublished.
+Implementation proposals in this folder remain unpublished.
 
 The owner chose separate postponement and withdrawal issues. Their exact dependencies remain
 proposed for review against the transaction protocol.
-
-## Refined proposal: Discover exceptional auction interventions
-
-The owner chose a separate discovery issue for exceptional interventions, including cancellation
-after bidding opens and material changes that could make bids unfair. Review their effects,
-permissions, audit, notifications and unresolved owner decisions. Accept when the decisions and
-proposed test scenarios are recorded for review. Seam: worked intervention and concurrent auction
-scenarios. No exceptional behavior is authorized by this proposal.
 
 ## Refined proposal: Postpone an open lot or group
 

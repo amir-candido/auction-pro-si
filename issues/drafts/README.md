@@ -20,7 +20,7 @@ Original proposal numbers were local identifiers, not GitHub issue numbers. The 
 | 14 | [show-authoritative-bidding-state-and-freshness](show-authoritative-bidding-state-and-freshness/README.md) | [#12](https://github.com/amir-candido/auction-pro-si/issues/12) |
 | 15 | [apply-soft-close-extensions](apply-soft-close-extensions/README.md) | None (see proposal for historical overlaps) |
 | 16 | [close-due-lots-reliably](close-due-lots-reliably/README.md) | None (see proposal for historical overlaps) |
-| 17 | [handle-ordinary-schedule-changes-and-withdrawal](handle-ordinary-schedule-changes-and-withdrawal/README.md) | [#15](https://github.com/amir-candido/auction-pro-si/issues/15) |
+| 17 | [handle-ordinary-schedule-changes-and-withdrawal](handle-ordinary-schedule-changes-and-withdrawal/README.md) | None |
 | 18 | [deliver-and-monitor-auction-notifications](deliver-and-monitor-auction-notifications/README.md) | [#14](https://github.com/amir-candido/auction-pro-si/issues/14) |
 | 19 | [specify-invoicing-payments-and-corrections](specify-invoicing-payments-and-corrections/README.md) | [#16](https://github.com/amir-candido/auction-pro-si/issues/16) |
 | 20 | [issue-and-view-winner-invoices](issue-and-view-winner-invoices/README.md) | None (see proposal for historical overlaps) |
