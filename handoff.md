@@ -8,6 +8,8 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 
 ## Current work
 
+The owner accepted the [issue #16 invoicing and payments proposal](docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md) after critique. Next is the coordinated seller settlement review #17; invoice correction mechanics remain with #18. Other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
+
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
 original proposals are retained under [issues/drafts/](issues/drafts/README.md); published reviews
 have separate folders numbered to match GitHub. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)

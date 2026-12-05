@@ -296,6 +296,8 @@ scheduling, implementation and verification remain open except as decided below.
 
 ## Invoicing and payment records
 
+- The owner approved the [invoice and financial-logbook direction](../../docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md): use signed entries with attributable history; reverse both sides of a deposit application together, and handle a wrong-invoice payment as two linked steps. Reasoned corrections and reversals are exempt from the ordinary held-deposit limit. Retain action request keys for the life of their accounts. A finalized invoice-total correction is a reasoned signed logbook line shown with the original invoice and revised balance. Detailed correction and settlement workflows remain for #18 and #17; this design is not implemented or verified.
+
 - Once all lots in an auction have final outcomes or are withdrawn, staff may prepare one draft
   invoice per winning bidder covering that bidder's won lots. Staff review and issue the invoice;
   issuing it does not collect payment automatically.
