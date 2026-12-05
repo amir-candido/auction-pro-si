@@ -8,6 +8,8 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 
 ## Current work
 
+The owner accepted the [issue #19 recovery and first-client acceptance proposal](docs/evidence/019-recovery-acceptance-review/recovery-acceptance-proposal.md) on 5 December 2026 after independent critique, with its open decisions and verification gates. The live issue body was unreachable and reconciliation blocks completing the review. Acceptance is not implementation, release evidence or a client commitment.
+
 The owner accepted the [issue #16 invoicing and payments proposal](docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md) and the [issue #17 settlement proposal](docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) after critique. The [financial corrections proposal](docs/evidence/018-financial-corrections-review/financial-corrections-proposal.md) for #18 is revised after independent critique; its financial model and follow-up recommendations remain unapproved. Sale-fact immutability and a verified lock graph including allocation foreign keys remain open for #17/#18; other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
 
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
