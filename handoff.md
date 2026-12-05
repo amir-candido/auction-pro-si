@@ -103,7 +103,7 @@ coordinates with schedule review #8; no backend implementation is authorized. Is
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification
 remain outstanding.
 
-The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. Next in the working priority is notifications review #14 unless the owner selects another slice.
+The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub was unreachable during preparation, so reconcile #14 before relying on tracker details. No backend implementation is authorized.
 
 ## Standing direction
 
