@@ -1,0 +1,4 @@
+interface:
+  display_name: "Critique Proposal"
+  short_description: "Write a focused engineering proposal for expert review"
+  default_prompt: "Prepare a self-contained engineering proposal for independent critique."

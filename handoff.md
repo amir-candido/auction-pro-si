@@ -1,67 +1,121 @@
 # Current handoff
 
-## Current objective
+## Current objective and authorization
 
-Restart the API using Express and rebuild the database code from scratch. Retain the bidder and
-staff web applications for later adaptation. Preserve accepted product and safety requirements,
-and develop new tests alongside the new implementation.
+The project is restarting its Express API and database while retaining the bidder and staff web
+previews. No new backend or database has been built. The owner has instructed us not to build them
+yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENTS.md).
 
-## Status and next action
+## Current work
 
-On `restart/express-api-database`, the old API, database, test suites, database scripts, obsolete
-planning files and placeholder domain package have been removed. Backend-only shared code, an unreferenced staff integration module and
-unused dependencies have been removed. The application READMEs describe the current disconnected previews.
-Accepted product, session and audit decisions are retained in the product spec and decision record. No new backend or database exists.
+The owner selected the original 25-item first-release issue proposal for local drafting. Its
+original proposals are retained under [issues/drafts/](issues/drafts/README.md); published reviews
+have separate folders numbered to match GitHub. The [tracker reconciliation](docs/evidence/cross-cutting/first-release-proposal-reconciliation-2026-12-03.md)
+identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
+dependencies, acceptance criteria and testing seams. Twelve approved design/discovery issues were
+published as [#8–#19](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
+the tracker. Notification follow-ups #20 and #21 are published; other implementation proposals remain unpublished and backend work requires separate direction.
 
-Both web applications run disconnected sample-data previews. The bidder catalogue, auction and lot
-detail use sample data directly. The staff application retains its Cloudscape prototype; inactive
-staff integration modules and the now-unused shared package were removed. Review the retained
-interfaces and accepted product requirements when planning future implementation. Do not build an
-API or database yet. Frontend builds do not establish a usable or secure auction system.
+The owner requested an issue-breakdown interview. The first round selected separate bid,
+soft-close and closing issues with a shared safety gate; separate postponement and withdrawal;
+three coordinated financial reviews; and operational issues alongside their journeys. A second
+round split no-win deposits, seller payments, and invoice/settlement corrections, and assigned each
+email journey its own failure visibility with shared sending and retry. The third round retained
+separate, coordinated schedule and transaction reviews; requires meaningful testing seams in
+implementation issue acceptance; assigns critical-path instrumentation to its introducing issue;
+and selects design/discovery issues for publication first after breakdown review, with implementation
+issues refined and published as decisions settle.
 
-## Architecture critique interview
+The fourth round selected separate SSE freshness and proof-security design issues, one initial
+staff access-matrix review without blocking unrelated reviews, and one initial recovery/acceptance
+design issue followed by capability-specific exercises. The fifth round selected separate identity
+and authorization and notification-delivery design reviews, plus discovery of exceptional auction
+interventions.
 
-The user ended the interview and asked to record accepted decisions. See the
-[critique interview decisions](docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30),
-the updated first-release spec and architecture contracts. Questions Q131 onward were not answered. The architecture overview and decision record were
-reconciled for stale identity, replay, recovery and payment wording and broken references.
-The critique is not fully resolved: transaction and SSE protocols, financial details, deployment,
-security, operations, capacity and recovery implementation and evidence still require review. Do not
-resume the interview automatically. No API or database implementation is authorized by this record.
+The sixth round allows design issues to conclude with explicit unresolved decisions and follow-up
+blockers without claiming implementation readiness. The owner approved the breakdown and a working
+priority: schedule (#8), transaction protocol (#9), identity (#10), staff access (#11), freshness
+(#12), proof (#13), notifications (#14), exceptional interventions (#15), invoice/payment (#16),
+settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
+of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
+selected [schedule review #8](issues/008-staggered-schedules/01-schedule-contract-review.md);
+its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
+rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
+review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
+reading their own registration, and accepted the API identity trust boundary and related
+[first-slice decisions](docs/evidence/010-identity-authorization/first-protected-read-decisions.md).
+A [concrete role, policy and privilege proposal](docs/evidence/010-identity-authorization/protected-read-design-proposal.md)
+has received independent engineering critique, reconciled in the proposal, and the owner accepted
+its direction and a shared 404 for inactive/unmapped identities and inaccessible registrations.
+Database suspension takes effect for reads whose snapshots follow its commit. The owner agreed that
+new requests using affected tokens must be denied within five minutes after Cognito confirms logout
+or individual token revocation. The accepted practical default is a five-minute access-token lifetime,
+local validation and refresh-token revocation on logout; verify the bound during implementation,
+including browser-session handling if managed login is used. A bounded local implementation issue is
+drafted. Issue #10 is closed as a completed design review with implementation and verification
+follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
+records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
+freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/evidence/012-freshness-review/freshness-review.md) and the [unpublished implementation follow-up](issues/drafts/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. The proof-security review #13 is recorded below.
 
-## Cleanup review
+The owner requested a clearer outcome-oriented backlog. GitHub uses `type:design`,
+`type:implementation`, and the existing `bug` label; published design reviews now identify the
+feature and known implementation work they support. The [review-to-implementation map](issues/review-implementation-map.md)
+distinguishes published work, local drafts and missing follow-ups. Refine and implement selected
+vertical slices as decisions allow; design reviews are not a mandatory queue before implementation.
+The owner chose
+decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
+postponement. If the calculated deadline equals the current deadline, neither deadline nor count
+changes; the spec and decision record reflect that decision. The schedule-generation review is complete as part of #8.
+The owner also chose generation by consecutive lot count and a review-and-confirm step before
+regeneration replaces deadlines or group assignments, including manual edits. Remaining lots form
+a smaller final group, and the generated stagger interval must be greater than zero. Pre-opening
+manual edits may give different lots or groups the same deadline; each auction has a named time
+zone and staff resolve ambiguous local times before applying a schedule. Nonexistent local times
+are rejected, generated intervals use elapsed time, and deadlines must remain after bidding start.
+Lots added after publication need valid deadlines and shared-group membership before bidder
+visibility; a pre-opening group move uses the destination group's deadline.
+The owner also chose positive whole-number group sizes and configured caps (omitted means unlimited),
+fixed time zones after publication, rejection of stale regeneration previews, bidder-visible
+postponement reasons, and unchanged group deadline/count after a lot is withdrawn.
+The owner chose positive windows/durations, the first-deadline generation rule, and visible
+notice plus audit for pre-opening edits to published schedules. Schedule-change email requirements
+remain for #14. No transaction or capacity checks have run.
+The proposal folders remain working context; GitHub owns changing issue status and blockers.
 
-The restart cleanup was reviewed against the accepted first-release spec and recorded decisions.
-Both disconnected previews remain, including the Cloudscape staff prototype. Removed connected
-staff and bidder integration code is available in Git history.
-The architecture, live-update and readiness references were reconciled where
-they still described removed backend components or the former migration. No API or database has been built or verified.
+The owner selected workflow and context management improvements. The ordered
+[workflow plan](docs/dev-workflow.md#workflow-improvement-plan) records the intended approach;
+numbered local issue task folders are described in the
+[routing convention](docs/dev-workflow.md#local-issue-task-folders). This handoff was consolidated
+from its historical record. A bounded workflow trial and review have been recorded below.
+The tracker reconciliation checked repository identity and the available issue records; its
+[point-in-time evidence](docs/evidence/cross-cutting/handoff-reconciliation-2026-12-03.md) records
+the result. The local task folders route to published issues where available; drafts remain unpublished.
 
-## Deployment direction
+The owner selected the draft [bid replay authorization review](issues/004-bid-replay-and-close-selection/01-bid-replay-authorization.md)
+as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
+record the review; no implementation is authorized. The owner accepted the two replay access
+decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
+The owner selected closing-worker review;
+its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
+and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
+are recorded as proposals. The concrete schema, interface and lock-graph review is issue #9 and
+coordinates with schedule review #8; no backend implementation is authorized. Issue #4
+was closed as a completed design review on 2026-12-03. Implementation and capacity verification
+remain outstanding.
 
-Initial deployments will use S3 and CloudFront for the bidder and staff frontends, and AWS EC2
-for the API, PostgreSQL and required workers, through CI/CD. API requests will reach each public
-EC2 instance directly without WAF; TLS termination, network controls and request limits require
-design and review. The local PostgreSQL Compose scaffold and
-local secret-resolver instructions were removed; no database volume was touched. The disconnected
-web previews and their build tools remain. The preview CI workflow for issue #2 passed its first
-GitHub-hosted run on 2026-11-30; review and issue completion remain separate. Deployment, secret delivery and isolated synthetic
-verification still need design and review; no AWS infrastructure was created. Deployed AWS
-operations remain user-operated by default under AGENTS.md.
+The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub #14 is closed as a completed design review; [#20](https://github.com/amir-candido/auction-pro-si/issues/20) tracks manual SES failure follow-up and [#21](https://github.com/amir-candido/auction-pro-si/issues/21) tracks the first approval-email and outbox slice. No backend implementation is authorized.
 
-The owner confirmed that the first deployed preview tracer uses S3 and CloudFront from the outset;
-see the [hosting decision](docs/architecture/decisions.md#frontend-tracer-hosting---2026-11-30)
-and first-release spec version 0.4. The delivery design and dependency-aware issue breakdown still
-require review before implementation or provisioning.
+## Standing direction
 
-The owner selected AWS CDK for infrastructure as code; see the
-[decision](docs/architecture/decisions.md#infrastructure-as-code---2026-11-30) and first-release
-spec version 0.5. The CDK language and detailed delivery design remain open for review.
+- The owner chooses whether to resume the architecture critique interview; do not resume it
+  automatically. Accepted decisions are in the [decision record](docs/architecture/decisions.md).
+- Respect the owner's instruction in the [historical handoff](docs/evidence/cross-cutting/handoff-history-2026-12-03.md)
+  concerning previously deferred preview work; revisit it only when the owner raises it.
+- Deployed AWS operations remain user-operated by default under [AGENTS.md](AGENTS.md).
 
-A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
-has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
-identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker
-progress. Next, develop and review the replay authorization and worker selection contracts, then
-review the concrete schema and lock graph before prototyping. Operator workload targets and
-concurrent test evidence remain open. The owner reaffirmed the [auction-row locking direction](docs/architecture/decisions.md#auction-row-locking-direction---2026-11-30);
-the detailed candidate protocol is not yet approved for implementation.
+## Reference
+
+The [first-release spec](specs/001-first-release/spec.md) and relevant
+[architecture contracts](docs/architecture/Architecture.md) are authoritative for accepted product
+and technical direction. The [historical handoff](docs/evidence/cross-cutting/handoff-history-2026-12-03.md)
+preserves prior evidence and chronology; its old status and next actions are not current instructions.

@@ -24,7 +24,26 @@ jobs:
         run: npm run build:bidder-web
       - name: Test bidder sample catalogue
         run: npm run test:bidder-web
+      - name: Type-check frontend infrastructure
+        run: npm run typecheck:frontend-infra
+      - name: Test frontend infrastructure
+        run: npm run test:frontend-infra
+      - name: Synthesize frontend infrastructure
+        run: |
+          npm run synth:frontend-infra > /dev/null
+          npm run synth:frontend-oac > /dev/null
       - name: Type-check staff preview
         run: npm run typecheck:staff-web
       - name: Build staff preview
         run: npm run build:staff-web
+      - name: Package bidder preview
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: node infrastructure/frontend/bidder-web/artifact.mjs apps/bidder-web/dist preview-artifact "$SOURCE_COMMIT"
+      - name: Retain bidder preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bidder-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: preview-artifact/
+          if-no-files-found: error
+          retention-days: 30

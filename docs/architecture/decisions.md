@@ -5,6 +5,40 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Bid replay access - 2026-12-03
+
+- An active bidder retains access to their own historical bid decision when their auction
+  registration is rejected, suspended or otherwise no longer eligible to bid. Permission to
+  read that decision is distinct from permission to submit a new bid; account-level revocation
+  still denies private access. Replays remain subject to current identity, ownership and other
+  applicable access controls.
+- An authorized replay read may finish when its protected authorization decision precedes an
+  auction-specific access revocation. A read whose authorization snapshot follows the committed
+  revocation is denied. The concrete database policy, snapshot boundary, global revocation
+  coordination, privileges and lock graph remain subject to review and verification.
+
+These decisions do not establish an implemented or verified protocol.
+
+## Cost review - 2026-12-02
+
+The owner removed the cost-review requirement from the first-release specification. Cost
+estimation is not a prerequisite for provisioning; resource identification, cleanup, access and
+the separate deployment approval remain required. This decision does not establish a price or
+authorize AWS operations. Record actual charges when needed for operational or client agreements.
+
+## Integration hostnames - 2026-12-02
+
+The owner selected the CloudFront-provided hostname for the disconnected bidder frontend tracer
+and `api.dreadlocksbycrochet.ca` for the future API on the EC2 server. The former proposed
+frontend hostname `auctionpro.dreadlocksbycrochet.ca` is superseded. The first tracer remains
+frontend-only; no API or EC2 deployment is authorized by this decision.
+
+The API hostname is a temporary integration direction; its production use is not decided.
+Before connecting an API, review HTTPS and trusted certificate issuance and renewal, cross-origin
+access, host validation, DNS ownership and least-privilege changes and network controls.
+Preserve the existing website and its DNS. The account, region, delivery design and provisioning
+remain subject to review, and deployed AWS operations remain user-operated by default.
+
 ## Infrastructure as code - 2026-11-30
 
 The owner selected AWS CDK for AuctionPro's version-controlled infrastructure as code. The CDK
@@ -68,8 +102,9 @@ financial, security, deployment and live-update designs and release evidence rem
   maximums only to their bidder and appropriately authorized staff. Public history omits identities
   and maximums. Show opening and increment rules and confirm lot, binding maximum and CAD before
   submission.
-- Qualifying accepted bids, including a leader's self-raise or a bid immediately outbid, extend
-  the close when the decision time falls in the configured window and the cap permits. Rejections
+- Qualifying accepted bids, including a leader's self-raise or a bid immediately outbid, can
+  extend the close when the decision time falls in the configured window and the cap permits,
+  subject to the calculated-deadline rule below. Rejections
   do not extend it. Suspending future bidding permission does not silently erase an accepted bid;
   any exception needs a separately specified process. Withdrawal stops proxy bidding and updates
   the affected leading count transactionally. A committed limit increase applies to subsequent
@@ -137,11 +172,19 @@ financial, security, deployment and live-update designs and release evidence rem
   state to affected audiences only when reliably known. Disconnect slow streams rather than permit
   unbounded backlogs. End private stream access when the applicable session or permissions expire
   or are revoked; define and test the detection delay.
+- If a narrower affected scope cannot be established reliably, disable bidding across the affected
+  bidding view. When freshness is lost while a bid is being processed, allow the bidder to see or
+  recover its authorized authoritative decision; keep new bids disabled until freshness returns.
 - Test initially for changes to appear within two seconds from commit under the tested capacity
   envelope and for freshness evidence to expire after eight seconds. These are test targets, not
   measured guarantees; the existing two-second checkpoint interval is a separate target. Prove
   races, stalled delivery, restart, recovery and representative load before relying on the protocol.
   If the design cannot meet its requirements, return alternatives for review.
+- Treat the eight-second expiry as a target for recent delivery evidence, not a promise that a
+  suspended browser will visibly change on time. Check freshness on resume and immediately before
+  submitting a new bid; if it cannot be established, disable bidding and recover with a fresh
+  snapshot and renewed evidence. Determine and verify actual timing, browser behavior and capacity
+  during implementation and release checks.
 
 ### Currency and finance
 
@@ -189,6 +232,17 @@ financial, security, deployment and live-update designs and release evidence rem
   bidding opens. Exceptional intervention remains open.
 - The extension duration must be at least as long as the trigger window; configurations that do
   not meet this requirement are rejected.
+- A qualifying bid decision at or after the start of the trigger window and before the effective
+  deadline calculates a candidate deadline as decision time plus extension duration. If the cap
+  permits and the candidate is later than the current deadline, advance to the candidate and
+  increment the applicable count once. If the candidate equals the current deadline, leave both
+  the deadline and count unchanged. In particular, this equality can occur at the inclusive
+  window start when duration equals the window.
+- An ordinary postponement changes the applicable deadline without consuming or resetting its
+  existing extension count.
+- A configured extension cap is a positive whole number; an omitted cap means unlimited
+  extensions.
+- Both the trigger window and extension duration must be greater than zero.
 
 These decisions add detail to the agreed shared and individual closing directions in the
 [auction rules](auction-rules.md). The detailed interaction with staggered
@@ -209,6 +263,34 @@ scheduling, implementation and verification remain open except as decided below.
 - Auctioneers can order lots and generate a staggered schedule from a starting deadline and
   interval. Individual deadlines or shared-group assignments can be adjusted before bidding
   opens. Show the resulting deadline for each lot before publication and to bidders afterward.
+- In shared-close schedule generation, an auctioneer can specify a number of consecutive ordered
+  lots per group and adjust group assignments before bidding opens. Before applying a regenerated
+  schedule, present its deadline and group-assignment changes for staff review and confirmation;
+  regeneration can replace prior manual edits only after that confirmation.
+- If the chosen group size does not divide the lot count, put the remaining consecutive lots in
+  a final smaller group. The generated stagger interval must be greater than zero.
+- Before bidding opens, staff may manually assign the same deadline to different individual lots
+  or shared-close groups. This does not change the positive generated-interval rule.
+- Each auction has a named time zone for schedule entry and display. Store and compare deadlines
+  as unambiguous instants, show the zone to staff and bidders, and require staff to resolve an
+  ambiguous local time at a daylight-saving transition before applying the schedule.
+- Reject nonexistent local times, such as those skipped by a daylight-saving transition, and ask
+  staff to choose a valid time. Generated stagger intervals represent elapsed time across clock
+  changes. Every lot deadline must be later than bidding start; before a pre-opening postponement
+  of the start that would violate this, staff must first adjust the affected deadlines.
+- A lot added after publication must have a valid deadline and, in shared-close mode, exactly one
+  group before it becomes visible to bidders. Before bidding opens, moving a lot to another shared
+  group gives it the destination group's deadline.
+- A generated shared-group size is a positive whole number. The auction time zone is fixed upon
+  publication; any later change requires the exceptional-intervention process. Reject confirmation
+  of a regenerated schedule if the underlying schedule changed since its preview; require a fresh
+  review. Show bidders a postponement's reason and revised deadline; audit the actor and change.
+  Withdrawal of a lot does not change its shared group's deadline or extension count for other
+  open lots.
+- In a generated schedule, the starting deadline applies to the first individual lot or shared
+  group; add the selected interval for each subsequent lot or group. For a published schedule
+  edited before bidding opens, show bidders updated deadlines and a visible change notice, and
+  audit the staff action. Notification delivery requirements need separate review.
 - Scheduling details, intervention, implementation and verification remain open. This decision
   does not establish that the behavior is implemented or accepted for release.
 
@@ -407,7 +489,7 @@ scheduling, implementation and verification remain open except as decided below.
   or issued proof link may continue until it finishes or expires. Link lifetime, storage revocation
   and security review remain open.
 - Staff and bidders use separate Cognito sign-in. Browser credentials are held in tab memory, with
-  initial 15-minute access and ID tokens and an eight-hour rotating refresh lifetime. Reload or tab
+  a five-minute access-token lifetime, a 15-minute ID-token lifetime and an eight-hour rotating refresh lifetime. The five-minute access-token direction supersedes the earlier 15-minute access-token choice. Reload or tab
   closure requires sign-in again. Sign-out clears the tab and attempts remote revocation; offline
   verification may not detect Cognito-only revocation until access-token expiry. This direction has
   not been implemented or accepted for release; detailed session implementation remains open.

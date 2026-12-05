@@ -27,6 +27,13 @@ sleeping tabs, slow devices, authorization expiry and revocation, restarts, reco
 representative load; alert operators to unhealthy delivery. The detailed proof protocol, its
 implementation and release acceptance remain open.
 
+The owner accepted the practical timing direction on 2026-12-04: retain the initial targets
+above, and check freshness on browser resume and immediately before submitting a new bid. A browser
+that is suspended may not visibly mark the view stale within eight seconds. If the check cannot
+establish freshness, disable new bidding and recover with a fresh snapshot and renewed delivery
+evidence. Actual end-to-end timing, supported browser behavior and load remain to be measured; the
+design review can conclude with those implementation and release blockers recorded.
+
 ### Reviewable implementation proposal
 
 ### Agreed checkpoint direction
