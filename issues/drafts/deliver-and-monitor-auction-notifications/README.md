@@ -7,7 +7,7 @@ See the [first-release spec](../../../specs/001-first-release/spec.md) and [hand
 
 These outcomes, acceptance criteria, dependencies and testing seams are proposed for owner review.
 
-Published design/discovery issue: [#14](https://github.com/amir-candido/auction-pro-si/issues/14). Implementation proposals in this folder remain unpublished.
+Published design/discovery issue: [#14](https://github.com/amir-candido/auction-pro-si/issues/14). The first notification implementation slice is published as [#21](https://github.com/amir-candido/auction-pro-si/issues/21); [#20](https://github.com/amir-candido/auction-pro-si/issues/20) tracks SES failure follow-up verification.
 
 ## Refined proposal: Review notification delivery design
 

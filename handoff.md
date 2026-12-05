@@ -14,7 +14,7 @@ have separate folders numbered to match GitHub. The [tracker reconciliation](doc
 identifies overlap with closed issues #3–#5. The proposal READMEs contain refined outcomes,
 dependencies, acceptance criteria and testing seams. Twelve approved design/discovery issues were
 published as [#8–#19](https://github.com/amir-candido/auction-pro-si/issues); their READMEs link to
-the tracker. Implementation proposals remain unpublished and backend work requires separate direction.
+the tracker. Notification follow-ups #20 and #21 are published; other implementation proposals remain unpublished and backend work requires separate direction.
 
 The owner requested an issue-breakdown interview. The first round selected separate bid,
 soft-close and closing issues with a shared safety gate; separate postponement and withdrawal;
@@ -103,7 +103,7 @@ coordinates with schedule review #8; no backend implementation is authorized. Is
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification
 remain outstanding.
 
-The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub was unreachable during preparation, so reconcile #14 before relying on tracker details. No backend implementation is authorized.
+The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub #14 was verified open; [#20](https://github.com/amir-candido/auction-pro-si/issues/20) tracks manual SES failure follow-up and [#21](https://github.com/amir-candido/auction-pro-si/issues/21) tracks the first approval-email and outbox slice. No backend implementation is authorized.
 
 ## Standing direction
 
