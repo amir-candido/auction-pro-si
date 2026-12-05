@@ -143,6 +143,8 @@ the following sprint. Keep product feedback and process improvement distinct.
 
 ## From product decisions to delivery
 
+When a design needs independent engineering critique, use [critique-proposal](../.agents/skills/critique-proposal/SKILL.md) to prepare a self-contained, proportionate proposal and reconcile feedback. This supports review of the selected work; it does not make an expert critique or a separate proposal mandatory for routine issues, approve product decisions, or authorize implementation.
+
 1. **Prepare and grill.** Read the product vision, relevant architecture, existing code, open
    work and evidence. For a feature or unresolved product decisions, use
    [grill-me](../.agents/skills/grill-me/SKILL.md) and
