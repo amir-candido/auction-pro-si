@@ -55,7 +55,7 @@ including browser-session handling if managed login is used. A bounded local imp
 drafted. Issue #10 is closed as a completed design review with implementation and verification
 follow-ups recorded. The [initial staff access matrix](docs/evidence/011-staff-access-review/initial-access-matrix.md)
 records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
-freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/evidence/012-freshness-review/freshness-review.md) and the [unpublished implementation follow-up](issues/drafts/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. Next in the owner's working priority is proof-security review #13.
+freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/evidence/012-freshness-review/freshness-review.md) and the [unpublished implementation follow-up](issues/drafts/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. The proof-security review #13 is recorded below.
 
 The owner requested a clearer outcome-oriented backlog. GitHub uses `type:design`,
 `type:implementation`, and the existing `bug` label; published design reviews now identify the
@@ -102,6 +102,8 @@ are recorded as proposals. The concrete schema, interface and lock-graph review 
 coordinates with schedule review #8; no backend implementation is authorized. Issue #4
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification
 remain outstanding.
+
+The owner accepted the simplified [proof-security design](docs/evidence/013-proof-security-review/proof-security-proposal.md) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub was unreachable when issue #13 was last checked; reconcile the tracker before changing its status. No backend implementation is authorized. Next in the working priority is notifications review #14 unless the owner selects another slice.
 
 ## Standing direction
 
