@@ -97,6 +97,10 @@ implementation that depends on those decisions.
 
 ## Planning and feedback rhythm
 
+Begin with the common, practical path through the selected outcome. Include exceptional cases when they are necessary for safety or correctness, required by an accepted contract, or grounded in a real user need or evidence. Leave other exceptions out of the current scope and revisit them when a concrete need arises. This does not weaken the safeguards or stop conditions in [AGENTS.md](../AGENTS.md).
+
+For a selected design, consult a small number of relevant sources on the common approach before deciding how to implement the slice. Prefer official documentation and tutorials, including AWS guidance where applicable; verify consequential technical claims against authoritative sources. Summarize the patterns and decisions that help the selected outcome. External examples inform the design but do not add product requirements, and research should not expand into unsupported exceptions. Scale the effort to the task.
+
 Use a Scrum-inspired sprint rhythm with continuous integration, delivery practices and TDD. Start
 with two-week sprints as an experiment and adjust the cadence to actual availability and experience.
 Each sprint has one goal, a small forecast of work and a reviewable increment. A sprint is a

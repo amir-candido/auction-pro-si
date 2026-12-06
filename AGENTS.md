@@ -25,6 +25,10 @@ possible, and use negative phrasing only when it communicates a material limitat
 
 ## Workflow
 
+Start with the common, practical path that lets the user complete the intended outcome. Address an exceptional case when it is needed to keep that path safe and correct, is required by an accepted contract, or is supported by a real user need or evidence. Otherwise leave it out of the current scope; revisit it when a concrete need arises. Preserve the safeguards and stop conditions in this file.
+
+For a selected design, research the common practical approach enough to inform the slice. Prefer official documentation and tutorials, such as AWS guidance when relevant, and verify consequential technical claims against authoritative sources. Use external examples as input, not as product scope; focus findings on the current outcome and decisions, and avoid expanding work for unsupported exceptions. Scale research to the task.
+
 Read [handoff.md](handoff.md) for the current objective and next action; update it when those change.
 The handoff is a navigation aid and does not replace the authoritative specifications or tracker.
 

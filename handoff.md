@@ -12,7 +12,7 @@ The owner approved the [issue #20 manual SES follow-up design direction](docs/ev
 
 The owner accepted the [issue #19 recovery and first-client acceptance proposal](docs/evidence/019-recovery-acceptance-review/recovery-acceptance-proposal.md) on 5 December 2026 after independent critique, with its open decisions and verification gates. The live issue was reconciled and closed as a design review with capability-specific exercises proposed and [follow-ups recorded](https://github.com/amir-candido/auction-pro-si/issues/19#issuecomment-7447082017). Acceptance is not implementation, release evidence or a client commitment. The owner may select the next work; backend implementation requires separate direction.
 
-The owner accepted the [issue #16 invoicing and payments proposal](docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md) and the [issue #17 settlement proposal](docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) after critique. The [financial corrections proposal](docs/evidence/018-financial-corrections-review/financial-corrections-proposal.md) for #18 is revised after independent critique; its financial model and follow-up recommendations remain unapproved. Sale-fact immutability and a verified lock graph including allocation foreign keys remain open for #17/#18; other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
+The owner accepted the [issue #16 invoicing and payments proposal](docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md) and the [issue #17 settlement proposal](docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) after critique. Sale-fact immutability and a verified lock graph including allocation foreign keys remain open for #17; other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
 
 The owner selected the original 25-item first-release issue proposal for local drafting. Its
 original proposals are retained under [issues/drafts/](issues/drafts/README.md); published reviews
@@ -24,8 +24,8 @@ the tracker. Notification follow-ups #20 and #21 are published; other implementa
 
 The owner requested an issue-breakdown interview. The first round selected separate bid,
 soft-close and closing issues with a shared safety gate; separate postponement and withdrawal;
-three coordinated financial reviews; and operational issues alongside their journeys. A second
-round split no-win deposits, seller payments, and invoice/settlement corrections, and assigned each
+coordinated financial reviews; and operational issues alongside their journeys. A second
+round split no-win deposits, and seller payments, and assigned each
 email journey its own failure visibility with shared sending and retry. The third round retained
 separate, coordinated schedule and transaction reviews; requires meaningful testing seams in
 implementation issue acceptance; assigns critical-path instrumentation to its introducing issue;
@@ -41,7 +41,7 @@ The sixth round allows design issues to conclude with explicit unresolved decisi
 blockers without claiming implementation readiness. The owner approved the breakdown and a working
 priority: schedule (#8), transaction protocol (#9), identity (#10), staff access (#11), freshness
 (#12), proof (#13), notifications (#14), invoice/payment (#16),
-settlement (#17), corrections (#18) and recovery/acceptance (#19). This is a priority, not a chain
+settlement (#17) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
 selected [schedule review #8](issues/008-staggered-schedules/01-schedule-contract-review.md);
 its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted

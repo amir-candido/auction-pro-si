@@ -197,15 +197,11 @@ financial, security, deployment and live-update designs and release evidence rem
 - Owners or finance staff review invoice lots, premiums, taxes, charges, instructions, due date and
   total before issuance. Staff-entered taxes and charges have descriptions and separate lines. An
   issued invoice remains available if its email fails; the failure is visible for follow-up.
-- Corrections to issued invoices require authorized review and explicit finalization before changing
-  the balance. Show the original, finalized correction and revised amount due or credit to the bidder;
-  notify the bidder separately, with failures visible. Correct payment records through separate
-  attributable entries, retaining the original, actual payment date, entry time and actor. Financial
-  access restrictions also apply to exports, audit views and documents.
+- Correct payment records through separate attributable entries, retaining the original, actual payment date, entry time and actor. Financial access restrictions also apply to exports, audit views and documents.
 - Recheck lot eligibility and absence from another finalized settlement when finalizing a draft;
   conflicting concurrent invoice or settlement actions must not both succeed. A later buyer-payment
   correction or refund flags the related finalized settlement for finance review and does not
-  automatically change it. Detailed financial correction and reconciliation mechanics remain open.
+  automatically change it. Detailed financial reconciliation mechanics remain open.
 
 ## First-client acceptance and sellers
 
@@ -296,7 +292,7 @@ scheduling, implementation and verification remain open except as decided below.
 
 ## Invoicing and payment records
 
-- The owner approved the [invoice and financial-logbook direction](../../docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md): use signed entries with attributable history; reverse both sides of a deposit application together, and handle a wrong-invoice payment as two linked steps. Reasoned corrections and reversals are exempt from the ordinary held-deposit limit. Retain action request keys for the life of their accounts. A finalized invoice-total correction is a reasoned signed logbook line shown with the original invoice and revised balance. Detailed correction and settlement workflows remain for #18 and #17; this design is not implemented or verified.
+- The owner approved the [invoice and financial-logbook direction](../../docs/evidence/016-invoicing-payment-review/invoicing-payment-proposal.md): use signed entries with attributable history; reverse both sides of a deposit application together, and handle a wrong-invoice payment as two linked steps. Reasoned corrections and reversals are exempt from the ordinary held-deposit limit. Retain action request keys for the life of their accounts. Settlement workflows remain for #17; this design is not implemented or verified.
 
 - Once all lots in an auction have final outcomes or are withdrawn, staff may prepare one draft
   invoice per winning bidder covering that bidder's won lots. Staff review and issue the invoice;
@@ -365,15 +361,8 @@ scheduling, implementation and verification remain open except as decided below.
   seller contact and settlement information to staff whose work requires it; sellers do not get
   portal accounts in the first release.
 
-## Financial document corrections
+## Financial exports
 
-- Preserve an issued invoice or finalized settlement when correcting it. An authorized staff
-  member creates an attributable correction with a reason; retain the original and corrected
-  amounts in the history. The correction and payment-reconciliation workflow remains to be
-  specified before implementation.
-- A correction identifies the original document, changed amounts and reason. Show the revised
-  balance alongside the original and retain payment history. Staff explicitly record any external
-  refund or additional payment; the correction itself moves no money.
 - Owners and finance staff may export invoice, payment and seller-settlement records for
   reconciliation. Apply the same access restrictions as the application and retain traceability
   to source records.
@@ -387,8 +376,8 @@ scheduling, implementation and verification remain open except as decided below.
   auction managers retain those permissions. Current authorization and audit requirements apply.
 - Finance staff may view auction and lot status, current bids and final outcomes, but may not
   create, edit or publish auctions.
-- Owners and finance staff may prepare, issue and correct invoices; record buyer payments and
-  deposit returns; prepare, finalize and correct seller settlements; and record seller payments.
+- Owners and finance staff may prepare and issue invoices; record buyer payments and
+  deposit returns; prepare and finalize seller settlements; and record seller payments.
   Auction managers may view auction outcomes but cannot perform these financial actions unless
   they also have the finance role.
 - Only the account owner may grant, change or revoke staff roles; auction managers, finance staff

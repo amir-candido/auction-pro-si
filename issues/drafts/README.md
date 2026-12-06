@@ -26,6 +26,5 @@ Original proposal numbers were local identifiers, not GitHub issue numbers. The 
 | 20 | [issue-and-view-winner-invoices](issue-and-view-winner-invoices/README.md) | None (see proposal for historical overlaps) |
 | 21 | [record-buyer-payments-deposits-and-refunds](record-buyer-payments-deposits-and-refunds/README.md) | None (see proposal for historical overlaps) |
 | 22 | [specify-and-manage-seller-settlements](specify-and-manage-seller-settlements/README.md) | [#17](https://github.com/amir-candido/auction-pro-si/issues/17) |
-| 23 | [correct-issued-financial-documents](correct-issued-financial-documents/README.md) | [#18](https://github.com/amir-candido/auction-pro-si/issues/18) |
 | 24 | [provide-operational-queues-monitoring-and-restricted-exports](provide-operational-queues-monitoring-and-restricted-exports/README.md) | None (see proposal for historical overlaps) |
 | 25 | [demonstrate-recovery-and-first-client-readiness](demonstrate-recovery-and-first-client-readiness/README.md) | [#19](https://github.com/amir-candido/auction-pro-si/issues/19) |

@@ -16,7 +16,7 @@ A blank or unspecified permission is not a grant.
 | Ordinary postponement and withdrawal | Owners and auction managers, subject to the applicable timing, reason and audit rules. | Permissions for other actions remain open. |
 | Review registrations and set winning limits | Owners, managers and finance; decisions and changes require reason and audit. | Field-level access and detailed proof-review rules, coordinated with #13. |
 | Auction and lot status, current bids and outcomes | Finance may view them; managers may view outcomes. Support may use status and opaque references for triage. | Exact projections and access for other roles. |
-| Buyer invoices, payments, deposits and seller settlements | Owners and finance perform the specified financial actions; managers need the finance role to do so. | Detailed actions and fields depend on reviews #16–#18. |
+| Buyer invoices, payments, deposits and seller settlements | Owners and finance perform the specified financial actions; managers need the finance role to do so. | Detailed actions and fields depend on reviews #16–#17. |
 | Financial exports | Owners and finance may export invoice, payment and seller-settlement records for reconciliation; apply the same restrictions and source traceability. | Export fields, format and audit details. |
 | Support investigation | Support cannot see bidder names, contact details, payment evidence, deposit amounts or private review notes; operational views may use status, error categories and opaque references. | Remaining support actions, fields and safe correlation across views. |
 | Audit and proof | Consequential changes and required audit commit together. Authorized proof viewing and review are audited without proof contents or links. Audit projections are action-specific and role-appropriate; unknown actions expose only reviewed common fields. | Event-level fields, denial categories, retention, exceptional corrections and proof-link lifetime. |
@@ -33,7 +33,7 @@ authorized proof viewing and review. Financial actions and corrections retain at
 The individual event fields and projections remain to be specified for each capability, under the
 common redaction rules above. Role management is an implementation follow-up; proof access and link
 lifetime belong to #13; and financial actions and exports to
-#16–#18. Owner bootstrap and recovery should be resolved alongside role management and #19. These
+#16–#17. Owner bootstrap and recovery should be resolved alongside role management and #19. These
 follow-ups do not grant permissions or block unrelated reviews.
 
 The identity review #10 supplies the separate staff-pool and current database-permission boundary;

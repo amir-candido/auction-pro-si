@@ -33,8 +33,8 @@ Each client has a separate provider-operated installation and database. The prod
 17. As a winner, I want to see my issued invoice, payments, balance and any credit or refund, so that I know what remains due. Issuance notifies me by email but does not collect payment.
 18. As finance staff, I want to record multiple external buyer payments, deposit applications or returns, corrections and refunds with attributable history, so that balances and credits reflect actual external actions.
 19. As finance staff, I want to see overdue invoices and deposits held for bidders without wins, so that I can follow up without automatically changing a sale or moving money.
-20. As finance staff, I want to prepare settlements for selected sold lots on fully paid buyer invoices, review commission and adjustments, finalize statements and record external seller payments, so that each seller can be paid and reconciled. A seller may have multiple settlements; a lot cannot occur in more than one finalized settlement except through the specified correction process.
-21. As finance staff, I want corrections to preserve original issued or finalized documents, identify changed amounts and reasons, and show follow-up when a buyer payment change affects a finalized settlement, so that history is explainable and money is not silently moved.
+20. As finance staff, I want to prepare settlements for selected sold lots on fully paid buyer invoices, review commission and adjustments, finalize statements and record external seller payments, so that each seller can be paid and reconciled. A seller may have multiple settlements; a lot cannot occur in more than one finalized settlement.
+21. As finance staff, I want to see follow-up when a buyer payment change affects a finalized settlement, so that history is explainable and money is not silently moved.
 22. As authorized staff, I want operational queues, status, relevant audit history, notification failures and restricted financial exports, so that I can act and reconcile work within my role.
 23. As provider support, I want limited operational information and opaque references without bidder names or contact details, so that I can investigate without unnecessary private information.
 24. As an operator, I want isolated installation resources, observable workers and a tested recovery process, so that failures can be detected and handled without undermining auction outcomes.
@@ -68,15 +68,14 @@ Each client has a separate provider-operated installation and database. The prod
 - First release uses CAD only, selected and disclosed before publication. Use exact monetary
   arithmetic, cent precision and nearest-cent rounding with half cents away from zero. Calculate and
   round buyer premium and seller commission per sold lot. Retain the inputs and line amounts needed
-  to reproduce issued and finalized documents. Reviewed invoice corrections take effect only when
-  finalized, preserve the original and notify the bidder separately. See the
+  to reproduce issued and finalized documents. See the
   [interview decisions](../../docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30)
   for the accepted proxy bidding, replay, recovery, live-update and financial details.
 
 - The auction business collects payments externally. Set the auction-level buyer premium before publication and disclose it and the business's descriptions of taxes and charges. Staff enter applicable tax and other charges separately; the application does not determine tax law or rates. An issued invoice shows the due date, payment instructions and collection instructions or link. Email failure does not undo issuance.
 - Record actual external payments even if they exceed the balance; show credit separately and do not automatically apply or refund it. Corrections and external refunds are separate entries with reasons and preserve original records. Deposits are never automatically applied or returned. Overdue status does not automatically change the recorded sale.
 - Set an agreed seller commission rate before the first settlement, calculate it from the included sold lot prices, and retain the rate used for each finalized settlement. Show described positive or negative adjustments and any applicable tax separately. Provide the seller statement outside the application; sellers have no portal. Later eligible lots can be settled separately.
-- Preserve issued invoices and finalized settlements through attributable corrections identifying the original, changed amounts and reason; show revised balance and retain payment history. Corrections move no money. Staff explicitly record additional payments or refunds, and see affected settlements when later buyer-payment changes require follow-up. Detailed reconciliation and correction mechanics remain open.
+- Staff explicitly record additional payments or refunds and see affected settlements when later buyer-payment changes require follow-up.
 
 ### Access, operations and acceptance
 
@@ -107,7 +106,7 @@ Use externally observable behavior at the highest practical existing seam, with 
 ## Open decisions and dependencies
 
 - Exceptional auction, lot, bid, terms and schedule interventions, including cancellation after opening and material changes; their effects and notifications.
-- Detailed financial correction and reconciliation workflow, calculations, tax and adjustment handling, and exceptional sale/payment cases.
+- Detailed financial reconciliation, calculations, tax and adjustment handling, and exceptional sale/payment cases.
 - Complete staff action and field matrix, audit event projections, proof-link lifetime and security review.
 - Complete lock graph, revocation ordering, schedule interaction, capacity and near-deadline performance; detailed SSE proof and end-to-end freshness bounds.
 - Provider operational recovery commitments, detailed procedures, actual acceptance scenarios and evidence. Schedule design must inform the transaction protocol early; financial workflows require further specification and review.
