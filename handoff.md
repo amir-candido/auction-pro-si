@@ -8,6 +8,13 @@ yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENT
 
 ## Current work
 
+The owner requested a self-contained critique-ready revision of the local [protected registration
+read issue draft](issues/drafts/protected-registration-read/README.md). Independent critique is
+reconciled there: a row-local alternative needs owner review before replacing the accepted account
+and identity direction, while effective-privilege and connection-cleanup safeguards remain. The
+revised draft has not been approved, published, implemented or verified. Backend implementation
+still requires separate direction.
+
 The owner approved the [issue #20 manual SES follow-up design direction](docs/evidence/020-ses-failure-follow-up/manual-ses-follow-up-proposal.md) after critique. The live issue was read and its [acceptance criteria mapped](docs/evidence/020-ses-failure-follow-up/issue-acceptance-reconciliation.md); it remains open. The owner deferred the limited mailbox experiment and associated deployed verification; do not resume automatically. Synthetic verification, staff and correlation paths, owner-selected operating controls and separately authorized user-operated AWS checks remain outstanding. The owner may select the next work. No implementation or deployed verification is authorized.
 
 The owner accepted the [issue #19 recovery and first-client acceptance proposal](docs/evidence/019-recovery-acceptance-review/recovery-acceptance-proposal.md) on 5 December 2026 after independent critique, with its open decisions and verification gates. The live issue was reconciled and closed as a design review with capability-specific exercises proposed and [follow-ups recorded](https://github.com/amir-candido/auction-pro-si/issues/19#issuecomment-7447082017). Acceptance is not implementation, release evidence or a client commitment. The owner may select the next work; backend implementation requires separate direction.

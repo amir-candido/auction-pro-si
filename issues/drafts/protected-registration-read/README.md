@@ -1,50 +1,226 @@
-# Draft: protected bidder registration read
+# Proposal for critique: a bidder reads their registration
 
-**Status:** Local draft for review; not published and not authorization to implement. The owner
-accepted the [design direction](../../../docs/evidence/010-identity-authorization/protected-read-design-proposal.md).
-The owner selected a practical default for the token-revocation target; its behavior must be
-verified during implementation. Issue #10 remains the tracker for the design review.
+**Status:** Unpublished implementation issue draft for independent engineering critique. The owner
+accepted the underlying direction in design review [#10](https://github.com/amir-candido/auction-pro-si/issues/10),
+which is closed. This revision incorporates an independent critique; it has not itself been
+approved for implementation.
+The Express API and PostgreSQL database are being rebuilt: no new backend, schema, roles or policies
+exist or have been verified. Only synthetic development data is authorized. Publication, backend
+implementation, deployed AWS checks and release acceptance each require their applicable separate
+direction. This document proposes a bounded issue and does not claim those steps have occurred.
 
-## Outcome
+## Context and outcome
 
-An authenticated bidder can read their own auction registration, using synthetic data, with
-current database-backed account status and ownership enforced through reviewed runtime privileges
-and PostgreSQL row-level security (RLS). The API verifies identity and is trusted to assert it to
-the database; a compromised SQL-capable runtime can impersonate another identity.
+AuctionPro is a timed online auction application operated by a software provider for auction
+businesses. Each business has its own installation, database, credentials and storage. A bidder
+registers for a particular auction; staff may review the registration and any required deposit
+proof. The bidder needs to see their own registration status and any supplied next steps without
+seeing another bidder's information or private staff material. A registration read is not a bid
+eligibility decision: later bid transactions must check their own current rules and permissions.
 
-## Acceptance criteria
+Amazon Cognito establishes identity; PostgreSQL determines current bidder status and ownership.
+Bidder and staff accounts use separate Cognito pools. A subject identifies a user within an
+issuer/pool, so the same subject in another pool is not the same identity. PostgreSQL row-level
+security (RLS) limits which rows a database role can read, in addition to ordinary SQL grants.
+The existing bidder and staff web previews remain; building a complete registration journey is
+outside this slice.
 
-- Verify a bidder-pool Cognito access token's signature, issuer, expiry, token use and allowed app
-  client before establishing transaction-local identity. Reject missing or invalid authentication
-  with 401. Fail closed with a service error when required signing keys cannot be obtained.
-- Pre-provision synthetic provider/pool/subject mappings, bidder accounts and registrations using
-  separate privileged setup. Never link by email or trust a caller-supplied identity or bidder ID.
-- After Cognito confirms logout or individual token revocation, deny new protected requests using
-  affected tokens within five minutes; an already-running request may finish. Configure a five-minute
-  access-token lifetime, validate locally without expiry grace that exceeds the target, and revoke
-  the refresh token on logout. Verify expiry, logout and refresh behavior, clock handling and the
-  managed-login browser session if used; record deployed verification separately.
-- At a single protected-read statement's snapshot, enforce active bidder status and ownership in
-  PostgreSQL. A suspension committed before that snapshot denies the read. Return the same 404
-  for inactive or unmapped identities and missing or other bidders' registrations.
-- Return only explicitly authorized bidder-facing synthetic fields when supplied; exclude private
-  staff notes, proof contents and private locations. Do not invent registration workflow rules.
-- Apply reviewed least-privilege runtime grants and RLS, without ownership, superuser or bypass
-  privileges. Protect identity context and pool reuse across commit, rollback and failures; prevent
-  or remove session-scoped identity contamination. Document the effective privilege inventory.
-- Demonstrate the approved and denied cases at the API and disposable PostgreSQL seams, using
-  synthetic signed tokens and test keys through the real verifier, the actual runtime role and
-  connection pool. Include wrong issuer, pool, client and token type, invalid and expired tokens,
-  RLS and direct privilege checks, context absence and reuse, policy dependencies, concurrent status
-  changes and signing-key failures. Test response projection and absence of sensitive token logs.
-- Record commands, results, limitations and any deferred checks. Local verification is distinct from
-  deployed AWS verification and release acceptance.
+The proposed outcome is an authenticated bidder reading one pre-provisioned synthetic registration
+that belongs to them, with the database enforcing current account status and ownership on each read.
+The issue includes the minimum local API, migrations, synthetic fixture setup and tests needed to
+demonstrate that path. It does not include real user provisioning, identity linking, registration
+submission or approval, proof access, staff access, bidding, deployment or real client data.
 
-## Blockers and boundaries
+## Accepted boundaries and proposed mechanics
 
-Complete issue #10's tracker review and reconcile any resulting changes to this draft. Verify the
-agreed five-minute revocation and logout target during implementation, not as a prerequisite to
-finishing the design review. No account creation,
-identity linking, registration submission, proof access, staff access, bidding, or deployed AWS
-verification is included. The first read does not decide bid eligibility. Backend implementation
-requires separate owner direction.
+The API validates a Cognito **access token** from the configured bidder pool and allowed app client:
+signature, issuer, expiry, token use and client ID must all pass. It derives provider, pool and
+subject from verified claims and trusted configuration, never from request-supplied identity,
+email, bidder ID or permission claims. Missing or invalid authentication returns 401. If required
+signing keys cannot be obtained, fail closed with a service error; cached-key behavior and rotation
+must follow the actual verifier's reviewed policy. Staff-pool and ID tokens are rejected.
+
+Pre-provision synthetic identity mappings, bidders and registrations through a separate privileged
+setup path. A unique provider/pool/subject tuple maps to a bidder; foreign keys preserve references.
+The runtime cannot create or rebind mappings. Account recovery, multiple identities and real
+provisioning remain future decisions. Logical names and exact API route, schema and response shape
+are implementation choices within this contract, not existing interfaces. Scope the read by a
+registration identifier: a bidder can have registrations for different auctions. Fixtures must
+include the same identity in two auctions and another identity in the same auction. Do not assume
+one registration per identity or impose an unreviewed per-auction uniqueness rule.
+
+The recommended database design retains separate bidder, identity and registration records: the
+bidder record holds current account status, the identity maps the full tuple to the bidder, and the
+registration refers to its owner. This preserves the accepted account-level status boundary without
+duplicating it across auction registrations. Identity tuple components must be non-null and non-empty.
+The reviewers proposed instead a single registration table with row-local identity and active
+fields. That is simpler for this read, but makes account suspension and identity changes depend on
+atomically updating every affected registration, including concurrent creation and accounts with no
+registrations. It also changes the accepted mapping and account model. It is an alternative for
+owner review, not a newly accepted replacement. A future suspension operation must update the
+authoritative bidder status transactionally; a read whose snapshot follows that commit must return
+404. If denormalization is later chosen, its writer and concurrency protocol must preserve the same
+guarantee before it can be relied on.
+
+The recommended database design uses a non-login schema owner, a separate migration/setup login,
+and a narrowly granted API runtime role. The runtime must not own protected tables, be superuser,
+have `BYPASSRLS`, or inherit or assume equivalent authority. Grant only schema usage and the
+columns needed by the read and its policies; deny writes and unrelated function execution. Review
+effective privileges, inherited memberships, role switching, defaults, views, functions and
+`PUBLIC` access. Restrict creation in schemas on the runtime search path. Enable and force RLS on
+the protected tables: forced RLS is defense in depth, not a substitute for a non-owner runtime.
+PostgreSQL evaluates policy expressions with the caller's privileges, so the actual policy
+subqueries and grants must be tested together. Include query projection and predicate columns and
+columns needed by policy subqueries in the grant inventory. The review asserts every column
+referenced by a policy on the queried table requires a separate column grant; caller-privilege
+documentation alone does not settle that specific claim. Establish the actual minimum and the result
+of revocation empirically for the chosen SQL and PostgreSQL version; do not assume revoking a
+same-table policy-column grant necessarily produces a permission error. See [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
+
+Use ordinary invoker queries and a one-way policy dependency: an identity row is visible only for
+the exact asserted provider, pool and subject; a bidder row is visible only if active and associated
+with that visible identity; a registration is visible only if owned by that visible bidder. The
+identity policy does not depend back on the bidder policy. No identity context, including empty or
+malformed values, must match a row. This is a candidate implementation to test against the real
+schema, PostgreSQL version and grants; policy recursion or an indirect access path must not be
+assumed away.
+
+For an authenticated request, borrow a connection, begin a transaction, and set the verified
+identity using parameterized transaction-local settings on that connection. Perform the protected
+read on the same connection in **one statement**, at READ COMMITTED, so status and ownership are
+checked in the statement's snapshot. A suspension or ownership change committed before that snapshot
+must be reflected; a read already in progress may finish. Commit or roll back before releasing the
+connection. On cancellation, timeout or error, clean up; discard the connection if cleanup cannot
+be confirmed. Transaction-local settings restore any prior session value, so prohibit or remove
+session-scoped identity contamination and verify this using the actual pool. See [PostgreSQL SET](https://www.postgresql.org/docs/current/sql-set.html).
+
+The API process is trusted to assert the verified identity to PostgreSQL. An attacker with arbitrary
+SQL access as the runtime can assert another identity and impersonate that bidder. RLS protects
+against ordinary queries escaping the asserted identity; it does not authenticate the assertion.
+Protecting against a compromised SQL-capable API is a different trust boundary, outside this slice.
+The migration identity must not be available to the API.
+
+An authenticated, active bidder receives their own registration's explicitly permitted fields:
+status, rejection reason, missing requirements and next action **when supplied** in synthetic data.
+The slice does not invent rules to calculate those values. Enforce both database column access and
+response projection; exclude identity and policy-only columns, private staff notes, proof contents
+and private document locations. Before implementation, pin the exact response field names, types
+and handling of absent values within the accepted fields; do not invent workflow semantics.
+Inactive or unmapped identities and absent or other-owned registrations receive the same 404
+response, without revealing which condition occurred. This response contract does not imply
+constant-time execution. Never log full tokens, proof contents or private document URLs.
+
+## Session and revocation boundary
+
+The owner requires new protected requests using affected tokens to be denied within five minutes
+after Cognito confirms logout or individual token revocation; a request already running may finish.
+The accepted practical default is a five-minute access-token lifetime, local signature and expiry
+validation without grace exceeding the target, and refresh-token revocation on logout. Clock
+handling, token issuance and expiry, refresh rotation and failure handling must be checked against
+the actual implementation. Cognito notes that offline JWT verification can still accept revoked
+tokens until expiry; revoking one refresh token does not revoke other sessions. Managed-login
+browser cookies also have their own lifetime and require separate handling if used. See [Cognito
+revocation](https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html) and
+[access-token lifetime and managed login](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html).
+
+Local signed-token and simulated-clock tests can exercise the verifier and its expiry policy; they
+cannot establish actual Cognito configuration, confirmed revocation, refresh behavior or browser
+session behavior. Those require a separately authorized, user-operated deployed exercise. If the
+bound cannot be demonstrated, record the evidence and return the design for review. The database
+status check is independent of Cognito revocation and applies at the read statement snapshot.
+
+## Alternatives and trade-offs
+
+API-only ownership checks are simpler initially, but rely on every query remembering the same
+filters; they do not meet the accepted database/RLS boundary. A privileged `SECURITY DEFINER`
+function could hide underlying tables, but adds function ownership, search-path and indirect-grant
+risks to review; the invoker design is the smaller candidate for this read. A live revocation
+lookup or server-side session store could shorten revocation delay, but adds a dependency and
+failure mode beyond the accepted five-minute default; revisit only if verification or a changed
+requirement supports it. None of these alternatives changes the accepted SQL-runtime trust limit.
+An invoker-security view checks underlying relations using the caller's privileges and does not
+remove the need for base-relation access; an ordinary view uses owner-based checks and requires
+separate RLS and privilege review. Neither substitutes for the accepted RLS boundary. No view is
+proposed for this slice. See [PostgreSQL CREATE VIEW](https://www.postgresql.org/docs/current/sql-createview.html).
+
+## Proposed acceptance and evidence
+
+Use synthetic data, the real API verifier with test signing keys, a disposable PostgreSQL instance,
+the actual runtime role, migrations and actual connection pool. Follow the repository's test-first
+workflow, including a meaningful observed failing test before each behavioral increment. The
+following are acceptance scenarios to implement and run, not results:
+
+1. A valid bidder token reads their own registration with only approved fields. Missing and
+   other-owned registrations, inactive accounts and unmapped identities yield the same 404.
+   Missing, expired, forged, wrong-issuer, wrong-pool, wrong-client and wrong-token-use credentials
+   yield 401. A signing-key acquisition failure produces a service error and no protected data.
+   Exercise same-subject identities in different pools and all identity assertion paths, including
+   headers and any development endpoints. Verify sensitive token values do not enter logs.
+2. Direct SQL as the actual runtime proves RLS filtering on each protected table; missing, empty and
+   malformed context denies rows. Check unauthorized columns, writes, role switching, indirect
+   functions/views, owner and bypass flags, memberships and effective privileges. Derive a grant
+   inventory from the actual query and policies; remove an empirically required grant on a policy
+   dependency and verify a permission error without data. Determine same-table policy-column grant
+   behavior separately rather than assuming the review's proposed result.
+   Exercise the acyclic policy graph and explicitly demonstrate the accepted arbitrary-SQL identity
+   impersonation limitation.
+3. Reuse the same physical connection after commit, rollback, query error, cancellation and
+   timeout. Before a new identity is set, no prior identity may grant access. Test an error before
+   context setup and deliberately contaminated session context; verify cleanup or discard, including
+   failed cleanup. Exercise the real pool and transaction wrapper.
+4. Coordinate independent database sessions: commit suspension or ownership change before the
+   read statement snapshot and verify denial; separately change it during an in-flight read and
+   verify the accepted snapshot behavior. Verify the authorization and registration read share one
+   statement snapshot; plan inspection alone is not evidence of correctness.
+5. Exercise expiry, clock handling, logout and refresh logic locally where available, and record
+   precisely what requires Cognito and browser verification. Record commands, outcomes, effective
+   role inventory, limitations and any deferred deployed checks. Local verification does not imply
+   deployed verification or release acceptance.
+
+## Review and readiness
+
+The owner must separately authorize backend implementation and any publication. The engineer must
+choose and review concrete schema, SQL, route, projection and verifier configuration before or as
+part of implementation, without broadening the accepted contract. The five-minute target is an
+implementation and deployment verification gate, not a prerequisite to closing design review #10;
+the actual deployed exercise is user-operated by default. If a critical safeguard cannot be
+preserved or verified, or the work needs an approved architecture or product decision changed,
+stop the affected work and seek the owner's decision.
+
+Before coding, record the registration-scoped route and response allowlist, concrete policy SQL,
+verifier and key-cache behavior, and the transaction wrapper's interface. These are technical
+choices within the accepted contract, not new product decisions. A cache may serve a previously
+validated key only under an explicit rotation policy; if the needed key is unavailable, return a
+service error. Review the exact selection and update the draft when it is made.
+
+### Critique reconciliation
+
+The critique's scoped fixtures, non-empty identity constraints, explicit response allowlist,
+view-privilege correction and separation of local from deployed revocation verification are
+incorporated. The proposed row-local schema remains an alternative for owner review because it
+changes where current account status and identity mapping live. Its sample predicate also needs
+non-null, non-empty stored values: an empty setting can equal an empty stored string; SQL `CHECK`
+alone does not reject NULL without `NOT NULL`.
+
+The critique proposes moving privilege, pool failure and suspension checks into later hardening.
+The accepted database contract instead requires effective privilege review and verification of
+context reset on commit and rollback for this protected operation. PostgreSQL's local setting
+restores any earlier session-level value; an abandoned or failed transaction also cannot safely be
+returned to a pool without confirmed cleanup. Retain tests of the actual wrapper and role for these
+risks, including a committed suspension before a subsequent read. The exact test matrix can be
+made proportionate when the implementation and pool are known; it must demonstrate the safeguards,
+not merely PostgreSQL's isolated primitives. Deployed Cognito and managed-login exercises remain
+separate user-operated gates, not prerequisites for local completion.
+
+Please challenge: (1) whether the policy graph and required grants can enforce ownership without
+recursion or unintended exposure; (2) whether the single-statement snapshot and pool-cleanup
+approach meet the stated boundaries; (3) whether the 404 and projection leave material information
+leaks; (4) whether the five-minute requirement is testable across expiry, logout, refresh and any
+managed-login session; and (5) which concrete missing decisions or dependencies prevent this being
+one safely deliverable issue. Identify simpler approaches that preserve the accepted guarantees.
+
+Sources: [accepted first-read decisions](../../../docs/evidence/010-identity-authorization/first-protected-read-decisions.md),
+[reviewed design and prior critique](../../../docs/evidence/010-identity-authorization/protected-read-design-proposal.md),
+[database and authorization contract](../../../docs/architecture/database-and-rls.md),
+[architecture overview](../../../docs/architecture/Architecture.md), and
+[first-release specification](../../../specs/001-first-release/spec.md).
