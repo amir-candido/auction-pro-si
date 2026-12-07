@@ -1,13 +1,33 @@
 # Proposal for critique: a bidder reads their registration
 
-**Status:** Unpublished implementation issue draft for independent engineering critique. The owner
+## Local implementation progress - 2026-12-06
+
+The owner authorized local implementation. The route, startup, role manifest, migration runner,
+candidate schema and synthetic tests are in `apps/api/`. The
+[local verification record](../../../docs/evidence/protected-registration-read/local-verification-2026-12-06.md)
+records results, role and policy observations, commands and limitations. Local tests do not
+establish deployed Cognito behavior or release acceptance. The deployment version, provisioning,
+proxy, clock, logout, refresh and browser-session checks remain separate.
+
+During test-first implementation, a key-fetch failure was observed returning 401 instead of 503;
+the proposed fix classified service failures separately. The fix was implemented and regression
+tested locally on the working tree, including a real JOSE resolver receiving an HTTP failure.
+It has not been committed or verified in a deployed artifact. Startup tests also exposed overly
+permissive inherited roles, unexpected table ownership and database-creation authority; each was
+restricted and locally regression tested.
+
+Dependency audit observation: on 2026-12-06, `npm audit` reported five advisories in existing
+shared dependencies: React Router (including high-severity findings), cross-spawn (critical,
+Windows-specific finding), minimatch and aws-cdk-lib. `npm audit --omit=dev` reported the
+React Router findings. Their applicability to the existing preview and remediation are unverified;
+updating unrelated frontend and infrastructure dependencies is deferred to a separate bounded
+task. No advisory in that audit was attributed to the new Express, pg or jose dependencies.
+
+**Status:** Unpublished implementation issue draft; local implementation is in progress. The owner
 accepted the underlying direction in design review [#10](https://github.com/amir-candido/auction-pro-si/issues/10),
-which is closed. This revision incorporates an independent critique; it has not itself been
-approved for implementation.
-The Express API and PostgreSQL database are being rebuilt: no new backend, schema, roles or policies
-exist or have been verified. Only synthetic development data is authorized. Publication, backend
-implementation, deployed AWS checks and release acceptance each require their applicable separate
-direction. This document proposes a bounded issue and does not claim those steps have occurred.
+which is closed. This revision incorporates an independent critique. The owner has authorized the
+local implementation described above. Only synthetic development data is authorized. Publication,
+deployed AWS checks and release acceptance remain separate decisions.
 
 ## Context and outcome
 
@@ -183,7 +203,7 @@ following are acceptance scenarios to implement and run, not results:
 
 ## Review and readiness
 
-The owner must separately authorize backend implementation and any publication. The engineer must
+The owner has authorized local backend implementation; publication remains separate. The engineer must
 choose and review concrete schema, SQL, route, projection and verifier configuration before or as
 part of implementation, without broadening the accepted contract. The five-minute target is an
 implementation and deployment verification gate, not a prerequisite to closing design review #10;

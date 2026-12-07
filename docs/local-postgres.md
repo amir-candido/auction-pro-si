@@ -7,13 +7,18 @@ or secrets in this instance. The local instance uses trust authentication; any l
 container with network access to it can connect as any database role. It is not a deployment
 configuration or a security boundary.
 
+The initialization script installs a synthetic-instance marker in `auctionpro_test`. The API
+integration fixture checks that marker before creating roles or test databases. The marker helps
+avoid accidentally targeting a different local PostgreSQL instance; it is not authentication.
+
 ```sh
 docker compose up -d --wait
 docker compose exec postgres psql -U postgres -d auctionpro_test
 docker compose down
 ```
 
-The PostgreSQL major version for deployment remains to be selected. Before accepting the first
-database slice, run its migration, RLS, effective-privilege and pool tests on the pinned version,
-and reconcile any difference from the eventual deployment version. Migrations, restricted runtime
-roles, synthetic fixtures and the Express API have not yet been implemented.
+The PostgreSQL major version for deployment remains to be selected. The protected registration
+read, role manifest, migration runner and synthetic integration tests live in
+[apps/api](../apps/api/README.md). The suite creates its own databases and can bootstrap its
+test-cluster roles. Reconcile and rerun the database tests against the eventual deployment version
+before deployment acceptance.

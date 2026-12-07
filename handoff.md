@@ -3,7 +3,7 @@
 ## Current objective and authorization
 
 The project is restarting its Express API and database while retaining the bidder and staff web
-previews. No new backend or database has been built. The owner approved the first-release database
+previews. A protected registration read is implemented and locally tested. The owner approved the first-release database
 proposal and identified implementation as the next phase. Use synthetic data and retain the
 safeguards and scope in [AGENTS.md](AGENTS.md).
 
@@ -21,21 +21,23 @@ finance interfaces.
 The owner authorized local implementation of the [protected registration read](issues/drafts/database-schema-design/01-first-release-logical-design.md#first-physical-slice--protected-registration-read)
 and selected an API layout organized by product capabilities, including bidding and closing as
 those capabilities are implemented. A disposable PostgreSQL 16 container is configured in
-`compose.yaml`; see [local PostgreSQL](docs/local-postgres.md). The server is healthy locally,
-but no migration, roles, fixtures, API or registration tests exist yet. The deployment PostgreSQL
-version remains to be chosen. The next action is to implement and verify the protected read.
-Review its shared-account DDL, directly readable policy keys and pool behavior, then implement
-and verify it using the repository's test-first workflow. The owner confirmed
+`compose.yaml`; see [local PostgreSQL](docs/local-postgres.md). The server is healthy locally.
+The role manifest, migration, Express startup, Cognito key resolver and synthetic tests are under
+`apps/api/`. [Local verification](docs/evidence/protected-registration-read/local-verification-2026-12-06.md)
+records the working-tree results and deployment gates. The deployment PostgreSQL version and
+actual provisioning, Cognito, proxy and logout verification remain outstanding. The next action
+is to review that local slice and select the next authorized vertical slice; deployed verification
+is user-operated and separately authorized. The owner confirmed
 [one stable registration per bidder and auction](docs/architecture/decisions.md#registration-identity---2026-12-06),
-with each resubmission and prior decision retained against it. The physical design awaits
-review and local verification. Publication and deployed verification remain separate decisions.
+with each resubmission and prior decision retained against it. Publication and deployed
+verification remain separate decisions.
 
 The owner requested a self-contained critique-ready revision of the local [protected registration
 read issue draft](issues/drafts/protected-registration-read/README.md). Independent critique is
 reconciled there: a row-local alternative needs owner review before replacing the accepted account
 and identity direction, while effective-privilege and connection-cleanup safeguards remain. The
-revised draft remains unpublished and unverified. The approved database proposal supplies the
-direction for the first implementation slice.
+revised draft remains unpublished. The approved database proposal supplies the direction for
+the locally tested first implementation slice.
 
 The owner approved the [issue #20 manual SES follow-up design direction](docs/evidence/020-ses-failure-follow-up/manual-ses-follow-up-proposal.md) after critique. The live issue was read and its [acceptance criteria mapped](docs/evidence/020-ses-failure-follow-up/issue-acceptance-reconciliation.md); it remains open. The owner deferred the limited mailbox experiment and associated deployed verification; do not resume automatically. Synthetic verification, staff and correlation paths, owner-selected operating controls and separately authorized user-operated AWS checks remain outstanding. The owner may select the next work. No implementation or deployed verification is authorized.
 
