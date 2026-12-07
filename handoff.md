@@ -18,7 +18,12 @@ cutoff rule and decide whether to replace the accepted SSE freshness evidence wi
 invalidation and snapshot recovery. Ratify the sale contract before finalizing the closing and
 finance interfaces.
 
-The next implementation slice is the [protected registration read](issues/drafts/database-schema-design/01-first-release-logical-design.md#first-physical-slice--protected-registration-read).
+The owner authorized local implementation of the [protected registration read](issues/drafts/database-schema-design/01-first-release-logical-design.md#first-physical-slice--protected-registration-read)
+and selected an API layout organized by product capabilities, including bidding and closing as
+those capabilities are implemented. A disposable PostgreSQL 16 container is configured in
+`compose.yaml`; see [local PostgreSQL](docs/local-postgres.md). The server is healthy locally,
+but no migration, roles, fixtures, API or registration tests exist yet. The deployment PostgreSQL
+version remains to be chosen. The next action is to implement and verify the protected read.
 Review its shared-account DDL, directly readable policy keys and pool behavior, then implement
 and verify it using the repository's test-first workflow. The owner confirmed
 [one stable registration per bidder and auction](docs/architecture/decisions.md#registration-identity---2026-12-06),
