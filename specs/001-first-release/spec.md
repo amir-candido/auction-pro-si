@@ -1,8 +1,8 @@
 # First-release product specification
 
-**Version:** 0.6, 2026-12-02
+**Version:** 0.7, 2026-12-06
 
-**Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. The owner accepted the additional critique interview decisions in version 0.3, the frontend tracer hosting decision in version 0.4 and AWS CDK as the infrastructure-as-code tool in version 0.5 on 2026-11-30. On 2026-12-02 the owner removed the cost-review requirement in version 0.6. Acceptance is not evidence of implementation, deployment or release acceptance; the proposed product testing seams and issue breakdown remain subject to review.
+**Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. The owner accepted the additional critique interview decisions in version 0.3, the frontend tracer hosting decision in version 0.4 and AWS CDK as the infrastructure-as-code tool in version 0.5 on 2026-11-30. On 2026-12-02 the owner removed the cost-review requirement in version 0.6. On 2026-12-06 the owner confirmed the registration identity rule in version 0.7. Implementation, deployment and release acceptance require separate evidence. The proposed product testing seams and issue breakdown remain subject to review.
 
 **Sources:** [vision](../../docs/AuctionPro_Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md) and [architecture](../../docs/architecture/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them.
 
@@ -45,6 +45,7 @@ Each client has a separate provider-operated installation and database. The prod
 
 - Owners and auction managers create, edit and publish drafts. Lots may be added after publication but before bidding starts. After publication, terms, buyer premium and deposit requirement remain fixed; published descriptions and photos can be corrected with a visible, audited change. Ordinary changes after bidding opens cannot change opening bids or increments. Material changes that would make bids unfair need the open exception process.
 - Before bidding starts, a published start can be postponed or an auction cancelled with reason and audit; communicate the change and notify registered bidders of cancellation. Earlier starts and cancellation after bidding opens are not ordinary edits.
+- Each bidder has one stable registration per auction. Resubmission keeps the same registration ID and preserves each resubmission and prior decision against that registration. [Registration identity decision](../../docs/architecture/decisions.md#registration-identity---2026-12-06)
 - Registration may continue during bidding. A configured deadline applies to new submissions and resubmissions; absent one, registration closes when the last open lot reaches its effective deadline. Staff may review timely submissions afterward; approval never reopens a closed lot. An auctioneer may extend the deadline with attribution and visible notice.
 - Finance staff, owners and managers can approve or reject registrations and set limits; changes require a reason and audit. An ordinary reduction cannot go below current leading plus won counts. Deposit proof is manually reviewed and remains distinct from a later financial payment or refund.
 - Owners alone grant or change staff roles. Owners and finance staff conduct financial actions; managers can view outcomes but need the finance role for those actions. Finance staff can view auction and bid status but cannot create, edit or publish auctions. Support sees role-appropriate operational data, not bidder names or contact details. The full action and field matrix remains open.

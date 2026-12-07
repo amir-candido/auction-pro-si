@@ -5,6 +5,21 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## First-release database design - 2026-12-06
+
+The owner approved the [first-release database design v0.6](../../issues/drafts/database-schema-design/01-first-release-logical-design.md)
+as the direction for incremental implementation. Its physical reviews and verification gates
+remain applicable. The proof cutoff edge, the SSE freshness alternative, sale-fact ratification
+and the other decisions identified in the proposal remain open. This approval is not evidence of
+implemented or verified behavior or release acceptance.
+
+## Registration identity - 2026-12-06
+
+The owner confirmed one stable registration per bidder and auction. When a bidder resubmits,
+retain the same registration ID and preserve each resubmission and prior decision against it.
+The first protected-read schema must enforce one registration per bidder and auction. The
+submission and review workflows will implement the history when those slices are authorized.
+
 ## Bid replay access - 2026-12-03
 
 - An active bidder retains access to their own historical bid decision when their auction
@@ -393,7 +408,8 @@ scheduling, implementation and verification remain open except as decided below.
 - Staff must provide a short bidder-facing reason when rejecting a registration. Show that reason
   in the application and decision email, separately from private staff notes.
 - A bidder whose registration is rejected may correct the issue and resubmit while registration is
-  open. Retain the earlier decision in the audit history.
+  open. Keep the same registration and retain the earlier decision in its audit history. See
+  [registration identity](#registration-identity---2026-12-06).
 - Bidders may register and submit corrections after bidding opens. They may participate only
   after meeting all requirements and receiving approval.
 - The auctioneer may set an optional registration deadline before the auction closes. Without a

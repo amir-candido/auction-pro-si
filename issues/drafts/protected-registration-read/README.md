@@ -46,8 +46,10 @@ The runtime cannot create or rebind mappings. Account recovery, multiple identit
 provisioning remain future decisions. Logical names and exact API route, schema and response shape
 are implementation choices within this contract, not existing interfaces. Scope the read by a
 registration identifier: a bidder can have registrations for different auctions. Fixtures must
-include the same identity in two auctions and another identity in the same auction. Do not assume
-one registration per identity or impose an unreviewed per-auction uniqueness rule.
+include the same identity in two auctions and another identity in the same auction. Enforce the
+owner-approved rule of one stable registration per bidder and auction with a database unique
+constraint. Later submission and review writers retain each resubmission and prior decision
+against the same registration. [Registration identity decision](../../../docs/architecture/decisions.md#registration-identity---2026-12-06)
 
 The recommended database design retains separate bidder, identity and registration records: the
 bidder record holds current account status, the identity maps the full tuple to the bidder, and the
@@ -155,7 +157,9 @@ following are acceptance scenarios to implement and run, not results:
    Missing, expired, forged, wrong-issuer, wrong-pool, wrong-client and wrong-token-use credentials
    yield 401. A signing-key acquisition failure produces a service error and no protected data.
    Exercise same-subject identities in different pools and all identity assertion paths, including
-   headers and any development endpoints. Verify sensitive token values do not enter logs.
+   headers and any development endpoints. Verify sensitive token values do not enter logs. Using
+   the fixture setup role, verify that a duplicate registration for the same bidder and auction
+   fails and the original remains readable. The two-auction and two-bidder fixtures must succeed.
 2. Direct SQL as the actual runtime proves RLS filtering on each protected table; missing, empty and
    malformed context denies rows. Check unauthorized columns, writes, role switching, indirect
    functions/views, owner and bypass flags, memberships and effective privileges. Derive a grant
@@ -187,11 +191,11 @@ the actual deployed exercise is user-operated by default. If a critical safeguar
 preserved or verified, or the work needs an approved architecture or product decision changed,
 stop the affected work and seek the owner's decision.
 
-Before coding, record the registration-scoped route and response allowlist, concrete policy SQL,
-verifier and key-cache behavior, and the transaction wrapper's interface. These are technical
-choices within the accepted contract, not new product decisions. A cache may serve a previously
-validated key only under an explicit rotation policy; if the needed key is unavailable, return a
-service error. Review the exact selection and update the draft when it is made.
+Before coding, review the proposed route, response allowlist, policy SQL and connection handling
+in the [first-slice schema proposal](../database-schema-design/01-first-release-logical-design.md#database-interface).
+Record the verifier and key-cache behavior and the transaction wrapper's exact interface. A cache
+may serve a previously validated key under an explicit rotation policy. If the needed key is
+unavailable, return a service error.
 
 ### Critique reconciliation
 

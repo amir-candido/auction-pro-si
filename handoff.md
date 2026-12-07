@@ -3,17 +3,34 @@
 ## Current objective and authorization
 
 The project is restarting its Express API and database while retaining the bidder and staff web
-previews. No new backend or database has been built. The owner has instructed us not to build them
-yet. Use synthetic data and retain the safeguards and scope in [AGENTS.md](AGENTS.md).
+previews. No new backend or database has been built. The owner approved the first-release database
+proposal and identified implementation as the next phase. Use synthetic data and retain the
+safeguards and scope in [AGENTS.md](AGENTS.md).
 
 ## Current work
+
+The owner selected a whole-database logical design with incrementally reviewed physical slices
+and business logic in PostgreSQL. The owner approved the [first-release design v0.6](issues/drafts/database-schema-design/01-first-release-logical-design.md)
+on 2026-12-06, including its staged reviews and open decisions. The first slice uses shared accounts, invoker RLS,
+explicit grants and two lookup indexes. Invoice issue retains the auction lock pending proof
+that the complete sale set cannot change. The owner still needs to confirm the proof finalize
+cutoff rule and decide whether to replace the accepted SSE freshness evidence with simpler
+invalidation and snapshot recovery. Ratify the sale contract before finalizing the closing and
+finance interfaces.
+
+The next implementation slice is the [protected registration read](issues/drafts/database-schema-design/01-first-release-logical-design.md#first-physical-slice--protected-registration-read).
+Review its shared-account DDL, directly readable policy keys and pool behavior, then implement
+and verify it using the repository's test-first workflow. The owner confirmed
+[one stable registration per bidder and auction](docs/architecture/decisions.md#registration-identity---2026-12-06),
+with each resubmission and prior decision retained against it. The physical design awaits
+review and local verification. Publication and deployed verification remain separate decisions.
 
 The owner requested a self-contained critique-ready revision of the local [protected registration
 read issue draft](issues/drafts/protected-registration-read/README.md). Independent critique is
 reconciled there: a row-local alternative needs owner review before replacing the accepted account
 and identity direction, while effective-privilege and connection-cleanup safeguards remain. The
-revised draft has not been approved, published, implemented or verified. Backend implementation
-still requires separate direction.
+revised draft remains unpublished and unverified. The approved database proposal supplies the
+direction for the first implementation slice.
 
 The owner approved the [issue #20 manual SES follow-up design direction](docs/evidence/020-ses-failure-follow-up/manual-ses-follow-up-proposal.md) after critique. The live issue was read and its [acceptance criteria mapped](docs/evidence/020-ses-failure-follow-up/issue-acceptance-reconciliation.md); it remains open. The owner deferred the limited mailbox experiment and associated deployed verification; do not resume automatically. Synthetic verification, staff and correlation paths, owner-selected operating controls and separately authorized user-operated AWS checks remain outstanding. The owner may select the next work. No implementation or deployed verification is authorized.
 
