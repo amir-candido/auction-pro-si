@@ -85,7 +85,7 @@ an existing issue merely because a spec or breakdown was drafted. Use existing l
 
 ## Canonical architecture
 
-Follow [the architecture overview](docs/architecture/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
+Follow [the architecture overview](docs/Architecture.md) and read the applicable [bid](docs/Architecture.md#bid-transaction-contract), [closing](docs/Architecture.md#lot-closing-contract), [database and authorization](docs/Architecture.md#database-and-authorization-contract), and [auction rules](docs/Architecture.md#auction-rules-contract) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
 
 Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Active staff have all staff privileges; bidders access their own permitted records. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
 
@@ -101,7 +101,7 @@ Do not add the following during the current delivery phase unless the product sp
 - ECS/Fargate;
 - Kubernetes/EKS;
 - shared multi-client installations or other deployment models beyond the approved single-client
-  installations in `docs/architecture/Architecture.md` without review;
+  installations in `docs/Architecture.md` without review;
 - live webcast auctions;
 - floor bidding;
 - hybrid auctions;

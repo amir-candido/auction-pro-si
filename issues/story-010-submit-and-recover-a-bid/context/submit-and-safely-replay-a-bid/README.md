@@ -16,7 +16,7 @@ gate applies to each issue; the concrete rollout remains subject to protocol rev
 
 ## Refined proposal: Bid decision and replay
 
-Blocked by: [Transaction schema and lock graph](../../../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges), [Configure and review schedules](../../../shared/configure-and-review-an-auction-schedule/README.md), [Review registration and readiness](../../../shared/review-registration-and-communicate-readiness/README.md) and a reviewed safe rollout for
+Blocked by: [Transaction schema and lock graph](../../../../docs/Architecture.md#transaction-schema-locks-and-privileges), [Configure and review schedules](../../../shared/configure-and-review-an-auction-schedule/README.md), [Review registration and readiness](../../../shared/review-registration-and-communicate-readiness/README.md) and a reviewed safe rollout for
     extension and closing. An eligible bidder submits a binding bid and replays an uncertain
     result after current access is checked. Accept when eligibility, increments, limits, deadline,
     idempotency and changed-payload conflicts hold atomically. Seam: real PostgreSQL functions,

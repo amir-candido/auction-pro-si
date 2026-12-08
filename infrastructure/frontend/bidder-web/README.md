@@ -31,7 +31,7 @@ The OAC app uses CDK's bootstrapless synthesizer and supports no assets; this re
 bootstrap-version parameter but does not set up or authorize its CloudFormation execution role.
 The preview app still uses the normal CDK bootstrap.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
-[delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md) before any AWS operation.
+[delivery contract](../../../docs/Architecture.md#bidder-frontend-delivery) before any AWS operation.
 
 The `FrontendStack` class also has local `baseline`, `import` and `ready` synthesis modes for
 reviewing staged distribution import and subsequent access setup. They use a bootstrapless
@@ -75,8 +75,8 @@ manifest does not itself prove artifact provenance or effective permissions. Tho
 verified before enabling automated delivery.
 The stack requires the ARN of a separately administered publisher permissions boundary. The
 parameter's format check and local synthesis do not verify its contents, account or ownership.
-The proposed deny-all-first creation and subsequent exact-resource policy review are documented
-in the delivery proposal; neither the policy nor deployed permissions have been verified.
+The proposed deny-all-first creation and subsequent exact-resource policy need review; neither
+the policy nor deployed permissions have been verified.
 
 Cooperating publisher invocations acquire `control/publish.lock` with a conditional S3 write
 before changing preview objects and hold it through verification. This includes rollback through
@@ -91,3 +91,10 @@ uncertain outcomes and recovery have only been exercised locally with a fake AWS
 The local fake-AWS test covers a failed marker upload followed by restoring the prior artifact; a
 failed recovery still leaves the environment untrusted. Bootstrap and execution permissions,
 deployed concurrency and rollback remain to be reviewed and verified before relying on them.
+
+For a future preview stop, restart, recovery or teardown, first inventory the live stack, retained
+resources, OAC associations and roles. Preserve required artifacts and evidence outside the
+resources affected; inspect any publication lock and confirm no publisher is active. Reconcile
+out-of-band changes with CloudFormation. A teardown needs a reviewed resource-by-resource plan,
+a retention decision and separate authorization; preserve unrelated resources and shared bootstrap
+resources. These lifecycle paths have not been exercised.

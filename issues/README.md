@@ -27,4 +27,4 @@ Story IDs correspond to the [first-release journeys](../specs/001-first-release/
 - [STORY-023: Investigate auction problems](story-023-investigate-auction-problems/README.md)
 - [STORY-024: Operate and recover installations](story-024-operate-and-recover-installations/README.md)
 
-[Accepted organization mapping](story-organization-proposal.md) · [Shared work](shared/README.md) · [Historical proposals](../docs/evidence/cross-cutting/historical-first-release-proposals.md) · [Review-to-implementation map](review-implementation-map.md)
+[Accepted organization mapping](story-organization-proposal.md) · [Shared work](shared/README.md) · [Historical proposals](review-implementation-map.md) · [Review-to-implementation map](review-implementation-map.md)

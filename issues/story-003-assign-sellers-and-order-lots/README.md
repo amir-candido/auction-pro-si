@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Seller settlement](../../docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md). These are starting points; read the applicable product and architecture
+[Seller settlement](../../docs/Architecture.md#seller-settlement). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

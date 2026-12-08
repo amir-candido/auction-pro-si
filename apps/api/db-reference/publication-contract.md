@@ -1,6 +1,6 @@
 # Publication database interface
 
-This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/evidence/create-and-publish-an-auction/working-record/01-publication-spec.md) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
+This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/Architecture.md#auction-publication) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
 
 ## Operations and boundary
 
@@ -12,7 +12,7 @@ This describes the locally implemented interface, not release acceptance. The [p
 | Staff read | `SELECT` on auction | `staff_runtime`; application also checks current staff mapping. |
 | Public reads | Column-limited `SELECT` on auction | `public_read`; RLS exposes published rows only; API projects public fields. |
 
-The API verifies Cognito identity and sets provider, pool and subject transaction-locally. Functions resolve and lock an active staff account; database policies enforce current account and staff membership. Security-definer functions use a fixed search path, are owned by the non-login owner, and execute under forced RLS. Runtime roles do not own protected tables. See [database and RLS](../../../docs/architecture/database-and-rls.md), [identity transaction](../src/db/identity-transaction.ts), [role provisioning](../role-provisioning.sql) and [startup checks](../src/db/runtime-checks.ts). The generated schema displays object grants and policies, not cluster role membership or effective privilege closure; consult provisioning and tests for those.
+The API verifies Cognito identity and sets provider, pool and subject transaction-locally. Functions resolve and lock an active staff account; database policies enforce current account and staff membership. Security-definer functions use a fixed search path, are owned by the non-login owner, and execute under forced RLS. Runtime roles do not own protected tables. See [database and RLS](../../../docs/Architecture.md#database-and-authorization-contract), [identity transaction](../src/db/identity-transaction.ts), [role provisioning](../role-provisioning.sql) and [startup checks](../src/db/runtime-checks.ts). The generated schema displays object grants and policies, not cluster role membership or effective privilege closure; consult provisioning and tests for those.
 
 ## Lifecycle rules
 
@@ -27,7 +27,7 @@ All saves require explicit timestamp offsets and premium precision of at most fo
 
 ## Verification and changes
 
-[Staff access tests](../tests/staff-access.test.ts) cover staff and public journeys, stale concurrent publication, forced audit failure, permission boundaries, account suspension and decision-time locking. [Registration tests](../tests/registration.test.ts) cover migration reapplication and checksum detection as well as identity context cleanup. These links identify coverage, not a claim that every rule or an upgrade path has been independently tested. See the [work record](../../../docs/evidence/publication-database-maintainability/verification.md) for current gaps.
+[Staff access tests](../tests/staff-access.test.ts) cover staff and public journeys, stale concurrent publication, forced audit failure, permission boundaries, account suspension and decision-time locking. [Registration tests](../tests/registration.test.ts) cover migration reapplication and checksum detection as well as identity context cleanup. These links identify coverage, not a claim that every rule or an upgrade path has been independently tested. See the [work record](../../../docs/Verification.md#publication-database-maintainability) for current gaps.
 
 For a field or operation change: confirm the product rule and lifecycle differences; add a behavioral test at the public database or HTTP boundary; add an ordered migration and review exact signatures, ownership, security mode, search path, effective grants, forced RLS and audit together; update callers; run relevant fresh-install, upgrade, authorization and behavior checks; regenerate and review the reference; update this contract and evidence. PostgreSQL's [CREATE FUNCTION documentation](https://www.postgresql.org/docs/16/sql-createfunction.html) explains replacement, ownership, permissions and safe security-definer functions.
 

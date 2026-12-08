@@ -61,5 +61,5 @@ The response projection and full-replacement request change previously exposed b
 staff response included database column names, and old saves accepted missing and unknown fields.
 Update any independently deployed consumers before deployment. The checked-in staff client uses the
 new request shape. [HTTP and database tests](../../tests/staff-access.test.ts) exercise the journey,
-contract, authorization, lifecycle and audit. See the [verification record](../../../../docs/evidence/publication-api-contract/verification.md)
+contract, authorization, lifecycle and audit. See the [verification record](../../../../docs/Verification.md#publication-api-contract)
 for results and limits.

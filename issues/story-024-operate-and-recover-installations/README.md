@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Recovery](../../docs/evidence/019-recovery-acceptance-review/recovery-acceptance-proposal.md). These are starting points; read the applicable product and architecture
+[Recovery](../../docs/Architecture.md#recovery-and-first-client-acceptance). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

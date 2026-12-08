@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Closing-worker review](../../docs/architecture/Architecture.md#closing-worker-selection-and-retry), [transaction review](../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges). These are starting points; read the applicable product and architecture
+[Closing-worker review](../../docs/Architecture.md#closing-worker-selection-and-retry), [transaction review](../../docs/Architecture.md#transaction-schema-locks-and-privileges). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

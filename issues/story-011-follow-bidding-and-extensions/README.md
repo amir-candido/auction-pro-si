@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Freshness](../../docs/evidence/012-freshness-review/freshness-review.md), [schedule review](../../docs/architecture/Architecture.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
+[Freshness](../../docs/Architecture.md#bidding-freshness), [schedule review](../../docs/Architecture.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

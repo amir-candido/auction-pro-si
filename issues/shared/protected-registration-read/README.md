@@ -4,7 +4,7 @@
 
 The owner authorized local implementation. The route, startup, role manifest, migration runner,
 candidate schema and synthetic tests are in `apps/api/`. The
-[local verification record](../../../docs/evidence/protected-registration-read/local-verification-2026-12-06.md)
+[local verification record](../../../docs/Verification.md#protected-registration-read)
 records results, role and policy observations, commands and limitations. Local tests do not
 establish deployed Cognito behavior or release acceptance. The deployment version, provisioning,
 proxy, clock, logout, refresh and browser-session checks remain separate.
@@ -69,7 +69,7 @@ registration identifier: a bidder can have registrations for different auctions.
 include the same identity in two auctions and another identity in the same auction. Enforce the
 owner-approved rule of one stable registration per bidder and auction with a database unique
 constraint. Later submission and review writers retain each resubmission and prior decision
-against the same registration. [Registration identity decision](../../../docs/architecture/decisions.md#registration-identity---2026-12-06)
+against the same registration. [Registration identity decision](../../../docs/Architecture.md#registration-identity---2026-12-06)
 
 The recommended database design retains separate bidder, identity and registration records: the
 bidder record holds current account status, the identity maps the full tuple to the bidder, and the
@@ -212,7 +212,7 @@ preserved or verified, or the work needs an approved architecture or product dec
 stop the affected work and seek the owner's decision.
 
 Before coding, review the proposed route, response allowlist, policy SQL and connection handling
-in the [first-slice schema proposal](../../../docs/evidence/database-schema-design/design/01-first-release-logical-design.md#database-interface).
+in the [first-slice schema proposal](../../../docs/Architecture.md#database-interface).
 Record the verifier and key-cache behavior and the transaction wrapper's exact interface. A cache
 may serve a previously validated key under an explicit rotation policy. If the needed key is
 unavailable, return a service error.
@@ -243,8 +243,7 @@ leaks; (4) whether the five-minute requirement is testable across expiry, logout
 managed-login session; and (5) which concrete missing decisions or dependencies prevent this being
 one safely deliverable issue. Identify simpler approaches that preserve the accepted guarantees.
 
-Sources: [accepted first-read decisions](../../../docs/evidence/010-identity-authorization/first-protected-read-decisions.md),
-[reviewed design and prior critique](../../../docs/evidence/010-identity-authorization/protected-read-design-proposal.md),
-[database and authorization contract](../../../docs/architecture/database-and-rls.md),
-[architecture overview](../../../docs/architecture/Architecture.md), and
+Sources: [accepted first-read decisions and reviewed design](../../../docs/Architecture.md#identity-boundary-and-protected-registration-read),
+[database and authorization contract](../../../docs/Architecture.md#database-and-authorization-contract),
+[architecture overview](../../../docs/Architecture.md), and
 [first-release specification](../../../specs/001-first-release/spec.md).

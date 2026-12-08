@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Staff access](../../docs/evidence/011-staff-access-review/initial-access-matrix.md). These are starting points; read the applicable product and architecture
+[Staff access](../../docs/Architecture.md#identity-boundary-and-protected-registration-read). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

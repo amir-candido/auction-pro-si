@@ -241,7 +241,7 @@ authorizes production deployment. The pipeline and infrastructure remain to be d
 
 ## Safeguards and release
 
-Follow [AGENTS.md](../AGENTS.md), the [architecture overview](architecture/Architecture.md), and the relevant
+Follow [AGENTS.md](../AGENTS.md), the [architecture overview](Architecture.md), and the relevant
 bid, closing, database and auction-rule contracts for every slice. Implement and verify authorization controls appropriate to each protected operation. Stop when a
 critical safeguard cannot be preserved or verified, a scope or approved architecture decision must
 change, or another project stop condition applies. Resolve conflicts in the specifications rather
