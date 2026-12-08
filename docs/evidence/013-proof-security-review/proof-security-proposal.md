@@ -115,6 +115,6 @@ Use only synthetic identities and proof. These are required future checks, not r
 
 ## Source contracts
 
-- [First-release product spec](../../specs/001-first-release/spec.md), registration and private-proof requirements.
-- [Architecture](../../docs/architecture/Architecture.md), [database and authorization](../../docs/architecture/database-and-rls.md), and [recorded decisions](../../docs/architecture/decisions.md).
+- [First-release product spec](../../../specs/001-first-release/spec.md), registration and private-proof requirements.
+- [Architecture](../../architecture/Architecture.md), [database and authorization](../../architecture/database-and-rls.md), and [recorded decisions](../../architecture/decisions.md).
 - [Identity proposal](../010-identity-authorization/protected-read-design-proposal.md) and [initial staff access matrix](../011-staff-access-review/initial-access-matrix.md).

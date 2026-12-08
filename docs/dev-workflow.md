@@ -28,8 +28,8 @@ execution rules, authorize product implementation or establish that the steps ar
    agent rules, short handoff and active issue or other explicitly selected task; read relevant
    supporting specifications, code and contracts just in time. Search large documents and read
    the applicable sections, expanding the context whenever dependencies or safeguards require it.
-   Use local issue folders for multi-step work as described below; a clear, self-contained issue
-   need not have one. Replace handoff status when it changes rather than appending a work history.
+   Use story folders and focused task files as described below; a clear, self-contained task
+   need not have a separate folder. Replace handoff status when it changes rather than appending a work history.
 5. **Try the workflow on one bounded task.** Use the selected issue to check whether its outcome,
    acceptance criteria, blockers and supporting references are sufficient. Record results and
    limitations in the owning issue or appropriate evidence document, update durable contracts as
@@ -55,45 +55,32 @@ work and cannot be accurately assigned to one issue. Record the context, date, c
 applicable; preserve original evidence and avoid copying it into the live handoff. Historical
 records do not supersede current decisions or constitute current authorization.
 
-## Local issue task folders
+## Story folders and review evidence
 
-For work that benefits from multiple focused tasks, create `issues/<issue-number>-<short-name>/`
-using the corresponding GitHub issue number. Its `README.md` routes readers to the outcome,
-scope, acceptance criteria, dependencies, tracker issue and numbered tasks. Each numbered task
-states its outcome, relevant reads and expected output. Read one task at a time, expanding to other
-contracts when necessary for correctness or safeguards. A broader slice spanning several issues
-may use a descriptive slice folder and must identify its associated issues explicitly.
+Organize implementation work around stable first-release story IDs in
+[the story index](../issues/README.md). Each `issues/story-<ID>-<short-name>/` folder has a
+README linking the story outcome, implementation context, relevant accepted reviews and contracts,
+GitHub issues, blockers, tasks and verification evidence. Numbered task files describe focused
+work and required reads; they are not GitHub issue numbers. A story can span several issues and
+an issue can advance several stories. Use short outcome-oriented titles for implementation issues;
+design, defect and operational issues describe their own outcomes.
 
-GitHub Issues remains the intended tracker for status, blockers and verification; local task files
-provide focused working context. Link each side when access permits and reconcile discrepancies
-before relying on either. Do not duplicate changing status in every task file. The handoff points
-to the active task when one has been selected; creating a folder does not select or authorize work.
-When GitHub is unavailable, mark tracker details as unverified and reconcile them before relying on
-the issue's acceptance criteria or writing to the tracker. Small self-contained issues need no folder.
+A story ID is separate from a GitHub issue number. GitHub Issues remains the tracker for published
+issue status and dependencies; reconcile both sides when access permits. Story folders and task
+files do not authorize implementation. Review a proposed breakdown before publishing; never infer
+issue completion from an accepted design. Keep shared implementation context linked where it serves
+more than one story under [`issues/shared/`](../issues/shared/README.md). Place story-specific
+implementation context in its story folder; a self-contained task need not have its own folder.
 
-Use the GitHub issue number as the only issue number in a local folder name:
+Place review task routers, proposals and historical evidence under the relevant `docs/evidence/`
+folder. Canonical accepted requirements and decisions remain in the spec and architecture. Link
+all applicable reviewed inputs directly from each story; preserve provenance and distinguish
+accepted decisions from proposals and open work. Read the applicable contracts before implementation.
 
-1. Keep an unpublished issue draft in an unnumbered descriptive folder under `issues/drafts/`,
-   such as `issues/drafts/protected-registration-read/`. Do not predict a GitHub issue number.
-2. After the issue is published, create or move its router to
-   `issues/<GitHub-number>-<short-name>/`, padding the number to at least three digits: GitHub
-   issue #10, for example, uses `issues/010-identity-authorization-review/`. Link the router to
-   the actual tracker issue and its applicable task files and evidence.
-3. Update local links and the handoff when moving a draft. If a draft describes more than one
-   issue, retain the shared material under `issues/drafts/` and link each published issue router
-   to its relevant context; publishing one issue does not publish or authorize the others.
-4. Check affected links after a move. Keep an explicit mapping when former identifiers or paths
-   are needed to understand historical records. Do not change a GitHub issue's number or status
-   to match a local folder.
-
-Numbered task files within an issue folder indicate task order, not separate GitHub issues. The
-[historical first-release proposal mapping](../issues/drafts/README.md) records the former local
-proposal identifiers and links to published reviews. Existing issue-specific folders need no move
-merely because their numbers already match GitHub.
-
-A design or discovery issue may conclude with an explicit record of unresolved decisions and
-follow-up blockers when its review outcome is met. That result does not establish readiness for an
-implementation that depends on those decisions.
+Move a story folder to `issues/done/` only when its complete accepted outcome and verification
+criteria are met. A completed slice, review or locally verified implementation does not by itself
+complete a broader story or establish deployed acceptance. Update links and the handoff after moves;
+record an explicit mapping where historical paths or identifiers matter.
 
 ## Planning and feedback rhythm
 

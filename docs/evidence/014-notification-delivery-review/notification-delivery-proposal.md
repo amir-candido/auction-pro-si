@@ -1,12 +1,12 @@
 # Notification delivery: revised proposal
 
-**Status:** Approved by the product owner on 4 December 2026 after independent critique. No backend implementation or delivery verification has been performed. Approval of the design does not authorize implementation, release or set a deployment date. [Issue #14](https://github.com/amir-candido/auction-pro-si/issues/14) is the intended tracker; GitHub was unreachable during preparation, so reconcile its current body and status with the [local context](../../issues/drafts/deliver-and-monitor-auction-notifications/README.md).
+**Status:** Approved by the product owner on 4 December 2026 after independent critique. No backend implementation or delivery verification has been performed. Approval of the design does not authorize implementation, release or set a deployment date. [Issue #14](https://github.com/amir-candido/auction-pro-si/issues/14) is the intended tracker; GitHub was unreachable during preparation, so reconcile its current body and status with the [local context](../../../issues/shared/deliver-and-monitor-auction-notifications/README.md).
 
 ## Recommendation
 
 AuctionPro operates timed auctions for individual client businesses, each with its own provider-operated installation and PostgreSQL database. Bidders register and bid; staff review registrations and manage auctions. The API and database are being rebuilt, and existing web screens are previews. Business decisions must remain correct if email is unavailable.
 
-Start with **registration approval email** as the first proposed consumer of a PostgreSQL outbox and one small Amazon SES worker. Commit the approval, its required audit and one notification intent together. Send after commit; retry bounded, definitely unsent failures and let staff handle uncertain cases. The approved registration remains approved if delivery fails. Registration rejection, outbid, winner, withdrawal, cancellation and invoice emails are also accepted requirements, but each follows with its own journey and failure visibility. Schedule-change email requirements remain open. See the [product spec](../../specs/001-first-release/spec.md) and [decisions](../../docs/architecture/decisions.md).
+Start with **registration approval email** as the first proposed consumer of a PostgreSQL outbox and one small Amazon SES worker. Commit the approval, its required audit and one notification intent together. Send after commit; retry bounded, definitely unsent failures and let staff handle uncertain cases. The approved registration remains approved if delivery fails. Registration rejection, outbid, winner, withdrawal, cancellation and invoice emails are also accepted requirements, but each follows with its own journey and failure visibility. Schedule-change email requirements remain open. See the [product spec](../../../specs/001-first-release/spec.md) and [decisions](../../architecture/decisions.md).
 
 Sending inside a business transaction would hold locks across an external call; sending after commit without a durable intent could lose the notice on a crash. A broker as the sole queue introduces another atomicity boundary. The outbox is the smallest practical common mechanism for the current design.
 
@@ -28,7 +28,7 @@ Alert a named operator on worker failure, oldest pending age and failure or unce
 
 Propose pruning or archiving accepted delivery and attempt details after 90 days, subject to owner and client retention review; preserve the minimal event-purpose-recipient deduplication record for as long as the originating event can be replayed. Pending and unresolved failures remain available for follow-up. Measure pending age only from unresolved pending rows.
 
-After a database restore, pause sending and reconcile possible already-sent and missing notices against available SES evidence before resuming. The existing [recovery decisions](../../docs/architecture/decisions.md) and [release checks](../../docs/release-readiness.md) also call for exercising recovery and outbox reconciliation; this proposal does not defer those checks or require bespoke restore tooling.
+After a database restore, pause sending and reconcile possible already-sent and missing notices against available SES evidence before resuming. The existing [recovery decisions](../../architecture/decisions.md) and [release checks](../../release-readiness.md) also call for exercising recovery and outbox reconciliation; this proposal does not defer those checks or require bespoke restore tooling.
 
 ## Deferred work and remaining decisions
 

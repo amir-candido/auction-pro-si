@@ -7,8 +7,8 @@ Links in the preserved text below were written relative to the repository root a
 from this archived location; use their paths relative to the repository root when needed.
 
 The ordered plan to improve workflow and context management is in
-[docs/dev-workflow.md](docs/dev-workflow.md#workflow-improvement-plan); its steps are not yet complete.
-The draft [issue #4 task folder](issues/004-bid-replay-and-close-selection/README.md) provides
+[docs/dev-workflow.md](../../../docs/dev-workflow.md#workflow-improvement-plan); its steps are not yet complete.
+The draft [issue #4 task folder](../004-bid-replay-and-close-selection/review-tasks/README.md) provides
 focused review tasks; creating it does not select or authorize them.
 
 ## Preview tracer decision - 2026-12-03
@@ -16,7 +16,7 @@ focused review tasks; creating it does not select or authorize them.
 The owner chose to move on from the synthetic preview and defer durable known-good artifact
 preservation, a recovery or forward-fix rehearsal, scoped-permission verification and teardown
 verification. GitHub OIDC automation remains deferred. The deployed and repeat-publication evidence
-and limitations are in the [delivery proposal](docs/architecture/frontend-delivery-proposal.md).
+and limitations are in the [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md).
 Issue #5 is closed as not planned at the owner's request; its deferred criteria are not claimed complete. This decision does not
 authorize release, teardown, broader permissions or a change to the CI/CD direction for client
 deployments. The browser visual check remains unverified.
@@ -51,7 +51,7 @@ API or database yet. Frontend builds do not establish a usable or secure auction
 ## Architecture critique interview
 
 The user ended the interview and asked to record accepted decisions. See the
-[critique interview decisions](docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30),
+[critique interview decisions](../../../docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30),
 the updated first-release spec and architecture contracts. Questions Q131 onward were not answered. The architecture overview and decision record were
 reconciled for stale identity, replay, recovery and payment wording and broken references.
 The critique is not fully resolved: transaction and SSE protocols, financial details, deployment,
@@ -79,12 +79,12 @@ verification still need design and review; no AWS infrastructure was created. De
 operations remain user-operated by default under AGENTS.md.
 
 The owner confirmed that the first deployed preview tracer uses S3 and CloudFront from the outset;
-see the [hosting decision](docs/architecture/decisions.md#frontend-tracer-hosting---2026-11-30)
+see the [hosting decision](../../../docs/architecture/decisions.md#frontend-tracer-hosting---2026-11-30)
 and first-release spec version 0.4. The delivery design and dependency-aware issue breakdown still
 require review before implementation or provisioning.
 
 The owner selected AWS CDK for infrastructure as code; see the
-[decision](docs/architecture/decisions.md#infrastructure-as-code---2026-11-30) and first-release
+[decision](../../../docs/architecture/decisions.md#infrastructure-as-code---2026-11-30) and first-release
 spec version 0.5. The detailed delivery design remains open for review.
 
 Issue #3 delivery design is in progress. The owner agreed to TypeScript for CDK, confirmed a
@@ -93,7 +93,7 @@ the owner selected the CloudFront-provided hostname for that frontend and
 `api.dreadlocksbycrochet.ca` for the future API server, superseding the earlier proposed frontend
 hostname. Route 53 manages the existing domain; its hosted-zone account remains unknown. Evaluate
 `ca-central-1` and minimize cost. The
-[draft proposal](docs/architecture/frontend-delivery-proposal.md) described the remaining design
+[draft proposal](../../../docs/architecture/frontend-delivery-proposal.md) described the remaining design
 and review before implementation or provisioning.
 The draft includes a candidate `ca-central-1` boundary, an incomplete cost model, browser-route and
 permission concerns, and a dependency-aware breakdown. The frontend tracer no longer depends on
@@ -155,7 +155,7 @@ resources were created or verified; the publisher remains a draft.
 
 The 2026-12-02 local permission review inventories the synthesized stack and bootstrap roles and
 proposes separate bootstrap, infrastructure, CloudFormation, GitHub publisher and human publisher
-responsibilities in the [delivery proposal](docs/architecture/frontend-delivery-proposal.md#local-permission-and-bootstrap-review---2026-12-02).
+responsibilities in the [delivery proposal](../../../docs/architecture/frontend-delivery-proposal.md#local-permission-and-bootstrap-review---2026-12-02).
 It identifies wildcard-only CloudFront creation actions, role-creation escalation risks and the
 operator/OIDC trust mismatch. The concrete execution policy and boundary, existing bootstrap and
 environment protections remain unverified. Next resolve those findings and review the required
@@ -435,12 +435,12 @@ association was found at the time of these checks. The results do not prevent a 
 No AWS resources changed. Next complete the proposed operator policy and safe session review, then
 prepare the next deployed step for the user's decision.
 
-A [candidate transaction map](docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
-has been reviewed against the current contracts. The [review findings](docs/architecture/bid-transaction.md#review-findings---2026-11-30)
+A [candidate transaction map](../../../docs/architecture/bid-transaction.md#proposed-transaction-map-for-review)
+has been reviewed against the current contracts. The [review findings](../../../docs/architecture/bid-transaction.md#review-findings---2026-11-30)
 identify unresolved writer coverage, concrete lock-graph proof, replay authorization and worker
 progress. Next, develop and review the replay authorization and worker selection contracts, then
 review the concrete schema and lock graph before prototyping. Operator workload targets and
-concurrent test evidence remain open. The owner reaffirmed the [auction-row locking direction](docs/architecture/decisions.md#auction-row-locking-direction---2026-11-30);
+concurrent test evidence remain open. The owner reaffirmed the [auction-row locking direction](../../../docs/architecture/decisions.md#auction-row-locking-direction---2026-11-30);
 the detailed candidate protocol is not yet approved for implementation.
 
 The import operator candidate now combines inspection and exact named-change-set permissions,

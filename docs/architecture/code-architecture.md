@@ -168,6 +168,6 @@ database-backed ownership and authorization checks. Test the observable workflow
 interaction at meaningful interfaces, with browser verification where applicable. Introduce shared
 modules or further file splits when a concrete need emerges.
 
-The publication browser exercise remains deferred, and deployed verification is separate. This
-section describes the current view and general direction, not completed bidder authentication,
-registration or bidding integration.
+The owner reports the publication browser journey verified; its detailed exercise record remains
+to be captured. Deployed verification is separate. This section describes the current view and
+general direction, not completed bidder authentication, registration or bidding integration.

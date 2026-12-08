@@ -36,8 +36,8 @@ For a selected design, research the common practical approach enough to inform t
 Read [handoff.md](handoff.md) for the current objective and next action; update it when those change.
 The handoff is a navigation aid and does not replace the authoritative specifications or tracker.
 
-For multi-step work, use `issues/<issue-number>-<short-name>/` for a local task router and numbered
-task files, as described in [the development workflow](docs/dev-workflow.md#local-issue-task-folders).
+For story work, use `issues/story-<ID>-<short-name>/` for a local task router and focused
+task files, as described in [the development workflow](docs/dev-workflow.md#story-folders-and-review-evidence). Story IDs are distinct from GitHub issue numbers.
 Read the current task and its relevant supporting contracts just in time. A folder does not itself
 authorize its tasks; preserve the owner's scope and decisions. A self-contained issue need not have
 a folder. GitHub Issues remains the intended tracker.

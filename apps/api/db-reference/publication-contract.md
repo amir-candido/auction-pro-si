@@ -1,6 +1,6 @@
 # Publication database interface
 
-This describes the locally implemented interface, not release acceptance. The [product specification](../../../issues/drafts/create-and-publish-an-auction/01-publication-spec.md) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
+This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/evidence/create-and-publish-an-auction/working-record/01-publication-spec.md) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
 
 ## Operations and boundary
 

@@ -21,7 +21,7 @@ column grants and forced invoker RLS. The API asserts the verified provider, iss
 with transaction-local settings, then reads the registration and current account status in one
 statement. It discards a pooled connection on contamination or errors. This is an assertion by the
 trusted API: arbitrary SQL as the runtime role can assert another identity. See the
-[implementation evidence](../../issues/drafts/protected-registration-read/README.md#local-implementation-progress---2026-12-06)
+[implementation evidence](../../issues/shared/protected-registration-read/README.md#local-implementation-progress---2026-12-06)
 and [API instructions](../../apps/api/README.md).
 
 The local publication slice adds a staff membership table, a separate staff runtime role and a

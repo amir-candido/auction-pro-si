@@ -64,7 +64,7 @@ Before implementing affected slices:
 - The **owner and finance representative** should confirm receipt and discrepancy procedures, remaining refund semantics, the due-date cutoff, and who reconciles external transactions. Decide which payment methods, references and correction reasons the bidder sees, preserving their accepted access to their own payment history.
 - The **engineer and operator** must define payload comparison, ledger constraints, authorized resend access, actionable delivery-failure follow-up and recovery checks. Client-specific legal, tax, retention and invoice-number requirements need business advice; this design makes no compliance claim.
 
-These decisions block only the affected implementation or release behavior, not critique of the design. The [draft invoice](../../../issues/drafts/issue-and-view-winner-invoices/README.md) and [payment and deposit proposals](../../../issues/drafts/record-buyer-payments-deposits-and-refunds/README.md) remain unpublished.
+These decisions block only the affected implementation or release behavior, not critique of the design. The [draft invoice](../../../issues/shared/issue-and-view-winner-invoices/README.md) and [payment and deposit proposals](../../../issues/shared/record-buyer-payments-deposits-and-refunds/README.md) remain unpublished.
 
 ## Verification and review
 

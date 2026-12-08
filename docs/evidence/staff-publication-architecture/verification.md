@@ -2,7 +2,7 @@
 
 2026-12-07. Working-tree implementation; no commit or deployed release. Synthetic test data only.
 The owner accepted the architecture and implementation, including session, typed client and
-publication workflow. See the [task](../../../issues/drafts/staff-publication-architecture/README.md)
+publication workflow. See the [task](working-record/README.md)
 and [architecture](../../architecture/code-architecture.md#staff-application-architecture).
 
 Observed defects: the original screen could discard unsaved edits when selecting an auction, show an

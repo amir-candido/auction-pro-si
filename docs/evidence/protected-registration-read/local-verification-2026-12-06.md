@@ -1,7 +1,7 @@
 # Protected registration read - local verification
 
 Date: 2026-12-06. Scope: synthetic data on the disposable Docker PostgreSQL 16.14 instance,
-working tree only. The [implementation draft](../../../issues/drafts/protected-registration-read/README.md)
+working tree only. The [implementation draft](../../../issues/shared/protected-registration-read/README.md)
 records the accepted outcome and remaining deployed gates. This is not a release acceptance,
 a committed-fix verification, or evidence about real Cognito configuration.
 

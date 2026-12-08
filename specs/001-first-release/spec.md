@@ -14,30 +14,30 @@ Each client has a separate provider-operated installation and database. The prod
 
 ## Actors and journeys
 
-1. As a staff member, I want to manage staff accounts, so that authorized people can act for the business.
-2. As a staff member, I want to create a draft auction, set terms, buyer charges, deposit requirements, schedule and lots, so that bidders can understand the auction before participating.
-3. As a staff member, I want to assign each lot to a reusable seller record and order lots, so that a multi-seller auction can be prepared and settled.
-4. As a staff member, I want to generate staggered deadlines and adjust individual deadlines or shared-close groups before bidding opens, so that I can review the resulting schedule before publication.
-5. As a visitor, I want to browse published auctions, lot descriptions and photos, current bids, deadlines, terms and registration requirements, so that I can decide whether to participate. Drafts remain private.
-6. As a bidder, I want to sign in, read and explicitly accept versioned terms, submit registration and any required deposit proof, so that staff can review my eligibility. No proof is requested when no deposit is required.
-7. As a bidder, I want to see pending, approved or rejected status, missing requirements and my next action, so that I understand my readiness. Rejections provide a bidder-facing reason without private staff notes; I can correct and resubmit while registration is open.
-8. As authorized staff, I want to review registrations and proof, record decisions and set or raise a winning-lot limit, so that eligible bidders can participate with attributable decisions.
-9. As a bidder, I want to see my limit and current leading or won count, the current and next required bid, the deadline and my own history, so that I can make an informed bid.
-10. As a bidder, I want to confirm and submit a bid, see an understandable decision and safely recover an uncertain result, so that retries do not accidentally create another bid. Accepted bids are binding; ordinary bidder actions can raise but not reduce a proxy maximum or retract a bid.
-11. As a bidder, I want to see current leading status, outbid information and deadline extensions, so that I can respond before the effective close. Other bidders' names and contact details remain private.
-12. As a staff member, I want to configure an individual or shared soft-close rule and optional extension cap, so that the auction closes according to its rules.
-13. As a staff member, I want to postpone an open lot or shared group's deadline with a reason and visible audit, so that an ordinary schedule correction is transparent to bidders.
-14. As staff, I want to withdraw an open lot with a recorded reason and effect on winning counts, so that it is not automatically awarded and affected bidders are notified.
-15. As a bidder and staff member, I want due lots to reach a reliable sold or passed outcome, so that winners and later financial work reflect the auction result.
-16. As a staff member, I want to prepare and review one draft invoice per winning bidder after all auction lots have final outcomes or are withdrawn, so that I can issue an accurate invoice with premium, separately entered taxes and charges, due date, external payment and collection instructions.
-17. As a winner, I want to see my issued invoice, payments, balance and any credit or refund, so that I know what remains due. Issuance notifies me by email but does not collect payment.
-18. As a staff member, I want to record multiple external buyer payments, deposit applications or returns, corrections and refunds with attributable history, so that balances and credits reflect actual external actions.
-19. As a staff member, I want to see overdue invoices and deposits held for bidders without wins, so that I can follow up without automatically changing a sale or moving money.
-20. As a staff member, I want to prepare settlements for selected sold lots on fully paid buyer invoices, review commission and adjustments, finalize statements and record external seller payments, so that each seller can be paid and reconciled. A seller may have multiple settlements; a lot cannot occur in more than one finalized settlement.
-21. As a staff member, I want to see follow-up when a buyer payment change affects a finalized settlement, so that history is explainable and money is not silently moved.
-22. As authorized staff, I want operational queues, status, relevant audit history, notification failures and restricted financial exports, so that I can act and reconcile work for the business.
-23. As staff, I want operational information and opaque references, so that I can investigate auction problems.
-24. As an operator, I want isolated installation resources, observable workers and a tested recovery process, so that failures can be detected and handled without undermining auction outcomes.
+1. **STORY-001.** As a staff member, I want to manage staff accounts, so that authorized people can act for the business.
+2. **STORY-002.** As a staff member, I want to create a draft auction, set terms, buyer charges, deposit requirements, schedule and lots, so that bidders can understand the auction before participating.
+3. **STORY-003.** As a staff member, I want to assign each lot to a reusable seller record and order lots, so that a multi-seller auction can be prepared and settled.
+4. **STORY-004.** As a staff member, I want to generate staggered deadlines and adjust individual deadlines or shared-close groups before bidding opens, so that I can review the resulting schedule before publication.
+5. **STORY-005.** As a visitor, I want to browse published auctions, lot descriptions and photos, current bids, deadlines, terms and registration requirements, so that I can decide whether to participate. Drafts remain private.
+6. **STORY-006.** As a bidder, I want to sign in, read and explicitly accept versioned terms, submit registration and any required deposit proof, so that staff can review my eligibility. No proof is requested when no deposit is required.
+7. **STORY-007.** As a bidder, I want to see pending, approved or rejected status, missing requirements and my next action, so that I understand my readiness. Rejections provide a bidder-facing reason without private staff notes; I can correct and resubmit while registration is open.
+8. **STORY-008.** As authorized staff, I want to review registrations and proof, record decisions and set or raise a winning-lot limit, so that eligible bidders can participate with attributable decisions.
+9. **STORY-009.** As a bidder, I want to see my limit and current leading or won count, the current and next required bid, the deadline and my own history, so that I can make an informed bid.
+10. **STORY-010.** As a bidder, I want to confirm and submit a bid, see an understandable decision and safely recover an uncertain result, so that retries do not accidentally create another bid. Accepted bids are binding; ordinary bidder actions can raise but not reduce a proxy maximum or retract a bid.
+11. **STORY-011.** As a bidder, I want to see current leading status, outbid information and deadline extensions, so that I can respond before the effective close. Other bidders' names and contact details remain private.
+12. **STORY-012.** As a staff member, I want to configure an individual or shared soft-close rule and optional extension cap, so that the auction closes according to its rules.
+13. **STORY-013.** As a staff member, I want to postpone an open lot or shared group's deadline with a reason and visible audit, so that an ordinary schedule correction is transparent to bidders.
+14. **STORY-014.** As staff, I want to withdraw an open lot with a recorded reason and effect on winning counts, so that it is not automatically awarded and affected bidders are notified.
+15. **STORY-015.** As a bidder and staff member, I want due lots to reach a reliable sold or passed outcome, so that winners and later financial work reflect the auction result.
+16. **STORY-016.** As a staff member, I want to prepare and review one draft invoice per winning bidder after all auction lots have final outcomes or are withdrawn, so that I can issue an accurate invoice with premium, separately entered taxes and charges, due date, external payment and collection instructions.
+17. **STORY-017.** As a winner, I want to see my issued invoice, payments, balance and any credit or refund, so that I know what remains due. Issuance notifies me by email but does not collect payment.
+18. **STORY-018.** As a staff member, I want to record multiple external buyer payments, deposit applications or returns, corrections and refunds with attributable history, so that balances and credits reflect actual external actions.
+19. **STORY-019.** As a staff member, I want to see overdue invoices and deposits held for bidders without wins, so that I can follow up without automatically changing a sale or moving money.
+20. **STORY-020.** As a staff member, I want to prepare settlements for selected sold lots on fully paid buyer invoices, review commission and adjustments, finalize statements and record external seller payments, so that each seller can be paid and reconciled. A seller may have multiple settlements; a lot cannot occur in more than one finalized settlement.
+21. **STORY-021.** As a staff member, I want to see follow-up when a buyer payment change affects a finalized settlement, so that history is explainable and money is not silently moved.
+22. **STORY-022.** As authorized staff, I want operational queues, status, relevant audit history, notification failures and restricted financial exports, so that I can act and reconcile work for the business.
+23. **STORY-023.** As staff, I want operational information and opaque references, so that I can investigate auction problems.
+24. **STORY-024.** As an operator, I want isolated installation resources, observable workers and a tested recovery process, so that failures can be detected and handled without undermining auction outcomes.
 
 ## Product rules and acceptance outcomes
 

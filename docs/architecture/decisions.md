@@ -20,7 +20,7 @@ actions remain attributable.
 
 ## First-release database design - 2026-12-06
 
-The owner approved the [first-release database design v0.6](../../issues/drafts/database-schema-design/01-first-release-logical-design.md)
+The owner approved the [first-release database design v0.6](../evidence/database-schema-design/design/01-first-release-logical-design.md)
 as the direction for incremental implementation. Its physical reviews and verification gates
 remain applicable. The proof cutoff edge, the SSE freshness alternative, sale-fact ratification
 and the other decisions identified in the proposal remain open. This approval is not evidence of
