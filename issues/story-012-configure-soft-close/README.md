@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Schedule review](../../docs/Architecture.md#staggered-schedules-and-soft-close), [transaction review](../../docs/Architecture.md#transaction-schema-locks-and-privileges). These are starting points; read the applicable product and architecture
+[Schedule review](../../docs/architecture/scheduling.md#staggered-schedules-and-soft-close), [transaction review](../../docs/architecture/database.md#transaction-schema-locks-and-privileges). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

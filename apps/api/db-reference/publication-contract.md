@@ -1,6 +1,6 @@
 # Publication database interface
 
-This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/Architecture.md#auction-publication) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
+This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/architecture/frontend-and-api.md#auction-publication) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
 
 ## Operations and boundary
 
@@ -12,7 +12,7 @@ This describes the locally implemented interface, not release acceptance. The [p
 | Staff read | `SELECT` on auction | `staff_runtime`; application also checks current staff mapping. |
 | Public reads | Column-limited `SELECT` on auction | `public_read`; RLS exposes published rows only; API projects public fields. |
 
-The API verifies Cognito identity and sets provider, pool and subject transaction-locally. Functions resolve and lock an active staff account; database policies enforce current account and staff membership. Security-definer functions use a fixed search path, are owned by the non-login owner, and execute under forced RLS. Runtime roles do not own protected tables. See [database and RLS](../../../docs/Architecture.md#database-and-authorization-contract), [identity transaction](../src/db/identity-transaction.ts), [role provisioning](../role-provisioning.sql) and [startup checks](../src/db/runtime-checks.ts). The generated schema displays object grants and policies, not cluster role membership or effective privilege closure; consult provisioning and tests for those.
+The API verifies Cognito identity and sets provider, pool and subject transaction-locally. Functions resolve and lock an active staff account; database policies enforce current account and staff membership. Security-definer functions use a fixed search path, are owned by the non-login owner, and execute under forced RLS. Runtime roles do not own protected tables. See [database and RLS](../../../docs/architecture/database.md#database-and-authorization-contract), [identity transaction](../src/db/identity-transaction.ts), [role provisioning](../role-provisioning.sql) and [startup checks](../src/db/runtime-checks.ts). The generated schema displays object grants and policies, not cluster role membership or effective privilege closure; consult provisioning and tests for those.
 
 ## Lifecycle rules
 

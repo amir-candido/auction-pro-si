@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Identity](../../docs/Architecture.md#identity-boundary-and-protected-registration-read), [proof security](../../docs/Architecture.md#private-deposit-proof), [notifications](../../docs/Architecture.md#email-and-notification-delivery). These are starting points; read the applicable product and architecture
+[Identity](../../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read), [proof security](../../docs/architecture/identity-and-proof.md#private-deposit-proof), [notifications](../../docs/architecture/notifications.md#email-and-notification-delivery). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

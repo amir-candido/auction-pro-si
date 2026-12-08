@@ -4,7 +4,7 @@
 
 **Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. The owner accepted the additional critique interview decisions in version 0.3, the frontend tracer hosting decision in version 0.4 and AWS CDK as the infrastructure-as-code tool in version 0.5 on 2026-11-30. On 2026-12-02 the owner removed the cost-review requirement in version 0.6. On 2026-12-06 the owner confirmed the registration identity rule in version 0.7. On 2026-12-07 the owner selected staff and bidder accounts with all staff privileges available to active staff. Implementation, deployment and release acceptance require separate evidence. The proposed product testing seams and issue breakdown remain subject to review.
 
-**Sources:** [vision](../../docs/Product_Vision.md), [recorded decisions](../../docs/Architecture.md#product-and-architecture-decisions) and [architecture](../../docs/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them.
+**Sources:** [vision](../../docs/Product_Vision.md), [recorded decisions](../../docs/architecture/decisions.md#product-and-architecture-decisions) and [architecture](../../docs/Architecture.md). The detailed decisions and contracts remain authoritative; this document synthesizes them.
 
 ## Problem and outcome
 
@@ -45,7 +45,7 @@ Each client has a separate provider-operated installation and database. The prod
 
 - Active staff can create, edit and publish auctions and can edit auction details after creation, including after publication. Auction terms, buyer premium, deposit requirement and time zone are editable. Changes are attributed and audited. Lots may be added after publication but before bidding starts. Ordinary lot changes after bidding opens cannot change opening bids or increments.
 - Before bidding starts, a published start can be postponed or an auction cancelled with reason and audit; communicate the change and notify registered bidders of cancellation. Earlier starts and cancellation after bidding opens are not ordinary edits.
-- Each bidder has one stable registration per auction. Resubmission keeps the same registration ID and preserves each resubmission and prior decision against that registration. [Registration identity decision](../../docs/Architecture.md#registration-identity---2026-12-06)
+- Each bidder has one stable registration per auction. Resubmission keeps the same registration ID and preserves each resubmission and prior decision against that registration. [Registration identity decision](../../docs/architecture/decisions.md#registration-identity---2026-12-06)
 - Registration may continue during bidding. A configured deadline applies to new submissions and resubmissions; absent one, registration closes when the last open lot reaches its effective deadline. Staff may review timely submissions afterward; approval never reopens a closed lot. Staff may extend the deadline with attribution and visible notice.
 - Staff can approve or reject registrations and set limits; changes require a reason and audit. An ordinary reduction cannot go below current leading plus won counts. Deposit proof is manually reviewed and remains distinct from a later financial payment or refund.
 - Active staff have all staff privileges, including staff account administration and financial actions. Bidders can access only their own permitted records.
@@ -70,7 +70,7 @@ Each client has a separate provider-operated installation and database. The prod
   arithmetic, cent precision and nearest-cent rounding with half cents away from zero. Calculate and
   round buyer premium and seller commission per sold lot. Retain the inputs and line amounts needed
   to reproduce issued and finalized documents. See the
-  [interview decisions](../../docs/Architecture.md#architecture-critique-interview-decisions---2026-11-30)
+  [interview decisions](../../docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30)
   for the accepted proxy bidding, replay, recovery, live-update and financial details.
 
 - The auction business collects payments externally. Set the auction-level buyer premium before publication and disclose it and the business's descriptions of taxes and charges. Staff enter applicable tax and other charges separately; the application does not determine tax law or rates. An issued invoice shows the due date, payment instructions and collection instructions or link. Email failure does not undo issuance.

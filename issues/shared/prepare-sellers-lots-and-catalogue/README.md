@@ -9,6 +9,6 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 ## Refined proposal: Prepare catalogue
 
-Blocked by: [Draft and publish an auction](../../../docs/Architecture.md#auction-publication). Staff prepare sellers, ordered lots and photos;
+Blocked by: [Draft and publish an auction](../../../docs/architecture/frontend-and-api.md#auction-publication). Staff prepare sellers, ordered lots and photos;
    visitors browse published lots. Accept when drafts stay private and permitted corrections are
    visible and audited. Seam: API authorization and catalogue journey tests.

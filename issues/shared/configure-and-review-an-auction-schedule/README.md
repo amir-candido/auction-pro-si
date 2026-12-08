@@ -9,7 +9,7 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 ## Refined proposal: Configure and review schedules
 
-Blocked by: [Prepare catalogue](../prepare-sellers-lots-and-catalogue/README.md), accepted applicable design from [Schedule contract](../../../docs/Architecture.md#staggered-schedules-and-soft-close) and [Transaction schema and lock graph](../../../docs/Architecture.md#transaction-schema-locks-and-privileges).
+Blocked by: [Prepare catalogue](../prepare-sellers-lots-and-catalogue/README.md), accepted applicable design from [Schedule contract](../../../docs/architecture/scheduling.md#staggered-schedules-and-soft-close) and [Transaction schema and lock graph](../../../docs/architecture/database.md#transaction-schema-locks-and-privileges).
    Staff configure valid staggered lots, groups and soft-close settings before bidding. Accept when
    the published schedule is reviewable and prohibited changes fail. Seam: API and database tests
    for representative schedules and lifecycle boundaries.

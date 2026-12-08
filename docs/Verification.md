@@ -119,8 +119,8 @@ The optional shared SQL predicate was considered and left out: the current lifec
 
 2026-12-07. Working-tree implementation; no commit or deployed release. Synthetic test data only.
 The owner accepted the architecture and implementation, including session, typed client and
-publication workflow. See the [task](Architecture.md#auction-publication)
-and [architecture](Architecture.md#staff-application-architecture).
+publication workflow. See the [task](architecture/frontend-and-api.md#auction-publication)
+and [architecture](architecture/frontend-and-api.md#staff-application-architecture).
 
 Observed defects: the original screen could discard unsaved edits when selecting an auction, show an
 empty list while loading or after failure, and report a completed create as failed when its refresh
@@ -237,7 +237,7 @@ and archive SHA-256 `7f7086403cc53a51c8310b2b5ed1d6b16ac1e6286f40bee4b4f278fa2cc
 The HTTPS root and nested route returned the expected entry digest, HTTP redirected to HTTPS,
 and a missing asset and anonymous direct S3 request each returned 403. The distribution and
 bucket were retained. These are point-in-time synthetic checks, not release acceptance or a
-complete security review. The [architecture](Architecture.md#bidder-frontend-delivery) records the accepted delivery direction.
+complete security review. The [architecture](architecture/frontend-and-api.md#bidder-frontend-delivery) records the accepted delivery direction.
 
 The owner deferred preview artifact preservation, recovery or forward-fix rehearsal, scoped
 permission and teardown verification, and the browser visual check. Revisit them only when the

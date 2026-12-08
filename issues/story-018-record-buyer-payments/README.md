@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Invoicing and payment](../../docs/Architecture.md#invoicing-and-external-payment-records). These are starting points; read the applicable product and architecture
+[Invoicing and payment](../../docs/architecture/finance.md#invoicing-and-external-payment-records). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

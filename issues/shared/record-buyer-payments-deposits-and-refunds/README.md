@@ -12,7 +12,7 @@ without wins. The reviewed financial workflow must define the exact boundaries.
 
 ## Refined proposal: Record invoice-related buyer payments
 
-Blocked by: reviewed [invoice and payment workflow](../../../docs/Architecture.md#invoicing-and-external-payment-records)
+Blocked by: reviewed [invoice and payment workflow](../../../docs/architecture/finance.md#invoicing-and-external-payment-records)
 and applicable [invoice behavior](../issue-and-view-winner-invoices/README.md). Finance records
 external actions and sees balances, credits and follow-up. Accept when histories retain corrections
 and overpayments and money is not moved automatically. Seam: financial history, access and
@@ -20,7 +20,7 @@ overpayment tests.
 
 ## Refined proposal: Track deposits held without wins
 
-Blocked by: the applicable reviewed [invoice and payment workflow](../../../docs/Architecture.md#invoicing-and-external-payment-records)
+Blocked by: the applicable reviewed [invoice and payment workflow](../../../docs/architecture/finance.md#invoicing-and-external-payment-records)
 and availability of the registration and auction outcome information the workflow needs. Finance
 can identify deposits held for bidders without wins and record applicable external actions. Accept
 when the history is attributable and no deposit is automatically applied or returned. Seam:

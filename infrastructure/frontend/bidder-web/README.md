@@ -31,7 +31,7 @@ The OAC app uses CDK's bootstrapless synthesizer and supports no assets; this re
 bootstrap-version parameter but does not set up or authorize its CloudFormation execution role.
 The preview app still uses the normal CDK bootstrap.
 Review bootstrap and execution permissions, artifact delivery and the deployment gate in the
-[delivery contract](../../../docs/Architecture.md#bidder-frontend-delivery) before any AWS operation.
+[delivery contract](../../../docs/architecture/frontend-and-api.md#bidder-frontend-delivery) before any AWS operation.
 
 The `FrontendStack` class also has local `baseline`, `import` and `ready` synthesis modes for
 reviewing staged distribution import and subsequent access setup. They use a bootstrapless

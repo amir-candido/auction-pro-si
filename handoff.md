@@ -2,10 +2,12 @@
 
 ## Current objective and authorization
 
-The owner requested consolidation of the existing evidence folders into
-[Architecture.md](docs/Architecture.md), organized by component. The folders were
-reviewed and removed; detailed verification records are consolidated in [Verification.md](docs/Verification.md)
-and the approved [database design](docs/Architecture.md#auctionpro-first-release-database-design) is now in that document. Candidate designs, local results and deployed gates retain their status.
+The owner requested an architecture split. [Architecture.md](docs/Architecture.md) is now the
+overview and navigation map, with detailed contracts in `docs/architecture/`. The earlier evidence
+consolidation remains in place: [Verification.md](docs/Verification.md) holds detailed verification
+records, and the approved [database design](docs/architecture/database.md#auctionpro-first-release-database-design)
+retains its review status. Candidate designs, local results and deployed gates retain their status.
+The next action is to select the next capability; no new implementation is authorized.
 
 The owner accepted story-oriented organization on 2026-12-08. [Story routers](issues/README.md)
 link product outcomes to implementation context and reviewed evidence; reconcile the selected
@@ -19,19 +21,19 @@ remain separate.
 
 The owner accepted and requested the staff publication architecture proposal. Session and
 publication-client extraction and editing workflow improvements are implemented in the working
-tree; [task and coverage limits](docs/Architecture.md#auction-publication) and
+tree; [task and coverage limits](docs/architecture/frontend-and-api.md#auction-publication) and
 [verification](docs/Verification.md#staff-publication-architecture) record the result.
 The owner reports that the publication browser journey was verified; detailed exercise evidence
 remains to be recorded.
 
 The owner accepted the publication HTTP contract direction and authorized implementation. The
 explicit projections, shared wire types, full-replacement validation, client update and HTTP
-contract are locally verified in the working tree; see the [task](docs/Architecture.md#auction-publication)
+contract are locally verified in the working tree; see the [task](docs/architecture/frontend-and-api.md#auction-publication)
 and [evidence](docs/Verification.md#publication-api-contract). Coordinate any independently deployed consumers before rollout; deployed verification remains separate.
 
-The owner accepted the publication database maintainability proposal. Its contract, generated schema reference, drift check and targeted tests are locally verified; the [local task](docs/Architecture.md#auction-publication) and [verification record](docs/Verification.md#publication-database-maintainability) record details and limits. Select the next capability; deployed verification remains separate.
+The owner accepted the publication database maintainability proposal. Its contract, generated schema reference, drift check and targeted tests are locally verified; the [local task](docs/architecture/frontend-and-api.md#auction-publication) and [verification record](docs/Verification.md#publication-database-maintainability) record details and limits. Select the next capability; deployed verification remains separate.
 
-The owner approved the [API code architecture direction](docs/Architecture.md#code-architecture)
+The owner approved the [API code architecture direction](docs/architecture/frontend-and-api.md#code-architecture)
 and the focused API refactor. Shared authentication and protected transactions, publication queries,
 and startup checks are organized accordingly.
 
@@ -45,33 +47,33 @@ On 2026-12-07 the owner selected two account types: active staff have all staff 
 The owner accepted the draft-and-publish plan and authorized implementation on 2026-12-07. The
 first slice is the staff and public publication journey; lots and scheduling remain separate.
 The owner reaffirmed local implementation authorization and the single staff role. The
-[implementation investigation](docs/Architecture.md#auction-publication)
+[implementation investigation](docs/architecture/frontend-and-api.md#auction-publication)
 records the implemented staff and public boundaries. API and database checks pass with synthetic
 data. The [local verification record](docs/Verification.md#auction-publication)
 records the earlier unavailable browser-control host. The owner subsequently reported the browser
 journey verified; details of that exercise remain to be recorded. Deployed Cognito, proxy and audit
 acceptance remain separate.
-The [implementation review](docs/Architecture.md#auction-publication)
+The [implementation review](docs/architecture/frontend-and-api.md#auction-publication)
 records the owner's selection of transactional PostgreSQL audit for the local slice. The owner previously selected refinement of draft and publish an auction as the next capability. In the current
 interview, the owner agreed that an auction may be published without lots, that publication requires
 a title, future bidding start, named time zone, terms, CAD, buyer premium and an explicit deposit
 requirement, and that the first usable slice should include staff and public screens. The owner
 confirmed this direction and requested the existing Cloudscape installation for the staff screen.
-The [local publication spec](docs/Architecture.md#auction-publication) and
-[issue breakdown](docs/Architecture.md#auction-publication) are accepted as the implementation direction.
+The [local publication spec](docs/architecture/frontend-and-api.md#auction-publication) and
+[issue breakdown](docs/architecture/frontend-and-api.md#auction-publication) are accepted as the implementation direction.
 Tracker publication has not been requested.
 The project is restarting its Express API and database while retaining the bidder and staff web
 previews. A protected registration read is implemented and locally tested. The owner approved the first-release database
 proposal and identified implementation as the next phase. Use synthetic data and retain the
 safeguards and scope in [AGENTS.md](AGENTS.md).
 
-## Architecture consolidation
+## Earlier architecture consolidation
 
-The owner requested a single architecture document. The database authorization, auction rules,
+Before the later split, the owner requested a single architecture document. The database authorization, auction rules,
 bid transaction, closing and live-update contracts have been moved into
 [Architecture.md](docs/Architecture.md), preserving proposed and unresolved status.
 Frontend delivery, code architecture and the decision record were reconciled and their source
-files removed. The approved database design is now in Architecture.md; its source may be deleted.
+files removed. The approved database design was consolidated there and is now in the database document.
 The component summaries and reading map have been reviewed for overlap; duplicated protected-read
 and freshness details now link to their contracts. A subsequent review corrected a malformed
 PostgreSQL type reference. Approval and verification boundaries remain in place; the proof cutoff,
@@ -80,7 +82,7 @@ SSE alternative, sale facts and detailed transaction protocol remain open for th
 ## Current work
 
 The owner selected a whole-database logical design with incrementally reviewed physical slices
-and business logic in PostgreSQL. The owner approved the [first-release design v0.6](docs/Architecture.md#auctionpro-first-release-database-design)
+and business logic in PostgreSQL. The owner approved the [first-release design v0.6](docs/architecture/database.md#auctionpro-first-release-database-design)
 on 2026-12-06, including its staged reviews and open decisions. The first slice uses shared accounts, invoker RLS,
 explicit grants and two lookup indexes. Invoice issue retains the auction lock pending proof
 that the complete sale set cannot change. The owner still needs to confirm the proof finalize
@@ -88,7 +90,7 @@ cutoff rule and decide whether to replace the accepted SSE freshness evidence wi
 invalidation and snapshot recovery. Ratify the sale contract before finalizing the closing and
 finance interfaces.
 
-The owner authorized local implementation of the [protected registration read](docs/Architecture.md#first-physical-slice--protected-registration-read)
+The owner authorized local implementation of the [protected registration read](docs/architecture/database.md#first-physical-slice--protected-registration-read)
 and selected an API layout organized by product capabilities, including bidding and closing as
 those capabilities are implemented. A disposable PostgreSQL 16 container is configured in
 `compose.yaml`; see [local PostgreSQL](docs/local-postgres.md). The server is healthy locally.
@@ -98,7 +100,7 @@ records the working-tree results and deployment gates. The deployment PostgreSQL
 actual provisioning, Cognito, proxy and logout verification remain outstanding. The next action
 is to select the next task. Deployed verification
 is user-operated and separately authorized. The owner confirmed
-[one stable registration per bidder and auction](docs/Architecture.md#registration-identity---2026-12-06),
+[one stable registration per bidder and auction](docs/architecture/decisions.md#registration-identity---2026-12-06),
 with each resubmission and prior decision retained against it. Publication and deployed
 verification remain separate decisions.
 
@@ -109,11 +111,11 @@ and identity direction, while effective-privilege and connection-cleanup safegua
 revised draft remains unpublished. The approved database proposal supplies the direction for
 the locally tested first implementation slice.
 
-The owner approved the [issue #20 manual SES follow-up design direction](docs/Architecture.md#manual-ses-failure-follow-up) after critique. The live issue was read and its [acceptance criteria mapped](docs/Architecture.md#manual-ses-failure-follow-up); it remains open. The owner deferred the limited mailbox experiment and associated deployed verification; do not resume automatically. Synthetic verification, staff and correlation paths, owner-selected operating controls and separately authorized user-operated AWS checks remain outstanding. The owner may select the next work. No implementation or deployed verification is authorized.
+The owner approved the [issue #20 manual SES follow-up design direction](docs/architecture/notifications.md#manual-ses-failure-follow-up) after critique. The live issue was read and its [acceptance criteria mapped](docs/architecture/notifications.md#manual-ses-failure-follow-up); it remains open. The owner deferred the limited mailbox experiment and associated deployed verification; do not resume automatically. Synthetic verification, staff and correlation paths, owner-selected operating controls and separately authorized user-operated AWS checks remain outstanding. The owner may select the next work. No implementation or deployed verification is authorized.
 
-The owner accepted the [issue #19 recovery and first-client acceptance proposal](docs/Architecture.md#recovery-and-first-client-acceptance) on 5 December 2026 after independent critique, with its open decisions and verification gates. The live issue was reconciled and closed as a design review with capability-specific exercises proposed and [follow-ups recorded](https://github.com/amir-candido/auction-pro-si/issues/19#issuecomment-7447082017). Acceptance is not implementation, release evidence or a client commitment. The owner may select the next work; backend implementation requires separate direction.
+The owner accepted the [issue #19 recovery and first-client acceptance proposal](docs/architecture/deployment-and-operations.md#recovery-and-first-client-acceptance) on 5 December 2026 after independent critique, with its open decisions and verification gates. The live issue was reconciled and closed as a design review with capability-specific exercises proposed and [follow-ups recorded](https://github.com/amir-candido/auction-pro-si/issues/19#issuecomment-7447082017). Acceptance is not implementation, release evidence or a client commitment. The owner may select the next work; backend implementation requires separate direction.
 
-The owner accepted the [issue #16 invoicing and payments proposal](docs/Architecture.md#invoicing-and-external-payment-records) and the [issue #17 settlement proposal](docs/Architecture.md#seller-settlement) after critique. Sale-fact immutability and a verified lock graph including allocation foreign keys remain open for #17; other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
+The owner accepted the [issue #16 invoicing and payments proposal](docs/architecture/finance.md#invoicing-and-external-payment-records) and the [issue #17 settlement proposal](docs/architecture/finance.md#seller-settlement) after critique. Sale-fact immutability and a verified lock graph including allocation foreign keys remain open for #17; other listed decisions and verification remain. Acceptance does not authorize backend implementation or change tracker status.
 
 The owner selected the original 25-item first-release issue proposal for local drafting. The
 [review-to-implementation map](issues/review-implementation-map.md) connects reviews and later work.
@@ -143,14 +145,14 @@ priority: schedule (#8), transaction protocol (#9), identity (#10), staff access
 (#12), proof (#13), notifications (#14), invoice/payment (#16),
 settlement (#17) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
-selected schedule review #8; its [architecture section](docs/Architecture.md#staggered-schedules-and-soft-close) records accepted
+selected schedule review #8; its [architecture section](docs/architecture/scheduling.md#staggered-schedules-and-soft-close) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
-review and #9 records its inputs. The owner accepted [transaction review #9](docs/Architecture.md#transaction-schema-locks-and-privileges) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/Architecture.md#transaction-schema-locks-and-privileges). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
+review and #9 records its inputs. The owner accepted [transaction review #9](docs/architecture/database.md#transaction-schema-locks-and-privileges) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/architecture/database.md#transaction-schema-locks-and-privileges). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
 reading their own registration, and accepted the API identity trust boundary and related
-[first-slice decisions](docs/Architecture.md#identity-boundary-and-protected-registration-read).
+[first-slice decisions](docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read).
 The role, policy and privilege proposal received independent engineering critique, and the owner
 accepted its direction and a shared 404 for inactive/unmapped identities and inaccessible
-registrations; the [identity section](docs/Architecture.md#identity-boundary-and-protected-registration-read)
+registrations; the [identity section](docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read)
 records the resulting direction.
 Database suspension takes effect for reads whose snapshots follow its commit. The owner agreed that
 new requests using affected tokens must be denied within five minutes after Cognito confirms logout
@@ -158,9 +160,9 @@ or individual token revocation. The accepted practical default is a five-minute 
 local validation and refresh-token revocation on logout; verify the bound during implementation,
 including browser-session handling if managed login is used. A bounded local implementation issue is
 drafted. Issue #10 is closed as a completed design review with implementation and verification
-follow-ups recorded. The [initial staff access matrix](docs/Architecture.md#identity-boundary-and-protected-registration-read)
+follow-ups recorded. The [initial staff access matrix](docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read)
 records the completed initial review; #11 is closed with capability-specific follow-ups. Next is
-freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/Architecture.md#bidding-freshness) and the [unpublished implementation follow-up](issues/shared/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. The proof-security review #13 is recorded below.
+freshness review #12. The owner accepted the practical timing direction and completion with blockers; [review evidence](docs/architecture/live-updates.md#bidding-freshness) and the [unpublished implementation follow-up](issues/shared/show-authoritative-bidding-state-and-freshness/01-freshness-implementation.md) record the details. GitHub #12 is closed as a completed design review. The PostgreSQL notification candidate, actual timing, security, load and access behavior still require review and verification; backend implementation remains unauthorized. The proof-security review #13 is recorded below.
 
 The owner requested a clearer outcome-oriented backlog. GitHub uses `type:design`,
 `type:implementation`, and the existing `bug` label; published design reviews now identify the
@@ -196,22 +198,22 @@ The tracker reconciliation checked repository identity and the available issue r
 time. The local task folders route to published issues where available; drafts remain unpublished.
 
 The owner selected the bid replay authorization review as a workflow trial. Its
-[architectural findings](docs/Architecture.md#bid-decision-replay) are recorded; no implementation is authorized. The owner accepted the two replay access
-decisions in the [decision record](docs/Architecture.md#bid-replay-access---2026-12-03).
+[architectural findings](docs/architecture/bidding-and-closing.md#bid-decision-replay) are recorded; no implementation is authorized. The owner accepted the two replay access
+decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
 The owner selected closing-worker review;
-its [proposed contract](docs/Architecture.md#closing-worker-selection-and-retry)
-and [combined review](docs/Architecture.md#review-and-verification-still-needed)
+its [proposed contract](docs/architecture/bidding-and-closing.md#closing-worker-selection-and-retry)
+and [combined review](docs/architecture/bidding-and-closing.md#review-and-verification-still-needed)
 are recorded as proposals. The concrete schema, interface and lock-graph review is issue #9 and
 coordinates with schedule review #8; no backend implementation is authorized. Issue #4
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification
 remain outstanding.
 
-The owner accepted the simplified [proof-security design](docs/Architecture.md#private-deposit-proof) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub #13 is closed as a completed design review with follow-ups recorded. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/Architecture.md#email-and-notification-delivery) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub #14 is closed as a completed design review; [#20](https://github.com/amir-candido/auction-pro-si/issues/20) tracks manual SES failure follow-up and [#21](https://github.com/amir-candido/auction-pro-si/issues/21) tracks the first approval-email and outbox slice. No backend implementation is authorized.
+The owner accepted the simplified [proof-security design](docs/architecture/identity-and-proof.md#private-deposit-proof) and practical defaults. Actual scale, client-specific retention and residency, and the fit of database audit against the accepted tamper-resistant audit requirement remain verification/design follow-ups. GitHub #13 is closed as a completed design review with follow-ups recorded. No backend implementation is authorized. The owner selected notifications review #14. Its [delivery proposal](docs/architecture/notifications.md#email-and-notification-delivery) was approved by the owner on 4 December 2026 after independent critique; the approval-slice decisions and verification remain open. GitHub #14 is closed as a completed design review; [#20](https://github.com/amir-candido/auction-pro-si/issues/20) tracks manual SES failure follow-up and [#21](https://github.com/amir-candido/auction-pro-si/issues/21) tracks the first approval-email and outbox slice. No backend implementation is authorized.
 
 ## Standing direction
 
 - The owner chooses whether to resume the architecture critique interview; do not resume it
-  automatically. Accepted decisions are in the [decision record](docs/Architecture.md#product-and-architecture-decisions).
+  automatically. Accepted decisions are in the [decision record](docs/architecture/decisions.md#product-and-architecture-decisions).
 - The owner deferred preview artifact preservation, recovery or forward-fix rehearsal, scoped
   permission and teardown verification, and the browser visual check; revisit only when the owner
   raises them. The [preview record](docs/Verification.md#synthetic-preview-tracer) retains the

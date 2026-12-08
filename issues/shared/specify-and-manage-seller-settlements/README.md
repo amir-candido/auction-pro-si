@@ -13,7 +13,7 @@ Published design/discovery issue: [#17](https://github.com/amir-candido/auction-
 
 The owner chose this as a separate review issue, coordinated with the invoice/payment review; none must be finished before the others can begin.
 
-Blocked by: none to begin; coordinate with [Invoice and payment workflow review](../../../docs/Architecture.md#invoicing-and-external-payment-records) and [Staff access and audit matrix](../../../docs/Architecture.md#identity-boundary-and-protected-registration-read).
+Blocked by: none to begin; coordinate with [Invoice and payment workflow review](../../../docs/architecture/finance.md#invoicing-and-external-payment-records) and [Staff access and audit matrix](../../../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read).
     Resolve eligibility, commission, adjustments, payment recording and reconciliation. Accept when
     open decisions and proposed calculation, duplicate-inclusion and access seams are recorded.
     Seam: worked examples and review of settlement statements.

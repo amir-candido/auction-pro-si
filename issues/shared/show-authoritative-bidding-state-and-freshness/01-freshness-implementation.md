@@ -1,7 +1,7 @@
 # Draft: authoritative bidding view and SSE freshness
 
 **Status:** Unpublished local follow-up. This is not authorization to implement. The
-[review](../../../docs/Architecture.md#bidding-freshness) describes a proposed
+[review](../../../docs/architecture/live-updates.md#bidding-freshness) describes a proposed
 PostgreSQL notification approach; its safety and operating assumptions remain unverified.
 
 ## Outcome

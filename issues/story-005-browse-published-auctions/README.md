@@ -7,12 +7,12 @@ This folder does not authorize implementation. [First-release story](../../specs
 
 ## Existing implementation context
 
-[Publication](../../docs/Architecture.md#auction-publication), [catalogue](../shared/prepare-sellers-lots-and-catalogue/README.md). These records may cover other stories or contain historical status;
+[Publication](../../docs/architecture/frontend-and-api.md#auction-publication), [catalogue](../shared/prepare-sellers-lots-and-catalogue/README.md). These records may cover other stories or contain historical status;
 check their acceptance criteria, current evidence and applicable decisions before relying on them.
 
 ## Reviewed inputs
 
-[Publication spec](../../docs/Architecture.md#auction-publication), [freshness review](../../docs/Architecture.md#bidding-freshness). These are starting points; read the applicable product and architecture
+[Publication spec](../../docs/architecture/frontend-and-api.md#auction-publication), [freshness review](../../docs/architecture/live-updates.md#bidding-freshness). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

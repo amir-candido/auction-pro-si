@@ -7,12 +7,12 @@ This folder does not authorize implementation. [First-release story](../../specs
 
 ## Existing implementation context
 
-[Publication](../../docs/Architecture.md#auction-publication), [catalogue](../shared/prepare-sellers-lots-and-catalogue/README.md), [schedules](../shared/configure-and-review-an-auction-schedule/README.md). These records may cover other stories or contain historical status;
+[Publication](../../docs/architecture/frontend-and-api.md#auction-publication), [catalogue](../shared/prepare-sellers-lots-and-catalogue/README.md), [schedules](../shared/configure-and-review-an-auction-schedule/README.md). These records may cover other stories or contain historical status;
 check their acceptance criteria, current evidence and applicable decisions before relying on them.
 
 ## Reviewed inputs
 
-[Publication spec](../../docs/Architecture.md#auction-publication), [schedule review](../../docs/Architecture.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
+[Publication spec](../../docs/architecture/frontend-and-api.md#auction-publication), [schedule review](../../docs/architecture/scheduling.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

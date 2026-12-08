@@ -10,7 +10,7 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 ## Refined proposal: Winner invoice
 
 Blocked by: [Reliable closing](../../story-015-close-lots-reliably/context/close-due-lots-reliably/README.md), applicable [notification delivery](../deliver-and-monitor-auction-notifications/README.md), and
-    reviewed invoice design from [Invoice and payment workflow review](../../../docs/Architecture.md#invoicing-and-external-payment-records). Finance prepares and issues one invoice per winner after all
+    reviewed invoice design from [Invoice and payment workflow review](../../../docs/architecture/finance.md#invoicing-and-external-payment-records). Finance prepares and issues one invoice per winner after all
     lots are final or withdrawn; the winner can view it. Accept when retained inputs reproduce
     amounts and email failure does not undo issuance. Seam: exact-money calculation, role/ownership
     and notification-failure tests.
