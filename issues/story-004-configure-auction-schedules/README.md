@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Schedule review](../../docs/evidence/008-staggered-schedules/schedule-contract-review.md). These are starting points; read the applicable product and architecture
+[Schedule review](../../docs/architecture/Architecture.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

@@ -1,9 +1,269 @@
 # AuctionPro Architecture
 
 This overview describes the accepted deployment direction and links the product and technical
-contracts. The Express API and database are being rebuilt; no backend behavior is implemented or
-verified on this branch. Some detailed contracts still contain historical examples and must be reconciled
-before they are used to implement a feature.
+contracts. The Express API and database are being rebuilt, with some slices implemented and locally
+verified. Some detailed contracts still contain historical examples and must be reconciled before
+they are used to implement a feature.
+
+## Architecture components
+
+These sections are being populated incrementally. Existing architecture contracts remain applicable
+while their content is reviewed; an empty section does not imply that no decisions exist. The bid
+replay and closing-worker material below incorporates the issue #4 review.
+
+### Frontend
+
+### API
+
+### Identity and authorization
+
+### Database
+
+#### Transaction schema, locks and privileges
+
+The owner accepted [issue #9](https://github.com/amir-candido/auction-pro-si/issues/9) as a
+completed design review with blockers. Its schema, interfaces and lock order are candidates for
+review, not an approved protocol or evidence of implemented controls. Apply later accepted identity,
+authorization and database decisions to the relevant slice; completing this review did not approve
+dependent implementation. Reconcile schedule and access interactions before protocol approval.
+
+The review identified these logical records and invariants for the bid and close design; they do
+not prescribe a final physical schema or direct table access:
+
+- Preserve a stable principal binding to verified provider, pool and subject; auction and lot
+  identities; and registrations unique to a bidder and auction. References must preserve the
+  auction and registration relationship, including a lot's membership in a group in the same auction.
+- Each visible lot needs one effective deadline and extension counter, on the lot or its shared
+  group as appropriate. Mode, membership and lifecycle rules need enforcement beyond composite
+  foreign keys. Current registration eligibility and leading/won counts must be checked under the
+  reviewed transaction protocol.
+- A retained bid request is unique by bidder and request key and stores the canonical lot, maximum
+  in integer CAD cents and original decision. Enforce that an incomplete claim cannot commit,
+  including on privileged-function errors and direct paths. Accepted bid identity and order, price,
+  leader, counts and at most one terminal outcome per lot require consistent constraints and atomic
+  transitions. The exact proxy calculation and physical constraints remain to be designed.
+- Audit, notification and refresh intents need stable logical effect identities at the transition
+  and recipient/channel granularity where applicable. Commit required effects with the business
+  change and dispatch afterward; a sequence alone proves neither semantic uniqueness nor commit
+  order. Email and SSE dispatch are outside business transactions.
+- A proposed server-maintained schedule revision covers inputs and edits that can change a
+  regeneration result, including membership and manual edits. Under the auction lock, compare the
+  preview's base revision, revalidate, apply and increment atomically. Define preview binding and
+  the full invalidation set; a revision is concurrency control, not authorization.
+
+Store deadlines and decision times as unambiguous instants with consistent database precision;
+choose precision and input rounding and test equality at stored precision. Sample decision time
+once after locks and fresh reads. The schedule rules above govern extension and postponement.
+
+##### Candidate lock order and writer inventory
+
+The review's candidate uses READ COMMITTED and fresh statements, a principal lock `P`, a bid
+request-key claim `K` and an auction lock `A`. It proposed `P FOR SHARE` for protected actions,
+ordered principal locks in the strongest required mode for global access changes, and
+`A FOR NO KEY UPDATE`, held until transaction end. Subsequent group, lot and registration writes
+follow the auction lock in that class order and ascending immutable ID order. These modes and
+edges require review against actual SQL and later decisions; they are not a proven lock graph.
+
+| Writer | Candidate ordering and boundary |
+| --- | --- |
+| Bid or replay | `P → K`; a new bid then takes `A`, rereads decision state and commits the decision and effects. A conflicting replay uses a fresh authorized read of the original resource without taking `A`. |
+| Close worker | `A → group/lot/registration → outcome and effects`, one lot per transaction; selection is advisory and state and deadline are reread. |
+| Withdrawal, postponement, schedule, publication or start change | Actor `P → A → affected group/lot and effects`; recheck current state, permissions and applicable deadline. |
+| Registration, terms, proof review, limit or auction eligibility | Actor `P → A → registration and effects`; review any target-principal policy or lock dependency. Document transfer stays outside the transaction. |
+| Global account change | Lock actor and target principals in immutable-ID order, strongest mode first, then change status and audit; the candidate does not take an auction lock. |
+| Creation, provisioning, repair and migration | Use separately reviewed paths and inventory their writes and authority. Drain writers and check invariants when migrating decision state. |
+| Financial and exceptional actions | Their contracts remain separate; any writer of bid decision state must join the reviewed graph. |
+
+The intended edges are `P → K → A → children → effects`, `P → A → children → effects`, and
+ordered principal locks followed by role or audit work; workers begin at `A`. An auction-lock
+holder must not acquire a conflicting request-key or principal lock in reverse order. Inspect
+foreign-key checks and referenced-key changes, unique-index conflicts, cascades, policy functions,
+triggers, deferred constraints, audit and outbox effects, and error and retry paths. Compatible
+key-share checks on immutable keys do not by themselves prove the complete graph.
+
+##### Identity and effective authority
+
+The API verifies Cognito identity and the database determines current local permissions and
+ownership. Bind the verified provider, pool and subject to transaction-local context on the same
+connection used for protected work. `SET LOCAL` limits context lifetime; it does not itself prove
+who is allowed to assert that identity. The trusted application/database boundary, SQL-capable
+role threat model, provisioning and binding recovery require explicit review. An unverified
+subject must not attach to an existing principal or rebind historical identity.
+
+Review actual login and execution roles, memberships, `PUBLIC` grants, table ownership, RLS,
+function owners, search paths and nested calls together. Runtime roles must not own protected
+tables or bypass RLS. A security-definer function can execute with an owner's authority; neither
+the existence of a function nor FORCE RLS alone proves correct identity binding or constraints on
+all privileged roles. Locking reads also have privilege and RLS implications: verify that the
+actual role can perform required locks without gaining unintended writes. Closing workers need
+only narrow candidate and one-lot closing interfaces, with no broad private-data access.
+
+Set context inside each transaction and verify that connection reuse after commit, rollback,
+error, timeout, cancellation or abandonment cannot expose a previous identity. Review absent or
+malformed context and direct and indirect access using actual effective privileges. Global
+revocation coordination and auction-specific access predicates must preserve the replay rules;
+bidding ineligibility alone does not remove access to an owner's historical decision.
+
+##### Review and verification requirements
+
+Before approving the complete protocol or dependent implementation, review actual schema, SQL,
+constraints, roles, function owners and every participating writer and implicit lock; demonstrate
+that failure and retry paths do not create unsafe reverse edges. Specify complete-request
+enforcement, worker snapshot materialization, preview revision binding, timestamp precision and
+logical effect uniqueness. Later identity and staff decisions must be reconciled with the concrete
+interfaces; do not assume the original review's open inputs remain unresolved or are automatically
+satisfied.
+
+Use synthetic data, actual runtime roles and independent PostgreSQL sessions to exercise bid and
+close in both orders, extension, postponement, withdrawal, group caps and equality, competing bids
+and cross-lot limits. Force global and auction-specific revocation against bid and replay, including
+a bid waiting for the auction lock while suspension waits for the principal. Check request-key
+conflicts, changed payloads, rollback, timeouts and unknown commits; worker overlap and restart;
+stale previews; and exact state, counts, audit and intent effects. Test identity binding, RLS,
+direct and indirect access, alternate search paths and context reset on reused connections.
+
+Agree representative bid rates, closing bursts, concurrent auctions, worker cadence and concurrency,
+test duration, decision and lock-wait latency and oldest-overdue ceilings with the operator. Measure
+revocation latency, worker pass duration and snapshot resource use. The issue #9 review ran no
+PostgreSQL, security, concurrency, worker or capacity tests and established no throughput,
+starvation-free progress or latency guarantee.
+
+### Bidding and closing
+
+#### Staggered schedules and soft close
+
+The owner confirmed the issue #8 schedule design review. Its rules describe agreed product
+behavior, not verified implementation or release acceptance. Staff order lots and generate
+staggered deadlines from a starting deadline and a positive interval. The start applies to the
+first lot or shared-close group; add one elapsed interval for each subsequent lot or group.
+Show each lot's deadline before publication and to bidders afterward.
+
+In individual mode each lot has its own deadline and extension count. In shared mode each
+group has one deadline and count; a qualifying extension affects all open lots in that group,
+not other groups. Extensions can make groups overlap or finish in a different order. Generate
+shared groups from a positive whole number of consecutive ordered lots; any remaining lots
+form a smaller final group. Before bidding opens, staff may adjust individual deadlines and
+group assignments, including giving different lots or groups the same deadline. A lot moved to
+a group takes its deadline. Review and confirm changes before regeneration replaces existing
+deadlines or assignments, including manual edits; reject a stale preview and require a new review.
+
+Every lot deadline must be later than bidding start. Before postponing the start to or beyond a
+deadline, staff must first adjust the affected schedule. A lot added after publication needs a
+valid deadline and, in shared mode, exactly one group before bidders can see it. Published
+pre-opening schedule edits show updated deadlines and a visible change notice to bidders and
+are audited; email requirements remain for notification design.
+
+The review records closing mode, trigger window, extension duration and optional cap as fixed
+before bidding opens. The window and duration are positive, with duration at least the window;
+a configured cap is a positive whole number, and an omitted cap means unlimited extensions.
+For an accepted bid decided at or after the trigger-window start and before the effective
+deadline, the candidate deadline is decision time plus duration. If the cap permits and the
+candidate is later, advance the lot or group's deadline and increment its count once; if equal,
+change neither. At the cap, valid bids before the deadline remain possible without extension.
+An accepted self-raise or immediately outbid maximum can qualify; a rejected bid never extends.
+
+After opening, staff may postpone an unexpired open lot or group with a reason, attribution and
+audit; show bidders the reason and revised deadline promptly. Ordinary postponement neither
+consumes nor resets the extension count. Ordinary edits cannot shorten deadlines, reopen expired
+lots or move lots between shared groups. Withdrawing a lot does not change its group's deadline
+or extension count. Exceptional interventions remain to be specified.
+
+Each auction has a named time zone for entry and display; store and compare deadlines as
+unambiguous instants. Staff resolve ambiguous local times before applying a schedule and choose
+a valid alternative for nonexistent local times. Generated intervals use elapsed time across
+clock changes. Staff may edit the auction time zone after publication; changes are attributed
+and audited.
+
+Capture bid decision time after decision locks and fresh state checks. A decision at or after
+the effective deadline is rejected; a decision before it can commit later and must be observed
+by closing. Workers recheck the current deadline under the relevant lock; selection is advisory.
+The concrete group and deadline representation, stale-preview comparison and transaction boundary,
+time precision, audit and refresh effects, privileges and complete lock graph remain for review.
+
+Verify the implementation with synthetic data and independent PostgreSQL sessions: bid and close
+in both orders around a deadline; competing bids, postponement, withdrawal and close; shared-group
+counts, caps and rollback; exact deadline and trigger boundaries; stale previews, schedule edits,
+time-zone transitions, lot visibility, notices and audit. The review ran no PostgreSQL, worker,
+concurrency or capacity checks. Worker progress and capacity targets remain open.
+
+#### Bid decision replay
+
+An active bidder may read their own retained bid decision even after the auction closes or their
+registration is rejected, suspended or otherwise ineligible to bid. Reading a historical decision
+is distinct from placing a new bid. Account-level revocation and other applicable current access
+controls still apply. The owner accepted these access decisions and the ordering of the protected
+authorization decision against auction-specific revocation: a read authorized before revocation
+may finish; a read whose authorization snapshot follows the committed revocation is denied.
+
+An identical authorized retry returns the original decision without repeating effects. The request
+key is scoped to the bidder within the installation, and committed decisions do not expire. A
+changed lot or amount conflicts only after access to the original resource is authorized. A current
+auction snapshot is separate from the original decision and requires its own authorization. A
+denial must not disclose or overwrite the retained decision.
+
+The proposed protected read authenticates the provider, pool and subject, establishes
+transaction-local context and checks the active principal. Following a request-key conflict, it
+uses a narrowly granted, RLS-protected database operation to authorize the original resource before
+revealing whether a decision exists or comparing the canonical lot and amount. The concrete policy,
+claim behavior, privileges, side channels and coordination with global revocation and the lock
+graph remain to be reviewed and tested; a statement snapshot alone does not prove the protocol.
+
+Concurrent retries should wait for the first transaction where practical, then reauthorize its
+committed result; after rollback a contender may claim the key and decide afresh. A timeout, lost
+connection or unknown commit acknowledgement leaves the outcome unresolved: retry or check with
+the same key. A claim must not commit without its complete decision. Wait budgets and response
+details remain open.
+
+#### Closing decisions
+
+Selection of a due lot does not reserve it or authorize closing it. The proposed worker obtains the
+auction lock for each candidate in a separate short transaction, then rereads the lot and its
+current individual or shared-group deadline and samples database decision time. It closes only an
+open lot that is still due. A terminal, withdrawn, postponed or extended lot produces no close
+effects. The terminal outcome, counts, required audit and notification intent commit together;
+email is sent separately. Closing must be idempotent, including after an unknown commit outcome.
+
+Bid and close decisions coordinate on the auction row. The detailed lock graph must include other
+writers and implicit waits from policies, triggers, indexes, foreign keys, audit and notification
+intent. The reviewed design must preserve fresh state checks and avoid reverse lock ordering.
+
+### Workers
+
+#### Closing-worker selection and retry
+
+The issue #4 review proposed a narrowly privileged interface that selects due open lot identifiers
+and necessary ordering fields by observed deadline, auction ID and lot ID. Each pass materializes
+a finite advisory snapshot, processes it in bounded pages and advances past busy, failed or
+no-longer-due candidates. It then starts a fresh pass; newly due lots and changed deadlines are
+reconsidered later. A restart discards the transient list. No auction lock or long-lived database
+transaction is held across candidates.
+
+Workers may select the same lot. Lock waits and transaction time are bounded; a lock timeout,
+deadlock or retryable abort rolls back the attempt and allows scanning to continue. An unknown
+commit outcome is retried through the idempotent close interface. Persistent failures must remain
+visible and retryable. Selection and closing interfaces must expose only the access needed for
+their work, without broad table access or RLS bypass.
+
+The finite snapshot is a proposal, not a proven progress or latency guarantee. Its creation and
+storage costs, worker cadence and concurrency, retry budgets, workload and acceptable overdue and
+lock-wait targets need design and measurement. Operators need visibility into overdue open-lot age,
+failure category and last failure, with appropriate alerts; failure reporting must not claim a
+close outcome or depend on a rolled-back close transaction.
+
+#### Review and verification still needed
+
+Issue #4 was completed as a design review, not as an implementation or test result. Review the
+actual schema, ownership, RLS policies, effective grants, function ownership and complete lock graph
+together. With synthetic data, actual runtime roles and independent PostgreSQL sessions, verify
+replay ownership and revocation, changed and missing keys, concurrent retries and uncertain
+outcomes. Verify worker contention and revisiting, duplicate workers, restarts, transaction failures,
+deadline changes and bid/close ordering, including shared groups. Check that outcomes, counts, audit
+and notification intent occur exactly once, and measure progress under an agreed workload. No
+PostgreSQL, security, concurrency or capacity tests ran as part of the issue #4 review.
+
+### Live updates
+
+### Operations
 
 ## How to use this document
 

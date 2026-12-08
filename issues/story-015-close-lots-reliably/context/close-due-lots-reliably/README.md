@@ -13,7 +13,7 @@ made available until the applicable extension and closing behavior is verified; 
 
 ## Refined proposal: Reliable closing
 
-Blocked by: [Transaction schema and lock graph](../../../../docs/evidence/009-transaction-schema-lock-graph/historical-proposal/README.md) and the bid and extension contracts in [Bid decision and replay](../../../story-010-submit-and-recover-a-bid/context/submit-and-safely-replay-a-bid/README.md) and [Soft-close behavior](../../../shared/apply-soft-close-extensions/README.md);
+Blocked by: [Transaction schema and lock graph](../../../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges) and the bid and extension contracts in [Bid decision and replay](../../../story-010-submit-and-recover-a-bid/context/submit-and-safely-replay-a-bid/README.md) and [Soft-close behavior](../../../shared/apply-soft-close-extensions/README.md);
     coordinate delivery with them as needed for a safe rollout. Due lots become sold or passed;
     retries are idempotent and stuck work is visible. Accept when a close observes qualifying
     bids and uses narrow worker privileges. Seam: real bid-versus-close races, worker retries and

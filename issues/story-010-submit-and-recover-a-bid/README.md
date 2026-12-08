@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Bid replay](../../docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md), [transaction review](../../docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md), [freshness](../../docs/evidence/012-freshness-review/freshness-review.md). These are starting points; read the applicable product and architecture
+[Bid replay](../../docs/architecture/Architecture.md#bid-decision-replay), [transaction review](../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges), [freshness](../../docs/evidence/012-freshness-review/freshness-review.md). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

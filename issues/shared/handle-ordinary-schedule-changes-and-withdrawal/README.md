@@ -16,7 +16,7 @@ proposed for review against the transaction protocol.
 
 Staff postpone an open lot or group with a reason, audit and bidder-visible effect. Accept when
 shortening and reopening are denied. Proposed blockers: reviewed
-[transaction protocol](../../../docs/evidence/009-transaction-schema-lock-graph/historical-proposal/README.md),
+[transaction protocol](../../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges),
 [schedule](../configure-and-review-an-auction-schedule/README.md) and applicable bid/close
 integration. Seam: database deadline races, authorization and audit tests.
 
@@ -24,5 +24,5 @@ integration. Seam: database deadline races, authorization and audit tests.
 
 Staff withdraw an open lot with a reason and audit; winning counts update transactionally and the
 lot cannot be automatically awarded. Proposed blockers: reviewed
-[transaction protocol](../../../docs/evidence/009-transaction-schema-lock-graph/historical-proposal/README.md)
+[transaction protocol](../../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges)
 and applicable bid/close integration. Seam: database races, authorization, audit and count tests.

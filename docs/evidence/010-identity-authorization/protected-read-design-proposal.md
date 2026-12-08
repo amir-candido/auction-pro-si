@@ -5,7 +5,7 @@ outcomes and API trust boundary in [first protected read decisions](first-protec
 The mechanics below are recommendations for independent review, not approved architecture,
 implemented controls, or authorization to build. No backend or new database exists yet. Synthetic
 data only. The [database contract](../../architecture/database-and-rls.md) and
-[transaction interface review](../009-transaction-schema-lock-graph/interface-privilege-review.md)
+[transaction interface review](../../architecture/Architecture.md#transaction-schema-locks-and-privileges)
 provide the surrounding constraints.
 
 ## AuctionPro and the purpose of this review

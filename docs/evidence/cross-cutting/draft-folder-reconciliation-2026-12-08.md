@@ -12,7 +12,7 @@ The owner authorized reorganizing the former `issues/drafts/` contents. The path
 | `deliver-a-versioned-frontend-tracer` | [Working record](historical-proposals/deliver-a-versioned-frontend-tracer/README.md) |
 | `deliver-and-monitor-auction-notifications` | [Working record](../../../issues/shared/deliver-and-monitor-auction-notifications/README.md) |
 | `demonstrate-recovery-and-first-client-readiness` | [Working record](../../../issues/story-024-operate-and-recover-installations/context/demonstrate-recovery-and-first-client-readiness/README.md) |
-| `design-staggered-schedules-and-closing-groups` | [Working record](../008-staggered-schedules/historical-proposal/README.md) |
+| `design-staggered-schedules-and-closing-groups` | [Consolidated architecture](../../architecture/Architecture.md#staggered-schedules-and-soft-close) |
 | `establish-application-identity-and-authorization` | [Working record](../010-identity-authorization/historical-proposal/README.md) |
 | `handle-ordinary-schedule-changes-and-withdrawal` | [Working record](../../../issues/shared/handle-ordinary-schedule-changes-and-withdrawal/README.md) |
 | `issue-and-view-winner-invoices` | [Working record](../../../issues/shared/issue-and-view-winner-invoices/README.md) |
@@ -24,7 +24,7 @@ The owner authorized reorganizing the former `issues/drafts/` contents. The path
 | `publication-database-maintainability` | [Working record](../publication-database-maintainability/working-record/README.md) |
 | `record-buyer-payments-deposits-and-refunds` | [Working record](../../../issues/shared/record-buyer-payments-deposits-and-refunds/README.md) |
 | `register-a-bidder-with-accepted-terms` | [Working record](../../../issues/story-006-submit-auction-registration/context/register-a-bidder-with-accepted-terms/README.md) |
-| `review-bid-close-and-revocation-transaction-protocol` | [Working record](../009-transaction-schema-lock-graph/historical-proposal/README.md) |
+| `review-bid-close-and-revocation-transaction-protocol` | [Consolidated architecture](../../architecture/Architecture.md#transaction-schema-locks-and-privileges) |
 | `review-delivery-and-environment-design` | [Working record](historical-proposals/review-delivery-and-environment-design/README.md) |
 | `review-registration-and-communicate-readiness` | [Working record](../../../issues/shared/review-registration-and-communicate-readiness/README.md) |
 | `review-staff-access-and-audit` | [Working record](../011-staff-access-review/historical-proposal/README.md) |

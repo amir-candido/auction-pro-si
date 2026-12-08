@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Transaction review](../../docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md), [notifications](../../docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md). These are starting points; read the applicable product and architecture
+[Transaction review](../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges), [notifications](../../docs/evidence/014-notification-delivery-review/notification-delivery-proposal.md). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

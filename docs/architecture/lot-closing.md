@@ -10,7 +10,7 @@ participating changes. A closing decision must use fresh state and deadline info
 relevant locks; it must observe a bid decided before the deadline that commits after it. The detailed
 lock order, worker selection interface, bounded progress and retry protocol require review.
 
-The [combined replay and worker review](../evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
+The [combined replay and worker review](Architecture.md#review-and-verification-still-needed)
 links a proposed selection strategy and its unresolved scan, privilege and capacity questions.
 
 Use narrowly privileged workers. Make failed or stuck finalizing work visible to operators; safely

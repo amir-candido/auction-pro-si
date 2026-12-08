@@ -8,8 +8,8 @@ from this archived location; use their paths relative to the repository root whe
 
 The ordered plan to improve workflow and context management is in
 [docs/dev-workflow.md](../../../docs/dev-workflow.md#workflow-improvement-plan); its steps are not yet complete.
-The draft [issue #4 task folder](../004-bid-replay-and-close-selection/review-tasks/README.md) provides
-focused review tasks; creating it does not select or authorize them.
+The draft issue #4 task folder provided focused review tasks; creating it did not select or authorize
+them. Its architectural findings are now summarized in [Architecture.md](../../architecture/Architecture.md#bid-decision-replay).
 
 ## Preview tracer decision - 2026-12-03
 

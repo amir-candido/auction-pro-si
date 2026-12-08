@@ -2,6 +2,15 @@
 
 ## Current objective and authorization
 
+The owner selected incremental consolidation into [Architecture.md](docs/architecture/Architecture.md),
+organized by component. Its initial component sections incorporate the issue #4 bid replay and
+closing-worker review; review other sources one at a time when selected. Existing source documents
+remain in place during this pass.
+The issue #8 staggered-schedule review has also been incorporated and its links redirected. Staff
+may edit an auction's time zone after publication.
+The issue #9 transaction schema, lock and privilege review is incorporated in the database section
+and its links are redirected. Its candidate protocol and verification blockers retain their status.
+
 The former draft folders have been reconciled into story context, shared work and evidence; the
 [reconciliation map](docs/evidence/cross-cutting/draft-folder-reconciliation-2026-12-08.md) preserves their paths.
 
@@ -130,10 +139,9 @@ priority: schedule (#8), transaction protocol (#9), identity (#10), staff access
 (#12), proof (#13), notifications (#14), invoice/payment (#16),
 settlement (#17) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
-selected [schedule review #8](docs/evidence/008-staggered-schedules/review-tasks/01-schedule-contract-review.md);
-its [review](docs/evidence/008-staggered-schedules/schedule-contract-review.md) records accepted
+selected schedule review #8; its [architecture section](docs/architecture/Architecture.md#staggered-schedules-and-soft-close) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
-review and #9 records its inputs. The owner accepted [transaction review #9](docs/evidence/009-transaction-schema-lock-graph/review-reconciliation.md) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/evidence/009-transaction-schema-lock-graph/interface-privilege-review.md). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
+review and #9 records its inputs. The owner accepted [transaction review #9](docs/architecture/Architecture.md#transaction-schema-locks-and-privileges) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/architecture/Architecture.md#transaction-schema-locks-and-privileges). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
 reading their own registration, and accepted the API identity trust boundary and related
 [first-slice decisions](docs/evidence/010-identity-authorization/first-protected-read-decisions.md).
 A [concrete role, policy and privilege proposal](docs/evidence/010-identity-authorization/protected-read-design-proposal.md)
@@ -167,7 +175,7 @@ are rejected, generated intervals use elapsed time, and deadlines must remain af
 Lots added after publication need valid deadlines and shared-group membership before bidder
 visibility; a pre-opening group move uses the destination group's deadline.
 The owner also chose positive whole-number group sizes and configured caps (omitted means unlimited),
-fixed time zones after publication, rejection of stale regeneration previews, bidder-visible
+time-zone editing after publication, rejection of stale regeneration previews, bidder-visible
 postponement reasons, and unchanged group deadline/count after a lot is withdrawn.
 The owner chose positive windows/durations, the first-deadline generation rule, and visible
 notice plus audit for pre-opening edits to published schedules. Schedule-change email requirements
@@ -183,13 +191,12 @@ The tracker reconciliation checked repository identity and the available issue r
 [point-in-time evidence](docs/evidence/cross-cutting/handoff-reconciliation-2026-12-03.md) records
 the result. The local task folders route to published issues where available; drafts remain unpublished.
 
-The owner selected the draft [bid replay authorization review](docs/evidence/004-bid-replay-and-close-selection/review-tasks/01-bid-replay-authorization.md)
-as a workflow trial. Its [proposed contract and trial findings](docs/evidence/004-bid-replay-and-close-selection/bid-replay-review-2026-12-03.md)
-record the review; no implementation is authorized. The owner accepted the two replay access
+The owner selected the bid replay authorization review as a workflow trial. Its
+[architectural findings](docs/architecture/Architecture.md#bid-decision-replay) are recorded; no implementation is authorized. The owner accepted the two replay access
 decisions in the [decision record](docs/architecture/decisions.md#bid-replay-access---2026-12-03).
 The owner selected closing-worker review;
-its [proposed contract](docs/evidence/004-bid-replay-and-close-selection/closing-worker-review-2026-12-03.md)
-and [combined review](docs/evidence/004-bid-replay-and-close-selection/combined-review-2026-12-03.md)
+its [proposed contract](docs/architecture/Architecture.md#closing-worker-selection-and-retry)
+and [combined review](docs/architecture/Architecture.md#review-and-verification-still-needed)
 are recorded as proposals. The concrete schema, interface and lock-graph review is issue #9 and
 coordinates with schedule review #8; no backend implementation is authorized. Issue #4
 was closed as a completed design review on 2026-12-03. Implementation and capacity verification

@@ -13,6 +13,6 @@ available until the applicable extension and closing behavior is verified; see t
 
 ## Refined proposal: Soft-close behavior
 
-Blocked by: [Transaction schema and lock graph](../../../docs/evidence/009-transaction-schema-lock-graph/historical-proposal/README.md), [Configure and review schedules](../configure-and-review-an-auction-schedule/README.md) and the bid transaction interface in [Bid decision and replay](../../story-010-submit-and-recover-a-bid/context/submit-and-safely-replay-a-bid/README.md).
+Blocked by: [Transaction schema and lock graph](../../../docs/architecture/Architecture.md#transaction-schema-locks-and-privileges), [Configure and review schedules](../configure-and-review-an-auction-schedule/README.md) and the bid transaction interface in [Bid decision and replay](../../story-010-submit-and-recover-a-bid/context/submit-and-safely-replay-a-bid/README.md).
     Accept when qualifying accepted bids extend the correct lot or group under its cap and rejected
     bids do not extend. Seam: database transactions with concurrent bids and deadline boundaries.
