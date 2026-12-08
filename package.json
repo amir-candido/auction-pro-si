@@ -11,11 +11,14 @@
     "typecheck:staff-web": "tsc -p apps/staff-web/tsconfig.app.json --noEmit",
     "build:staff-web": "npm run build --prefix apps/staff-web",
     "build:bidder-web": "npm run build --prefix apps/bidder-web",
+    "test:staff-web": "node --experimental-strip-types --test --test-isolation=none apps/staff-web/tests/*.test.ts",
     "test:bidder-web": "node --experimental-strip-types --test apps/bidder-web/tests/*.test.ts",
     "test:frontend-infra": "node --test --test-isolation=none infrastructure/frontend/bidder-web/tests/*.test.*",
     "typecheck:frontend-infra": "tsc -p infrastructure/frontend/bidder-web/tsconfig.json",
     "synth:frontend-infra": "cdk synth --app \"node infrastructure/frontend/bidder-web/app.ts\"",
-    "synth:frontend-oac": "cdk synth --app \"node infrastructure/frontend/bidder-web/oac-app.ts\""
+    "synth:frontend-oac": "cdk synth --app \"node infrastructure/frontend/bidder-web/oac-app.ts\"",
+    "db-reference:generate": "node apps/api/db-reference/generate.ts",
+    "db-reference:check": "node apps/api/db-reference/generate.ts --check"
   },
   "dependencies": {
     "@cloudscape-design/components": "^3.0.1377",

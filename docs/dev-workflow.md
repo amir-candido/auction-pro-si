@@ -216,12 +216,13 @@ then run the same checks as the preview CI workflow:
 ```sh
 npm run build:bidder-web
 npm run test:bidder-web
+npm run test:staff-web
 npm run typecheck:staff-web
 npm run build:staff-web
 ```
 
 The bidder build includes its TypeScript check. The bidder test covers the sample catalogue; the
-staff preview currently has no test command. Neither preview has a configured lint command. The
+staff tests cover the local session, publication client and selected workflow behavior. Neither preview has a configured lint command. The
 GitHub Actions workflow runs these checks for pull requests and pushes to `main`; it does not deploy
 the previews or verify auction functionality. A hosted run is needed to verify CI itself.
 

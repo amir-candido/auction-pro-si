@@ -8,6 +8,10 @@ Preserve existing uncommitted work.
 
 Use concise, direct, affirmative wording. State the current situation or action positively when
 possible, and use negative phrasing only when it communicates a material limitation or distinction.
+Focus updates and discussions on the requested feature and its normal workflow. Do not raise
+improbable scenarios or out-of-scope concerns unless they are necessary to complete the task
+safely, required by an accepted contract, or supported by concrete evidence. Respect decisions
+the owner has already made and do not repeatedly raise deferred concerns.
 
 ## Golden rules
 
@@ -83,7 +87,7 @@ an existing issue merely because a spec or breakdown was drafted. Use existing l
 
 Follow [the architecture overview](docs/architecture/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
 
-Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
+Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Active staff have all staff privileges; bidders access their own permitted records. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
 
 ## Product scope boundaries
 
@@ -148,7 +152,7 @@ Maintain tests proving:
 - client installation resources are appropriately isolated;
 - absent or invalid authorization fails safely;
 - any transaction-local context resets;
-- inactive or insufficiently privileged staff are denied;
+- inactive staff are denied;
 - bidder cannot access another bidder registration;
 - bidder cannot upload/read proof for another registration;
 - valid bid is accepted;
@@ -165,7 +169,7 @@ Maintain tests proving:
 - close worker retries safely;
 - stuck finalizing lot is visible;
 - email failure does not change auction outcome;
-- proof document access respects ownership and staff permissions.
+- proof document access respects bidder ownership and active staff status.
 
 
 Use structured logs without sensitive content. Monitor critical paths, including bid errors, latency and rejection spikes; API/worker failures; database and connection pressure; closing failures and stuck finalizing lots; email failures and backlog; proof upload failures; and abusive traffic and request-limit blocks.

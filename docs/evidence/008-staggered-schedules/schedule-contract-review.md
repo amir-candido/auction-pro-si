@@ -20,7 +20,7 @@ concrete schema, interface and lock-graph review.
   duration is at least the window. At the cap, otherwise valid bids before the deadline remain
   possible without extension. An accepted self-raise or immediately outbid maximum can qualify;
   a rejection never extends.
-- After opening, owners or managers may postpone an open lot or group, with reason, attribution,
+- After opening, staff may postpone an open lot or group, with reason, attribution,
   audit and prompt bidder visibility. Ordinary edits cannot shorten deadlines, reopen expired lots,
   or move lots between shared groups. Exceptional interventions are a separate discovery area.
 - Capture bid decision time after decision locks and fresh reads. A decision at or after the
@@ -37,7 +37,7 @@ concrete schema, interface and lock-graph review.
 - **Shared:** Group G1 contains A and B with a 10:00 deadline; G2 contains C with 10:03. An
   accepted bid on A can extend the common deadline of open lots in G1, leaving G2 unchanged. A
   sufficient extension may put G1 after G2. Withdrawn or finalized lots do not reopen.
-- **Postponement:** A manager may move an unexpired open group's deadline later with a reason and
+- **Postponement:** A staff member may move an unexpired open group's deadline later with a reason and
   audit; its existing extension count is neither consumed nor reset.
 - **Generation:** Six ordered lots, with two per group, yield three consecutive groups. Staff can
   adjust assignments before bidding opens. A regenerated schedule shows deadline and group changes

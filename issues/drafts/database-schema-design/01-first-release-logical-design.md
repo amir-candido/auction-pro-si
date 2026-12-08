@@ -24,7 +24,7 @@ contracts](../../../docs/architecture/Architecture.md) govern this proposal.
 
 | Decision | Recommendation and reason |
 | --- | --- |
-| Account boundary | Use the shared `account` row in the first migration. Keep verified identities in `account_identity` and reference the account from registration. Later staff role assignments and bidder profile data can reference the same key. This avoids a bidder-only migration and keeps suspension in one place. |
+| Account boundary | Use the shared `account` row in the first migration. Keep verified identities in `account_identity` and reference the account from registration. Later staff accounts and bidder profile data can reference the same key. This avoids a bidder-only migration and keeps suspension in one place. |
 | Protected registration read | Use invoker RLS, a small read role and a fixed response projection. Review the exact columns visible under the policy and verify transaction-local context with the real pool. Add indexes for account-side identity and auction-side registration lookups. |
 | Bid idempotency | Claim the bidder's idempotency key before the auction lock, **inside the same transaction** as the decision. A rollback frees the key and a commit retains the original decision, including business rejections. Replay requires current access to the stored resource. |
 | Effective deadlines | Store the current deadline and extension count on the close group. Use one-member groups for individual closing so the same lookup serves both modes. Snapshot the governing deadline for a terminal lot. This makes a group extension one row update even when many lots share its deadline. |
@@ -46,7 +46,7 @@ together before granting runtime access. [PostgreSQL constraints](https://www.po
 
 | Records | Keys, constraints, RLS or grants | Database command rules |
 | --- | --- | --- |
-| Account, verified identity, staff assignment | The verified tuple is unique and references an account. Registration and future staff assignments reference the same account key. | Check current account activity, pool and permissions. Preserve immutable online identity bindings. Coordinate global status and role changes on the affected account. |
+| Account and verified identity | The verified tuple is unique and references an account. Registration and staff accounts use the same account key. | Check current account activity, pool and permissions. Preserve immutable online identity bindings. Coordinate global status changes on the affected account. |
 | Auction, lot, seller, terms and close group | Composite foreign keys keep group membership within its auction. The group has one effective deadline and extension count, so its open lots resolve to the same value. | Require a valid group and deadline before bidder visibility. Enforce publication, use one-member groups for individual close, reject stale schedule previews and preserve ordinary edit boundaries. |
 | Registration, submission, terms and proof | One registration per bidder account and auction. Child records reference the registration. A unique attempt reference permits at most one published clean proof per attempt. | Retain each submission and attributed review. Bind the exact object version and digest. Check receipt timing and current proof, enforce limit reductions against leading plus won lots, and keep auction state unchanged when approving a registration. |
 | Bid idempotency key, accepted bid and lot outcome | One request per bidder account and key. Same-auction composite references tie accepted bids to their lot and registration. A unique lot outcome prevents a duplicate terminal result. | Complete a new owned key before commit. Keep a replayable business rejection or acceptance. Enforce price, eligibility and time, select one winner and create any extension, outcome, audit and intent atomically. |
@@ -63,8 +63,8 @@ the adapter and test the exact boundary. [PostgreSQL time types](https://www.pos
 
 ## From publication to a recorded sale
 
-**Publication and registration.** Owners and managers publish auctions. Publication fixes the named
-time zone, versioned terms, buyer premium and deposit requirement. Each visible lot needs a seller
+**Publication and registration.** Staff publish auctions and may edit the named
+time zone, versioned terms, buyer premium and deposit requirement after publication. Each visible lot needs a seller
 and a valid deadline after bidding starts. Staff may add lots to a published auction before bidding
 opens, with a valid deadline and group before bidder visibility. Post-opening additions require the
 separately specified exception process. Record and disclose later catalogue corrections. Generate
@@ -75,13 +75,12 @@ Confirmation against a stale schedule revision requires a new preview. [Accepted
 
 A bidder explicitly accepts the published terms. A configured registration cutoff applies to new
 submissions and resubmissions. Otherwise the last open lot's effective deadline governs. Preserve
-the submitted terms, evidence and decision on each attempt. Authorized owners, managers and finance
-staff can review timely submissions afterward, record a reason and set a limit. An ordinary limit
+the submitted terms, evidence and decision on each attempt. Active staff can review timely submissions afterward, record a reason and set a limit. An ordinary limit
 reduction must cover the bidder's leading and won lots in that auction. Derive the count from the
 current leader on open lots and committed sales for that registration while holding the auction
 lock. Keep the current leader and displayed price as a projection of accepted bids. Approval
 changes the registration. Lot lifecycle stays with the auction commands.
-Only owners manage staff roles. Finance actions require an owner or finance assignment.
+Active staff have all staff privileges, including financial actions and staff account administration.
 
 **Private proof.** Where a deposit is required, the API proposes streaming one JPEG, PNG or PDF
 of up to 10 MiB to private, encrypted, versioned installation storage. Enforce the byte cap while
@@ -103,9 +102,7 @@ needs to bind an independently verified version, use the same locked finalizatio
 without backdating. Review the bidder-visible failure and retry outcome before implementation.
 
 Keep the previous proof current until a clean replacement is published for manual review. Approval
-creates no cash entry. Authorize the bidder's own access or a current owner, manager or finance
-proof permission, record required access audit, then stream the authorized version. Deny support
-access. Retain referenced versions and gate orphan deletion on reviewed grace periods, retention,
+creates no cash entry. Authorize the bidder's own access or active staff access, record required access audit, then stream the authorized version. Retain referenced versions and gate orphan deletion on reviewed grace periods, retention,
 legal holds and reference checks.
 
 **Bid decision.** Keep each binding private maximum and its acceptance order. The first maximum
@@ -149,7 +146,7 @@ references non-cascading. A completed sale remains the historical record. Separa
 attributed corrections carry their own financial effects. The owner must ratify this contract
 before closing and financial interfaces depend on it. [PostgreSQL numeric types and rounding](https://www.postgresql.org/docs/current/datatype-numeric.html)
 
-After all lots are terminal, owners and finance staff review the winner's complete sale set.
+After all lots are terminal, staff review the winner's complete sale set.
 Keep the auction lock on issue and reread the terminal outcomes and complete sale set under it.
 Only reconsider that lock after ratifying and enforcing a fixed lot set for issuance, immutable
 terminal outcomes and immutable sale facts. A freeze on ordinary additions once bidding opens fits
@@ -265,7 +262,7 @@ transaction. [PostgreSQL function snapshots](https://www.postgresql.org/docs/cur
 | Bid and self-raise | Account → bidder/request unique-index claim → auction → affected group and lot → accepted bid, completed request, audit and intent. The claim can wait on the first transaction before acquiring any auction lock. A replay reads the committed result after the claim wait, with current account and resource access checks and a separate authoritative snapshot. |
 | Close one lot | Auction → due lot → terminal outcome and sale as applicable → audit and intent. Candidate selection takes no decision lock. On a short auction-lock timeout roll back that attempt and continue with candidates from other auctions. Recheck the deadline and terminal state on retry. |
 | Publication, schedule edits, withdrawal and registration review or limit changes | Acting account → auction → relevant children in the order above → audit and intent. A registration review reads the bidder's current auction-specific facts under the auction lock. Global bidder activity remains independently enforced on bids. |
-| Account suspension or staff role change | Actor and target accounts in ascending ID order, with the stronger mode for the target, then affected role rows and audit. This path ends without acquiring auction locks. |
+| Account suspension | Actor and target accounts in ascending ID order, with the stronger mode for the target, then audit. This path ends without acquiring auction locks. |
 | Proof attempt, receipt, scan and manual review | Initial attempt creation locks the actor, enforces a unique upload action and checks ownership under RLS. It binds no receipt or eligibility. After transfer, receipt uses actor → auction → registration → attempt. A clean publication uses auction → registration → attempt → proof, with a narrow worker interface and a version/state recheck. Staff review uses actor → auction → registration → attempt → proof. Cleanup that only marks an unreferenced attempt ineligible locks just that attempt and commits before object deletion. Any cleanup that needs to change registration state must enter through the auction path. |
 | Outbox claim and completion | Claim a bounded batch of ready intent rows with `FOR UPDATE SKIP LOCKED`, persist the claim token and commit. Completion or staff resolution uses a fresh transaction on the intent row, rechecks the claim, and writes any required audit. A staff resolution checks and locks its acting account first. Dispatch reads committed business references and acquires no auction or invoice decision locks. |
 | Invoice review and issue | Acting account → auction → invoice/draft, if present. Read terminal outcomes and immutable sales, verify the reviewed set, then write issue snapshot, audit and intent. A subsequent payment path takes no auction lock. |
@@ -361,7 +358,7 @@ writers. The operator and client must agree retention, support coverage and auth
 ## First physical slice — protected registration read
 
 Build this slice on the shared account boundary. Seed bidder accounts, verified identity
-mappings and registrations with synthetic fixtures. Future staff role assignments and bidder
+mappings and registrations with synthetic fixtures. Future staff accounts and bidder
 profiles can reference the account ID. Cognito staff and bidder pools stay separate. Real
 provisioning, identity linking and recovery remain separate design work.
 [Accepted first-slice decisions](../../../docs/evidence/010-identity-authorization/first-protected-read-decisions.md)

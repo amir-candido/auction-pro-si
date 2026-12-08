@@ -19,7 +19,7 @@ Seam: threat and access-path review with allowed and denied scenarios; no privat
 
 ## Refined proposal: Submit registration
 
-Blocked by: [Staff access and audit matrix](../review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../establish-application-identity-and-authorization/README.md), [Draft and publish an auction](../create-and-publish-an-auction/README.md) and reviewed proof access/storage design.
+Blocked by: [Staff access and audit matrix](../review-staff-access-and-audit/README.md), [Protected synthetic path](../establish-application-identity-and-authorization/README.md), [Draft and publish an auction](../create-and-publish-an-auction/README.md) and reviewed proof access/storage design.
    A bidder accepts versioned terms and submits their own timely registration and required proof.
    Accept when ownership, deadline, private storage, validation and access audit are enforced.
    Seam: API, RLS and private-storage authorization tests with synthetic proof.

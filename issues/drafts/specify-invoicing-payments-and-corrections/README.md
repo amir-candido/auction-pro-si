@@ -14,7 +14,7 @@ Published design/discovery issue: [#16](https://github.com/amir-candido/auction-
 The owner chose this as one review issue, coordinated with separate settlement and correction
 reviews; none must be finished before the others can begin.
 
-Blocked by: none to begin; input from [Staff access and audit matrix](../review-staff-roles-audit-and-field-access/README.md) gates
+Blocked by: none to begin; input from [Staff access and audit matrix](../review-staff-access-and-audit/README.md) gates
     final access decisions. Review invoice, external payment, deposit, credit, refund and correction
     rules. Accept when open owner decisions, reproducible calculations, histories and proposed test
     seams are recorded. Seam: worked financial examples and role-based review.

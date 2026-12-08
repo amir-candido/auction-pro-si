@@ -91,6 +91,7 @@ This list records known questions; a complete audit and applicable approvals rem
 | Section | Purpose | Status and review boundary |
 | --- | --- | --- |
 | [Single-instance deployment direction](#architecture-single-instance-client-deployment-direction) | Client topology, operations, recovery and release gates. | High-level direction agreed; infrastructure, security and operational details need review. |
+| [Code architecture](code-architecture.md) | Capability-oriented API and frontend organization and responsibilities. | Agreed direction; feature contracts and verification remain applicable. |
 | [SSE live-update design](live-updates.md#architecture-sse-live-update-design-for-review) | Proposed refresh hints, snapshots and failure recovery. | Proposed for review; implementation and verification remain open. |
 | [Database schema and RLS](database-and-rls.md) | Intended schema, isolation and worker boundaries. | Proposed detailed design; governs schema and isolation subject to reconciliation and review. |
 | [Native auction engine rules](auction-rules.md) | Intended product behavior and auction rules. | Intended product-rule authority; detailed rules have not been newly reviewed or reconciled. |
@@ -182,9 +183,8 @@ remain open. No deployed AWS action or production use is authorized by this dire
 
 Each installation has its own configuration for branding, trusted hosts and operational settings.
 Trusted-host validation remains a security requirement, but the host does not select an auction
-business. Staff authenticate as individual users; an active installation-wide staff role determines
-their permissions. Bidder identity resolves to that bidder's profile and registrations. Every
-private registration or proof operation must verify ownership or the staff permission needed for
+business. Staff authenticate as individual users; all active staff have staff privileges. Bidder identity resolves to that bidder's profile and registrations. Every
+private registration or proof operation must verify ownership or active staff status for
 that operation. Public catalogue access exposes only public auction and lot data.
 
 The host design must define the trusted proxy boundary, permitted hostnames and normalization,

@@ -5,6 +5,19 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+## Auction editing - 2026-12-07
+
+The owner directed that active staff may edit an auction after creation, including after publication.
+This supersedes earlier statements below that fix auction terms, buyer premium, deposit requirement
+or time zone after publication. Record attributable changes. The current publication slice implements
+editing of the auction fields it exposes; separate catalogue and schedule capabilities are not yet built.
+
+## Staff and bidder access - 2026-12-07
+
+The owner selected two account types: active staff have all staff privileges, and bidders can
+access only their own permitted records. Staff authenticate individually and consequential
+actions remain attributable.
+
 ## First-release database design - 2026-12-06
 
 The owner approved the [first-release database design v0.6](../../issues/drafts/database-schema-design/01-first-release-logical-design.md)
@@ -209,7 +222,7 @@ financial, security, deployment and live-update designs and release evidence rem
   Calculate buyer premium and seller commission per sold lot, round each to cents, then sum.
   Financial records retain source amounts, rates, rounding and line amounts needed to reproduce
   totals. Issued and finalized documents do not silently change when source records change.
-- Owners or finance staff review invoice lots, premiums, taxes, charges, instructions, due date and
+- Staff review invoice lots, premiums, taxes, charges, instructions, due date and
   total before issuance. Staff-entered taxes and charges have descriptions and separate lines. An
   issued invoice remains available if its email fails; the failure is visible for follow-up.
 - Correct payment records through separate attributable entries, retaining the original, actual payment date, entry time and actor. Financial access restrictions also apply to exports, audit views and documents.
@@ -239,8 +252,8 @@ financial, security, deployment and live-update designs and release evidence rem
   longer extend it. Without a limit, qualifying bids can continue to extend the deadline.
 - For shared closing, qualifying extensions count against the shared deadline's limit. For
   individual closing, each lot has its own count against the configured limit.
-- The closing mode, trigger window, extension duration and extension limit remain fixed once
-  bidding opens. Exceptional intervention remains open.
+- The closing mode, trigger window, extension duration and extension limit are auction settings
+  that active staff may edit. Their implementation remains future work.
 - The extension duration must be at least as long as the trigger window; configurations that do
   not meet this requirement are rejected.
 - A qualifying bid decision at or after the start of the trigger window and before the effective
@@ -265,7 +278,7 @@ scheduling, implementation and verification remain open except as decided below.
   a qualifying bid extends the deadline for all open lots in that group, not other groups.
 - Extensions can cause groups to overlap or finish in a different order. Preserving gaps between
   groups is not an approved shared-closing rule.
-- After bidding opens, owners and auction managers may postpone an open lot's deadline or a
+- After bidding opens, staff may postpone an open lot's deadline or a
   shared-close group's deadline. They must provide a reason; record who made the change and show
   the new deadline promptly to bidders. Ordinary schedule edits cannot shorten a deadline or
   reopen a lot whose deadline has passed. Exceptional intervention remains to be specified.
@@ -292,8 +305,8 @@ scheduling, implementation and verification remain open except as decided below.
 - A lot added after publication must have a valid deadline and, in shared-close mode, exactly one
   group before it becomes visible to bidders. Before bidding opens, moving a lot to another shared
   group gives it the destination group's deadline.
-- A generated shared-group size is a positive whole number. The auction time zone is fixed upon
-  publication; any later change requires the exceptional-intervention process. Reject confirmation
+- A generated shared-group size is a positive whole number. Staff may edit the auction time zone
+  after publication. Reject confirmation
   of a regenerated schedule if the underlying schedule changed since its preview; require a fresh
   review. Show bidders a postponement's reason and revised deadline; audit the actor and change.
   Withdrawal of a lot does not change its shared group's deadline or extension count for other
@@ -312,32 +325,32 @@ scheduling, implementation and verification remain open except as decided below.
 - Once all lots in an auction have final outcomes or are withdrawn, staff may prepare one draft
   invoice per winning bidder covering that bidder's won lots. Staff review and issue the invoice;
   issuing it does not collect payment automatically.
-- Owners and finance staff may record multiple external payments against an invoice, including
+- Staff may record multiple external payments against an invoice, including
   amount, date, method and a reference where available. Show the amount paid and balance due and
   retain an attributable history of corrections. Detailed financial workflows remain open.
 - Support an auction-level buyer's premium percentage, shown separately on the invoice. Authorized
   staff enter and review applicable tax and other charges as separate lines before issuing; the
   application does not determine tax law or tax rates.
-- Set the buyer's premium before publication and keep it fixed for the auction. Publish the
+- Set the buyer's premium before publication; staff may edit it afterward. Publish the
   percentage and the auction business's description of applicable taxes and other buyer charges
   with the auction details and terms.
 - Do not automatically apply a registration deposit to an invoice. Authorized staff record an
   externally held deposit as an invoice payment when applied, or record its external return when
   refunded. Keep registration proof distinct from the later financial action.
-- When preparing an invoice, an owner or finance staff member sets its due date and chooses or
+- When preparing an invoice, a staff member sets its due date and chooses or
   enters the auction business's external payment instructions. Show both on the issued invoice.
 - Record a payment correction or externally performed refund as a separate, attributable entry
   with a reason. Preserve the original payment, update the outstanding balance and make the
-  change visible to finance staff.
+  change visible to staff.
 - Record actual external payments even when they exceed the invoice balance; show the resulting
   credit separately from the amount due. Do not automatically apply or refund the credit. Staff
   record external refunds or corrections with a reason.
 - A bidder can see their issued invoice, recorded payments, remaining balance and any recorded
-  refund or credit. Finance staff can see the corresponding full records; other bidders cannot.
+  refund or credit. Staff can see the corresponding full records; other bidders cannot.
 - After an auction ends, show staff bidders with recorded deposits and no winning lots for external
   return and recording. Do not automatically return money or treat accepted proof as a refund.
 - If a buyer payment is corrected or refunded after the associated seller settlement is finalized,
-  show the affected invoice and settlement to finance staff for follow-up. Do not silently change
+  show the affected invoice and settlement to staff for follow-up. Do not silently change
   the finalized settlement or automatically recover money; use the auditable correction workflow.
 - On issuance, make the invoice available to the winning bidder in the application and send an
   email notification with the amount, due date and auction business's payment instructions.
@@ -348,7 +361,7 @@ scheduling, implementation and verification remain open except as decided below.
 
 ## Seller settlement
 
-- Finance staff manually select eligible lots for each settlement from a view showing those lots and their amounts. Staff download the finalized statement and provide it to the seller externally. Staff record multiple external seller payments against the finalized settlement, with the remaining balance and separate attributable correction entries. The owner accepted the [settlement design proposal](../../docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) with its remaining decisions and verification blockers; it is not implemented or verified.
+- Staff manually select eligible lots for each settlement from a view showing those lots and their amounts. Staff download the finalized statement and provide it to the seller externally. Staff record multiple external seller payments against the finalized settlement, with the remaining balance and separate attributable correction entries. The owner accepted the [settlement design proposal](../../docs/evidence/017-seller-settlement-review/seller-settlement-proposal.md) with its remaining decisions and verification blockers; it is not implemented or verified.
 
 - Staff may prepare a seller settlement for sold lots whose buyer invoices are fully paid. Show
   sale proceeds and commission separately and record the eventual payment to the seller as an
@@ -363,7 +376,7 @@ scheduling, implementation and verification remain open except as decided below.
 - Authorized staff can produce a statement for each finalized settlement and provide it to the
   seller outside AuctionPro. It shows included lots, sale proceeds, commission, adjustments and
   the amount due; a seller portal remains out of scope.
-- Owners and finance staff may record multiple external payments against a finalized settlement,
+- Staff may record multiple external payments against a finalized settlement,
   including amount, date, method and a reference where available. Show the amount paid and balance
   outstanding, with attributable correction history.
 - A seller may have multiple settlements in an auction, each containing selected eligible lots.
@@ -372,31 +385,19 @@ scheduling, implementation and verification remain open except as decided below.
 - Record the agreed commission rate before finalizing a seller's first auction settlement. Show
   the rate and calculation on draft settlements and seller statements. Later settlements use the
   then-agreed rate; finalized settlements retain the rate actually used.
-- Maintain reusable seller records with contact details and assign each lot to one seller. Limit
-  seller contact and settlement information to staff whose work requires it; sellers do not get
+- Maintain reusable seller records with contact details and assign each lot to one seller. Keep
+  seller contact and settlement information available to active staff; sellers do not get
   portal accounts in the first release.
 
 ## Financial exports
 
-- Owners and finance staff may export invoice, payment and seller-settlement records for
+- Staff may export invoice, payment and seller-settlement records for
   reconciliation. Apply the same access restrictions as the application and retain traceability
   to source records.
 
 ## Staff access
 
-- Support staff cannot see bidder names or contact details when investigating auction problems.
-  Their operational views may use auction status, error categories and opaque reference IDs for
-  triage. The detailed action and field matrix and its implementation remain to be reviewed.
-- Finance staff may approve or reject bidder registrations and set winning-lot limits. Owners and
-  auction managers retain those permissions. Current authorization and audit requirements apply.
-- Finance staff may view auction and lot status, current bids and final outcomes, but may not
-  create, edit or publish auctions.
-- Owners and finance staff may prepare and issue invoices; record buyer payments and
-  deposit returns; prepare and finalize seller settlements; and record seller payments.
-  Auction managers may view auction outcomes but cannot perform these financial actions unless
-  they also have the finance role.
-- Only the account owner may grant, change or revoke staff roles; auction managers, finance staff
-  and support staff cannot grant staff access or change their own or others' roles.
+- Active staff have all staff privileges, including auction administration, registration and proof review, financial operations and staff account management. Bidders access only their own permitted records. Individual authentication, current account status and attributable audit remain required.
 
 ## Bidder eligibility
 
@@ -433,7 +434,7 @@ scheduling, implementation and verification remain open except as decided below.
 - The auctioneer sets any required deposit amount per auction; bidders can see it before registering.
   Authorized staff manually record whether submitted proof is accepted, with the decision attributed
   to the staff member. Automatic deposit verification remains out of scope.
-- Set the deposit requirement and amount before publication and keep them fixed through bidding.
+- Set the deposit requirement and amount before publication; staff may edit them afterward.
   An exception affecting an individual bidder requires an explicit, audited staff decision.
 - Authorized staff may raise a winning-lot limit at any time. Ordinary changes cannot reduce it
   below the number of lots the bidder currently leads or has won. Require a reason and audit
@@ -454,7 +455,7 @@ scheduling, implementation and verification remain open except as decided below.
 - An accepted bid is binding. Bidders may raise their own proxy maximum before the lot closes, but
   cannot retract an accepted bid or lower a maximum through the ordinary bidder interface. Staff
   exceptions require a separately specified, auditable process.
-- Owners and auction managers may withdraw an open lot, including one with bids. Show it as
+- Staff may withdraw an open lot, including one with bids. Show it as
   withdrawn, notify affected bidders by email and do not automatically award it. Record the
   withdrawal and its effect on winning-lot counts together.
 - Bidders can see whether a closed lot was sold or passed after the outcome is recorded. A winner
@@ -463,19 +464,19 @@ scheduling, implementation and verification remain open except as decided below.
 - Published auctions and lots are publicly browsable, with auction details, dates, terms and
   registration requirements, and lot descriptions, photos, current bids and deadlines. Drafts are
   hidden. Visitors sign in to register or bid; bids are accepted only after bidding starts.
-- Owners and auction managers can create and edit drafts and explicitly publish auctions.
-- Owners and auction managers may add lots after publication but before bidding opens. Adding
+- Staff can create and edit drafts and explicitly publish auctions.
+- Staff may add lots after publication but before bidding opens. Adding
   lots once bidding has opened requires a separately specified exception process.
-- Before bidding begins, owners and auction managers may postpone a published auction's bidding
+- Before bidding begins, staff may postpone a published auction's bidding
   start time with a reason and audit record; show the updated time to bidders. Ordinary edits
   cannot move the published start time earlier.
-- Owners and auction managers may cancel a published auction before bidding opens, with a reason
+- Staff may cancel a published auction before bidding opens, with a reason
   and audit record. Show the cancellation publicly and notify registered bidders. Cancellation
   after bidding opens requires a separately specified exception process covering bids and deposits.
 - Staff may publish collection location, dates and instructions with the auction. Include those
   instructions or a link with the winner's issued invoice; arranging collection remains outside
   the application.
-- Owners and auction managers may correct a published lot's description and photos; record the
+- Staff may correct a published lot's description and photos; record the
   change and make the correction visible to bidders. Once bidding opens, ordinary edits cannot
   change the opening bid or minimum increment. Material changes that would make existing bids
   unfair require a separately specified exception process.
@@ -483,16 +484,13 @@ scheduling, implementation and verification remain open except as decided below.
   and see when they are outbid. Other bidders' names and contact details remain private. Outbid
   notifications are sent by email separately from the bid transaction. Current deadlines are
   displayed after soft-close extensions.
-- Subject to role permissions, staff can see auction status, lots and bidding activity, registration
+- Staff can see auction status, lots and bidding activity, registration
   and proof review queues, sold and passed outcomes, and consequential audit history. Failed
   notification deliveries are visible for staff or provider follow-up.
 
 ## Access, sessions and audit
 
-- Current identity and permissions govern private operations. Owners manage staff; managers operate
-  auctions and bidder readiness; finance staff review readiness and proof within their role; support
-  has limited operational access without payment evidence, deposit amounts or private review notes.
-  Bidders access their own permitted records. The detailed action and field matrix remains open.
+- Current identity and active account status govern private operations. Active staff have all staff privileges; bidders access their own permitted records.
 - Following completed revocation, deny subsequent private requests. A mutation that has passed its
   protected authorization decision point may finish before revocation completes; an existing read
   or issued proof link may continue until it finishes or expires. Link lifetime, storage revocation
@@ -505,7 +503,7 @@ scheduling, implementation and verification remain open except as decided below.
 - Consequential business changes and their required audit and related effects succeed or fail
   together. Audit records include actor, time and relevant resources, with appropriate before/after
   state; ordinary users and workers cannot silently rewrite or delete history.
-- Audit views use explicit action-specific, role-appropriate fields, including in exports and alternate
+- Audit views use explicit action-specific, action-appropriate fields, including in exports and alternate
   paths. Unknown actions expose only reviewed common fields. Proof contents, private links, staff
   notes, free-text reasons and email contents are not exposed merely because they are attached to an
   event. Authorized proof viewing and review are audited without recording document contents or links.

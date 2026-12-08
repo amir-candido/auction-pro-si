@@ -9,6 +9,6 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 ## Refined proposal: Draft and publish an auction
 
-Blocked by: [Staff access and audit matrix](../review-staff-roles-audit-and-field-access/README.md), [Protected synthetic path](../establish-application-identity-and-authorization/README.md). Owners and managers publish configured
-   drafts; visitors see published information. Accept when draft privacy, role checks and fixed
-   published terms are enforced. Seam: API and RLS access tests with a synthetic auction.
+Blocked by: [Staff access and audit matrix](../review-staff-access-and-audit/README.md), [Protected synthetic path](../establish-application-identity-and-authorization/README.md). Staff publish configured
+   drafts; visitors see published information. Accept when draft privacy and account checks are enforced,
+   and staff can edit published auction details. Seam: API and RLS access tests with a synthetic auction.

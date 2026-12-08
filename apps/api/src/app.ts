@@ -1,7 +1,13 @@
 import express from 'express';
-import { registrationRoutes, type AppConfig } from './registrations/routes.ts';
+import { registrationRoutes, type RegistrationDependencies } from './registrations/routes.ts';
+import { publicationRoutes, type PublicationConfig } from './publication/routes.ts';
 
-export function createApp(config: AppConfig) {
+export type AppDependencies = RegistrationDependencies & {
+  trustedHosts: readonly string[];
+  publication?: PublicationConfig;
+};
+
+export function createApp(config: AppDependencies) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false);
@@ -12,6 +18,12 @@ export function createApp(config: AppConfig) {
     }
     next();
   });
-  app.use(registrationRoutes(config));
+  app.use(registrationRoutes({
+    pool: config.pool,
+    issuer: config.issuer,
+    clientId: config.clientId,
+    getKey: config.getKey,
+  }));
+  if (config.publication) app.use(publicationRoutes(config.publication));
   return app;
 }

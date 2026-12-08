@@ -3,7 +3,12 @@ import { readFile } from 'node:fs/promises';
 import type { Client } from 'pg';
 
 // Append reviewed migrations here; previously applied migration text is immutable.
-const migrations = ['001_registration.sql'];
+const migrations = [
+  '001_registration.sql',
+  '002_staff_access.sql',
+  '003_publication.sql',
+  '004_edit_published_auction.sql',
+];
 
 export async function migrate(client: Client) {
   const role = await client.query(`SELECT session_user = 'auction_migrator'

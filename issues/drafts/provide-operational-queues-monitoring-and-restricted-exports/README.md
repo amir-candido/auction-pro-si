@@ -17,7 +17,7 @@ shared [sending and retry capability](../deliver-and-monitor-auction-notificatio
 The owner also chose to include critical-path instrumentation in the issue introducing that path;
 separate staff queues and exports are appropriate when they have distinct, reviewable outcomes.
 
-Blocked by: [Staff access and audit matrix](../review-staff-roles-audit-and-field-access/README.md) and each observed capability;
+Blocked by: [Staff access and audit matrix](../review-staff-access-and-audit/README.md) and each observed capability;
     create smaller issues alongside those slices. Authorized staff can act on relevant failures
     and provider support sees restricted operational information. Accept when each selected queue,
     metric or export is actionable and its alternate paths enforce field restrictions. Seam:

@@ -16,9 +16,7 @@ auction and its lots. Bidders need to understand what they can do and what needs
 
 - **Auction business owners** need confidence that their auctions are controlled, their staff can
   operate effectively and important decisions can be explained.
-- **Auction managers** prepare catalogues, run auctions, monitor activity and resolve exceptions.
-- **Registration and finance staff** review proof of payment, record deposit decisions and manage
-  bidder eligibility within their permissions.
+- **Staff** prepare catalogues, run auctions, review registrations, handle financial work and resolve exceptions.
 - **Bidders** need a clear path from registration to bidding, understandable restrictions and
   reliable information about bids and outcomes.
 - **The AuctionPro provider** operates and supports each installation with controlled access and

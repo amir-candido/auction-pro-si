@@ -34,6 +34,15 @@ export async function createFixture() {
   } else if (roles.rowCount !== 3) {
     throw new Error('Incomplete synthetic role provisioning');
   }
+  // Existing disposable clusters may predate the staff runtime role.
+  await admin.query(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'staff_runtime') THEN
+      CREATE ROLE staff_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'public_read') THEN
+      CREATE ROLE public_read LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    END IF;
+  END $$`);
   await admin.query(`DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'auction_fixture') THEN CREATE ROLE auction_fixture NOLOGIN; END IF;
   END $$`);
@@ -47,6 +56,7 @@ export async function createFixture() {
     GRANT INSERT, SELECT, UPDATE ON ALL TABLES IN SCHEMA auction_app TO auction_fixture;
     CREATE POLICY fixture_identity ON auction_app.account_identity TO auction_fixture USING (true) WITH CHECK (true);
     CREATE POLICY fixture_account ON auction_app.account TO auction_fixture USING (true) WITH CHECK (true);
+    CREATE POLICY fixture_auction ON auction_app.auction TO auction_fixture USING (true) WITH CHECK (true);
     CREATE POLICY fixture_registration ON auction_app.registration TO auction_fixture USING (true) WITH CHECK (true);`);
   await migrator.end();
   const setup = new pg.Client({ ...connection, user: 'postgres', database: db });

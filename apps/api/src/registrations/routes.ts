@@ -1,60 +1,14 @@
 import express from 'express';
-import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { authenticate, type AuthenticationConfig } from '../auth/authenticate.ts';
 import type { Pool } from 'pg';
 import { readRegistration } from '../db/registration-read.ts';
-
-export type AppConfig = {
+export type RegistrationDependencies = AuthenticationConfig & {
   pool: Pool;
-  issuer: string;
-  clientId: string;
-  getKey: JWTVerifyGetKey;
-  trustedHosts: readonly string[];
 };
 
-export function registrationRoutes(config: AppConfig) {
+export function registrationRoutes(config: RegistrationDependencies) {
   const router = express.Router();
-  router.get('/registrations/:id', async (req, res) => {
-    const token = /^Bearer ([^\s]+)$/.exec(req.header('authorization') ?? '')?.[1];
-    if (!token) {
-      res.sendStatus(401);
-      return;
-    }
-    let subject: string;
-    try {
-      const { payload } = await jwtVerify(token, config.getKey, {
-        issuer: config.issuer,
-        algorithms: ['RS256'],
-        // jose rejects ages greater than this value; 299 excludes the 300-second boundary.
-        requiredClaims: ['exp', 'iat', 'sub'],
-        maxTokenAge: 299,
-      });
-      if (
-        payload.token_use !== 'access' ||
-        payload.client_id !== config.clientId ||
-        typeof payload.sub !== 'string' ||
-        !payload.sub.trim()
-      ) {
-        res.sendStatus(401);
-        return;
-      }
-      subject = payload.sub;
-    } catch (error) {
-      if (
-        error instanceof errors.JWTExpired ||
-        error instanceof errors.JWTClaimValidationFailed ||
-        error instanceof errors.JWTInvalid ||
-        error instanceof errors.JWSInvalid ||
-        error instanceof errors.JWSSignatureVerificationFailed ||
-        error instanceof errors.JOSENotSupported ||
-        error instanceof errors.JWKSNoMatchingKey
-      ) {
-        res.sendStatus(401);
-        return;
-      }
-      console.error(JSON.stringify({ event: 'authentication_key_unavailable' }));
-      res.sendStatus(503);
-      return;
-    }
+  router.get<{ id: string }>('/registrations/:id', authenticate(config), async (req, res) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) {
       res.sendStatus(404);
       return;
@@ -65,7 +19,7 @@ export function registrationRoutes(config: AppConfig) {
         {
           provider: 'cognito',
           pool: config.issuer,
-          subject,
+          subject: res.locals.subject,
         },
         req.params.id,
       );

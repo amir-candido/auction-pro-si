@@ -24,8 +24,17 @@ trusted API: arbitrary SQL as the runtime role can assert another identity. See 
 [implementation evidence](../../issues/drafts/protected-registration-read/README.md#local-implementation-progress---2026-12-06)
 and [API instructions](../../apps/api/README.md).
 
+The local publication slice adds a staff membership table, a separate staff runtime role and a
+public read role. Fixed security-definer functions use transaction-local identity, lock the
+active staff account before the auction, and run as the non-login owner under forced RLS. Draft
+edits and publication use version preconditions; publication inserts its attributed audit in the
+same transaction. Public RLS exposes published auctions only. Runtime roles do not receive direct
+auction or audit writes. [Local evidence](../evidence/create-and-publish-an-auction/local-verification-2026-12-07.md)
+records verification and outstanding browser and deployment checks. Transactional PostgreSQL
+audit does not by itself establish the release's full tamper-resistance requirement.
+
 Protect proof documents in private, encrypted installation-scoped storage. Validate uploads,
-restrict access to authorized owners and staff, use short-lived access and audit required access.
+restrict access to the owning bidder and active staff, use short-lived access and audit required access.
 Do not place proof contents, private links, tokens or secrets in logs. Preserve consequential audit
 history and apply role-specific projections and redaction to all access paths.
 

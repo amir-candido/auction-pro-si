@@ -1,4 +1,4 @@
-# Protected registration read
+# Local API slices
 
 This local slice exposes `GET /registrations/:id`. It validates a Cognito access token, asserts
 the verified provider, issuer and subject within a PostgreSQL transaction, and reads the bidder's
@@ -19,8 +19,10 @@ tokens. They never target an environment selected by an external database URL.
 ## Provisioning and startup
 
 `role-provisioning.sql` is a one-time cluster bootstrap for a controlled administrator. It
-creates the non-login `auction_owner`, the `auction_migrator` login and the `bidder_read`
-login. It fails if those roles already exist. The administrator must separately allow the owner
+creates the non-login `auction_owner`, the `auction_migrator` login and the `bidder_read`,
+`staff_runtime` and `public_read` logins. It fails if those roles already exist. Existing
+synthetic clusters may provision the two new login roles separately with the same restricted
+attributes before running migration 003. The administrator must separately allow the owner
 to create the application and migration schemas in the intended database, and provision
 role-specific authentication and connection access. Do not embed credentials in the SQL.
 
@@ -40,3 +42,50 @@ The Cognito resolver caches keys for ten minutes and refreshes an unknown key at
 that remains unknown is rejected as invalid. Fetch or malformed-key failures return 503.
 Synthetic tests exercise cached keys, outage and rotation; real Cognito, reverse-proxy,
 credential delivery and deployment behavior remain unverified.
+
+## Auction publication
+
+Enable the publication routes by supplying `STAFF_DATABASE_URL`, `PUBLIC_DATABASE_URL`,
+`STAFF_COGNITO_ISSUER`, and `STAFF_COGNITO_CLIENT_ID` together. The staff issuer must differ
+from the bidder issuer. The database URLs use the corresponding restricted login roles and the
+same installation database. Runtime checks role attributes, protected table ownership and forced
+RLS, direct write privileges, and the publication function boundary before enabling the routes.
+
+The staff API creates and lists auctions at `/staff/auctions`, saves draft or published details with `PUT
+/staff/auctions/:id`, and publishes its saved version with `POST /staff/auctions/:id/publish`.
+Both writes use the current staff account and transaction-local verified identity. Public list
+and detail reads are `/auctions` and `/auctions/:id`; their database role sees published rows
+only. Draft edits and publication use version preconditions; publication validates after locking
+and writes its audit record in the same transaction. Published edits retain the prior terms and
+terms version in the audit event when terms change. Runtime logins cannot directly change the
+auction or audit tables. The security-definer functions execute as the non-login owner under
+forced RLS and fixed search paths. The API's asserted identity is trusted in the same way as the
+existing protected registration read; direct arbitrary SQL under a runtime credential is not an
+identity boundary.
+
+The staff app offers `/publication`, using Cognito authorization code with PKCE and a
+five-minute API token held in memory. Configure `VITE_STAFF_AUTH_DOMAIN` and
+`VITE_STAFF_CLIENT_ID` for its public Cognito app client; its callback and logout URI are
+`<staff origin>/publication`. `VITE_STAFF_PUBLICATION_LIVE=true` selects it at the staff root.
+The bidder app offers `/published`; `VITE_PUBLICATION_LIVE=true` selects it at the public root.
+The Vite development servers proxy `/api` to loopback port 3000. A deployment proxy must route
+the same prefix to the API and serve the app routes; those deployment settings, Cognito session
+behavior and audit tamper resistance still require verification.
+
+For a disposable browser exercise, run `node apps/api/tests/browser-harness.ts` from the
+repository root, then in separate terminals run:
+
+```sh
+cd apps/staff-web
+VITE_STAFF_AUTH_DOMAIN=http://127.0.0.1:3101 VITE_STAFF_CLIENT_ID=synthetic-client npx vite --host 127.0.0.1 --port 5173 --strictPort
+```
+
+```sh
+cd apps/bidder-web
+npx vite --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Open `http://127.0.0.1:5173/publication` and `http://127.0.0.1:5174/published`. The harness
+uses a disposable marked database and a fake loopback identity provider that signs synthetic
+tokens; it is only for local browser testing. Stop the harness with Ctrl-C to drop its fixture
+database. The real Cognito flow is not verified by this exercise.

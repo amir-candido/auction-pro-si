@@ -2,6 +2,53 @@
 
 ## Current objective and authorization
 
+The owner accepted and requested the staff publication architecture proposal. Session and
+publication-client extraction and editing workflow improvements are implemented in the working
+tree; [task and coverage limits](issues/drafts/staff-publication-architecture/README.md) and
+[verification](docs/evidence/staff-publication-architecture/verification.md) record the result.
+The synthetic browser exercise remains deferred by owner direction, so screen interactions are
+not end-to-end verified. Next review the changes and choose when to resume that exercise.
+
+The owner accepted the publication HTTP contract direction and authorized implementation. The
+explicit projections, shared wire types, full-replacement validation, client update and HTTP
+contract are locally verified in the working tree; see the [task](issues/drafts/publication-api-contract/README.md)
+and [evidence](docs/evidence/publication-api-contract/verification.md). Next review the working-tree
+changes and choose subsequent work. The publication browser exercise and deployed verification
+remain deferred; coordinate any independently deployed consumers before rollout.
+
+The owner accepted the publication database maintainability proposal. Its contract, generated schema reference, drift check and targeted tests are locally verified; the [local task](issues/drafts/publication-database-maintainability/README.md) and [verification record](docs/evidence/publication-database-maintainability/verification.md) record details and limits. Next, review the working-tree changes and decide the next capability; preserve the deferred browser and deployed verification boundaries below.
+
+The owner approved the [API code architecture direction](docs/architecture/code-architecture.md)
+and the focused API refactor. Shared authentication and protected transactions, publication queries,
+and startup checks are organized accordingly. The owner deferred the publication browser exercise;
+do not resume it automatically. It remains required before end-to-end verification can be claimed.
+
+The owner directed that staff can edit an auction after creation, including after publication,
+and requested the implementation without further discussion of downstream participation effects.
+This supersedes the previous fixed-after-publication direction. Migration 004 and the staff form
+implement this for the current auction fields; catalogue and schedule capabilities remain separate.
+
+On 2026-12-07 the owner selected two account types: active staff have all staff privileges and bidders access their own permitted records. Individual authentication, account activity, bidder ownership and attributable audit remain required. Continue the authorized auction-publication slice using this model.
+
+The owner accepted the draft-and-publish plan and authorized implementation on 2026-12-07. The
+first slice is the staff and public publication journey; lots and scheduling remain separate.
+The owner reaffirmed local implementation authorization and the single staff role. The
+[implementation investigation](issues/drafts/create-and-publish-an-auction/03-implementation-review.md#local-implementation-investigation---2026-12-07)
+records the implemented staff and public boundaries. API and database checks pass with synthetic
+data. The [local verification record](docs/evidence/create-and-publish-an-auction/local-verification-2026-12-07.md)
+tracks the deferred browser journey: the browser-control host was unavailable. Complete that
+exercise when resumed before claiming the end-to-end slice verified. Deployed Cognito, proxy and audit acceptance
+remain separate.
+The [implementation review](issues/drafts/create-and-publish-an-auction/03-implementation-review.md)
+records the owner's selection of transactional PostgreSQL audit for the local slice. Publication browser verification remains
+outstanding. The owner previously selected refinement of draft and publish an auction as the next capability. In the current
+interview, the owner agreed that an auction may be published without lots, that publication requires
+a title, future bidding start, named time zone, terms, CAD, buyer premium and an explicit deposit
+requirement, and that the first usable slice should include staff and public screens. The owner
+confirmed this direction and requested the existing Cloudscape installation for the staff screen.
+The [local publication spec](issues/drafts/create-and-publish-an-auction/01-publication-spec.md) and
+[issue breakdown](issues/drafts/create-and-publish-an-auction/02-issue-breakdown.md) are accepted as the implementation direction.
+Tracker publication has not been requested.
 The project is restarting its Express API and database while retaining the bidder and staff web
 previews. A protected registration read is implemented and locally tested. The owner approved the first-release database
 proposal and identified implementation as the next phase. Use synthetic data and retain the
@@ -26,7 +73,7 @@ The role manifest, migration, Express startup, Cognito key resolver and syntheti
 `apps/api/`. [Local verification](docs/evidence/protected-registration-read/local-verification-2026-12-06.md)
 records the working-tree results and deployment gates. The deployment PostgreSQL version and
 actual provisioning, Cognito, proxy and logout verification remain outstanding. The next action
-is to review that local slice and select the next authorized vertical slice; deployed verification
+is to select the next task; the synthetic publication browser exercise is deferred. Deployed verification
 is user-operated and separately authorized. The owner confirmed
 [one stable registration per bidder and auction](docs/architecture/decisions.md#registration-identity---2026-12-06),
 with each resubmission and prior decision retained against it. Publication and deployed
