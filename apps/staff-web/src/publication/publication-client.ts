@@ -29,6 +29,16 @@ export function publicationClient(request: StaffRequest) {
   return {
     listAuctions: () => operation<StaffAuction[]>('/staff/auctions'),
     createDraft: () => operation<{ id: string }>('/staff/auctions', { method: 'POST' }),
+    deleteDraft: (id: string, version: number) =>
+      operation<{ deleted: boolean }>(`/staff/auctions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ version }),
+      }),
+    createWithDetails: (details: SaveAuctionRequest) =>
+      operation<{ id: string; version: number }>('/staff/auctions', {
+        method: 'POST',
+        body: JSON.stringify(details),
+      }),
     saveAuction: (id: string, details: SaveAuctionRequest) =>
       operation<{ version: number }>(`/staff/auctions/${encodeURIComponent(id)}`, {
         method: 'PUT',

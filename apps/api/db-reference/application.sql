@@ -39,14 +39,41 @@ CREATE FUNCTION auction_app.create_draft() RETURNS uuid
     SET search_path TO 'pg_catalog', 'auction_app'
     AS $$
 DECLARE actor uuid := auction_app.lock_staff_actor(); draft uuid := pg_catalog.gen_random_uuid();
+  default_currency text;
 BEGIN
-  INSERT INTO auction_app.auction (id) VALUES (draft);
+  SELECT currency INTO default_currency FROM auction_app.auctioneer_settings WHERE singleton;
+  INSERT INTO auction_app.auction (id, currency) VALUES (draft, coalesce(default_currency, 'CAD'));
   INSERT INTO auction_app.publication_audit (auction_id, actor_id, action) VALUES (draft, actor, 'created');
   RETURN draft;
 END $$;
 
 
 ALTER FUNCTION auction_app.create_draft() OWNER TO auction_owner;
+
+--
+-- Name: delete_draft(uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE
+  actor uuid := auction_app.lock_staff_actor();
+  item auction_app.auction%ROWTYPE;
+BEGIN
+  SELECT * INTO item FROM auction_app.auction WHERE id = draft FOR UPDATE;
+  IF NOT FOUND OR item.status <> 'draft' OR item.published_at IS NOT NULL OR item.version IS DISTINCT FROM expected_version THEN
+    RAISE EXCEPTION 'draft changed or unavailable' USING ERRCODE = '40001';
+  END IF;
+  DELETE FROM auction_app.publication_audit WHERE auction_id = draft;
+  DELETE FROM auction_app.auction WHERE id = draft;
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE EXCEPTION 'draft has related records' USING ERRCODE = '40001';
+END $$;
+
+
+ALTER FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) OWNER TO auction_owner;
 
 --
 -- Name: lock_staff_actor(); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -104,6 +131,84 @@ END $$;
 ALTER FUNCTION auction_app.publish_draft(draft uuid, expected_version integer) OWNER TO auction_owner;
 
 --
+-- Name: read_auctioneer_settings(); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.read_auctioneer_settings() RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); result jsonb;
+BEGIN
+  SELECT jsonb_build_object('businessName', business_name, 'tagline', tagline, 'legalName', legal_name,
+    'email', email, 'phone', phone, 'website', website, 'address', address, 'pickup', pickup, 'timezone', timezone, 'currency', currency, 'defaultBuyerPremiumPercent', default_buyer_premium_percent, 'defaultTerms', default_terms, 'defaultDepositRequired', default_deposit_required, 'defaultDepositAmountCents', default_deposit_amount_cents, 'defaultBidIncrementCents', default_bid_increment_cents, 'defaultSoftCloseWindowSeconds', default_soft_close_window_seconds, 'defaultSoftCloseDurationSeconds', default_soft_close_duration_seconds, 'defaultSoftCloseCap', default_soft_close_cap, 'defaultCollectionLocation', default_collection_location, 'registrationInstructions', registration_instructions, 'siteHeaderColor', site_header_color, 'siteAccentColor', site_accent_color, 'siteBackgroundColor', site_background_color, 'siteAnnouncement', site_announcement, 'catalogueSort', catalogue_sort, 'homeHeading', home_heading, 'homeIntro', home_intro, 'heroImage', hero_image, 'heroAlt', hero_alt, 'about', about, 'footerMessage', footer_message, 'helpUrl', help_url, 'termsUrl', terms_url, 'privacyUrl', privacy_url, 'instagramUrl', instagram_url, 'facebookUrl', facebook_url)
+    INTO result FROM auction_app.auctioneer_settings WHERE singleton;
+  RETURN coalesce(result, '{"businessName":"","tagline":"","legalName":"","email":"","phone":"","website":"","address":"","pickup":"","timezone":"America/Edmonton","currency":"CAD","defaultBuyerPremiumPercent":"","defaultTerms":"","defaultDepositRequired":"","defaultDepositAmountCents":"","defaultBidIncrementCents":"","defaultSoftCloseWindowSeconds":"","defaultSoftCloseDurationSeconds":"","defaultSoftCloseCap":"","defaultCollectionLocation":"","registrationInstructions":"","siteHeaderColor":"#34473a","siteAccentColor":"#a65d40","siteBackgroundColor":"#fafaf6","siteAnnouncement":"","catalogueSort":"lot_number","homeHeading":"","homeIntro":"","heroImage":"","heroAlt":"","about":"","footerMessage":"","helpUrl":"","termsUrl":"","privacyUrl":"","instagramUrl":"","facebookUrl":""}'::jsonb);
+END $$;
+
+
+ALTER FUNCTION auction_app.read_auctioneer_settings() OWNER TO auction_owner;
+
+--
+-- Name: save_auctioneer_settings(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.save_auctioneer_settings(data jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $_$
+DECLARE actor uuid := auction_app.lock_staff_actor(); previous jsonb;
+BEGIN
+  IF data->>'currency' !~ '^[A-Z]{3}$' OR btrim(data->>'businessName') = '' OR NOT EXISTS
+    (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = data->>'timezone') THEN
+    RAISE EXCEPTION 'invalid settings' USING ERRCODE = '22023';
+  END IF;
+  SELECT to_jsonb(s) - 'singleton' INTO previous FROM auction_app.auctioneer_settings s WHERE singleton FOR UPDATE;
+  IF previous IS NOT NULL AND previous->>'currency' <> data->>'currency' THEN
+    data := data || jsonb_build_object('defaultDepositRequired', CASE WHEN data->>'defaultDepositRequired' = 'yes' THEN '' ELSE data->>'defaultDepositRequired' END, 'defaultDepositAmountCents', '', 'defaultBidIncrementCents', '');
+  END IF;
+  INSERT INTO auction_app.auctioneer_settings (currency, singleton, business_name, tagline, legal_name, email, phone, website, address, pickup, timezone, default_buyer_premium_percent, default_terms, default_deposit_required, default_deposit_amount_cents, default_bid_increment_cents, default_soft_close_window_seconds, default_soft_close_duration_seconds, default_soft_close_cap, default_collection_location, registration_instructions, site_header_color, site_accent_color, site_background_color, site_announcement, catalogue_sort, home_heading, home_intro, hero_image, hero_alt, about, footer_message, help_url, terms_url, privacy_url, instagram_url, facebook_url)
+    VALUES (data->>'currency', true, data->>'businessName', data->>'tagline', data->>'legalName', data->>'email', data->>'phone', data->>'website', data->>'address', data->>'pickup', data->>'timezone', data->>'defaultBuyerPremiumPercent', data->>'defaultTerms', data->>'defaultDepositRequired', data->>'defaultDepositAmountCents', data->>'defaultBidIncrementCents', data->>'defaultSoftCloseWindowSeconds', data->>'defaultSoftCloseDurationSeconds', data->>'defaultSoftCloseCap', data->>'defaultCollectionLocation', data->>'registrationInstructions', data->>'siteHeaderColor', data->>'siteAccentColor', data->>'siteBackgroundColor', data->>'siteAnnouncement', data->>'catalogueSort', data->>'homeHeading', data->>'homeIntro', data->>'heroImage', data->>'heroAlt', data->>'about', data->>'footerMessage', data->>'helpUrl', data->>'termsUrl', data->>'privacyUrl', data->>'instagramUrl', data->>'facebookUrl')
+  ON CONFLICT (singleton) DO UPDATE SET currency = excluded.currency, business_name = excluded.business_name, tagline = excluded.tagline,
+    legal_name = excluded.legal_name, email = excluded.email, phone = excluded.phone, website = excluded.website,
+    address = excluded.address, pickup = excluded.pickup, timezone = excluded.timezone,
+    default_buyer_premium_percent = excluded.default_buyer_premium_percent,
+    default_terms = excluded.default_terms,
+    default_deposit_required = excluded.default_deposit_required,
+    default_deposit_amount_cents = excluded.default_deposit_amount_cents,
+    default_bid_increment_cents = excluded.default_bid_increment_cents,
+    default_soft_close_window_seconds = excluded.default_soft_close_window_seconds,
+    default_soft_close_duration_seconds = excluded.default_soft_close_duration_seconds,
+    default_soft_close_cap = excluded.default_soft_close_cap,
+    default_collection_location = excluded.default_collection_location,
+    registration_instructions = excluded.registration_instructions,
+    site_header_color = excluded.site_header_color,
+    site_accent_color = excluded.site_accent_color,
+    site_background_color = excluded.site_background_color,
+    site_announcement = excluded.site_announcement,
+    catalogue_sort = excluded.catalogue_sort,
+    home_heading = excluded.home_heading,
+    home_intro = excluded.home_intro,
+    hero_image = excluded.hero_image,
+    hero_alt = excluded.hero_alt,
+    about = excluded.about,
+    footer_message = excluded.footer_message,
+    help_url = excluded.help_url,
+    terms_url = excluded.terms_url,
+    privacy_url = excluded.privacy_url,
+    instagram_url = excluded.instagram_url,
+    facebook_url = excluded.facebook_url;
+  BEGIN
+    INSERT INTO auction_app.auctioneer_settings_audit (actor_id, previous_settings) VALUES (actor, previous);
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE EXCEPTION 'settings audit unavailable' USING ERRCODE = 'P0001';
+  END;
+END $_$;
+
+
+ALTER FUNCTION auction_app.save_auctioneer_settings(data jsonb) OWNER TO auction_owner;
+
+--
 -- Name: save_draft(uuid, integer, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -114,7 +219,8 @@ CREATE FUNCTION auction_app.save_draft(draft uuid, expected_version integer, dat
 DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
   updated auction_app.auction%ROWTYPE;
 BEGIN
-  IF (NULLIF(data->>'startsAt', '') IS NOT NULL AND data->>'startsAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
+  IF (NULLIF(data->>'closesAt', '') IS NOT NULL AND data->>'closesAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
+    OR (NULLIF(data->>'startsAt', '') IS NOT NULL AND data->>'startsAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
     OR (NULLIF(data->>'buyerPremiumPercent', '') IS NOT NULL AND data->>'buyerPremiumPercent' !~ '^[0-9]+(\.[0-9]{1,4})?$') THEN
     RAISE EXCEPTION 'invalid auction details' USING ERRCODE = '22023';
   END IF;
@@ -122,7 +228,10 @@ BEGIN
   IF NOT FOUND OR previous.version <> expected_version THEN
     RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
   END IF;
-  UPDATE auction_app.auction SET title = NULLIF(data->>'title', ''),
+  UPDATE auction_app.auction SET description = NULLIF(data->>'description', ''),
+    closes_at = NULLIF(data->>'closesAt', '')::timestamptz,
+    collection_location = NULLIF(data->>'collectionLocation', ''),
+    collection_instructions = NULLIF(data->>'collectionInstructions', ''), title = NULLIF(data->>'title', ''),
     starts_at = NULLIF(data->>'startsAt', '')::timestamptz,
     time_zone = NULLIF(data->>'timeZone', ''), terms = NULLIF(data->>'terms', ''),
     buyer_premium_percent = NULLIF(data->>'buyerPremiumPercent', '')::numeric,
@@ -204,7 +313,12 @@ CREATE TABLE auction_app.auction (
     deposit_amount_cents bigint,
     version integer DEFAULT 0 NOT NULL,
     published_at timestamp with time zone,
-    CONSTRAINT auction_currency_check CHECK ((currency = 'CAD'::text)),
+    description text,
+    closes_at timestamp with time zone,
+    collection_location text,
+    collection_instructions text,
+    CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
+    CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
 );
 
@@ -212,6 +326,91 @@ ALTER TABLE ONLY auction_app.auction FORCE ROW LEVEL SECURITY;
 
 
 ALTER TABLE auction_app.auction OWNER TO auction_owner;
+
+--
+-- Name: auctioneer_settings; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.auctioneer_settings (
+    singleton boolean DEFAULT true NOT NULL,
+    business_name text NOT NULL,
+    tagline text NOT NULL,
+    legal_name text NOT NULL,
+    email text NOT NULL,
+    phone text NOT NULL,
+    website text NOT NULL,
+    address text NOT NULL,
+    pickup text NOT NULL,
+    timezone text NOT NULL,
+    default_buyer_premium_percent text DEFAULT ''::text NOT NULL,
+    default_terms text DEFAULT ''::text NOT NULL,
+    default_deposit_required text DEFAULT ''::text NOT NULL,
+    default_deposit_amount_cents text DEFAULT ''::text NOT NULL,
+    default_bid_increment_cents text DEFAULT ''::text NOT NULL,
+    default_soft_close_window_seconds text DEFAULT ''::text NOT NULL,
+    default_soft_close_duration_seconds text DEFAULT ''::text NOT NULL,
+    default_soft_close_cap text DEFAULT ''::text NOT NULL,
+    default_collection_location text DEFAULT ''::text NOT NULL,
+    currency text DEFAULT 'CAD'::text NOT NULL,
+    registration_instructions text DEFAULT ''::text NOT NULL,
+    site_header_color text DEFAULT '#34473a'::text NOT NULL,
+    site_accent_color text DEFAULT '#a65d40'::text NOT NULL,
+    site_background_color text DEFAULT '#fafaf6'::text NOT NULL,
+    site_announcement text DEFAULT ''::text NOT NULL,
+    catalogue_sort text DEFAULT 'lot_number'::text NOT NULL,
+    home_heading text DEFAULT ''::text NOT NULL,
+    home_intro text DEFAULT ''::text NOT NULL,
+    hero_image text DEFAULT ''::text NOT NULL,
+    hero_alt text DEFAULT ''::text NOT NULL,
+    about text DEFAULT ''::text NOT NULL,
+    footer_message text DEFAULT ''::text NOT NULL,
+    help_url text DEFAULT ''::text NOT NULL,
+    terms_url text DEFAULT ''::text NOT NULL,
+    privacy_url text DEFAULT ''::text NOT NULL,
+    instagram_url text DEFAULT ''::text NOT NULL,
+    facebook_url text DEFAULT ''::text NOT NULL,
+    CONSTRAINT auctioneer_settings_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT auctioneer_settings_singleton_check CHECK (singleton),
+    CONSTRAINT settings_default_deposit_check CHECK (((default_deposit_required = ANY (ARRAY[''::text, 'yes'::text, 'no'::text])) AND
+CASE
+    WHEN (default_deposit_required = 'yes'::text) THEN (default_deposit_amount_cents ~ '^[1-9][0-9]*$'::text)
+    ELSE (default_deposit_amount_cents = ''::text)
+END)),
+    CONSTRAINT settings_default_increment_check CHECK (((default_bid_increment_cents = ''::text) OR (default_bid_increment_cents ~ '^[1-9][0-9]*$'::text))),
+    CONSTRAINT settings_default_premium_check CHECK (
+CASE
+    WHEN (default_buyer_premium_percent = ''::text) THEN true
+    WHEN (default_buyer_premium_percent ~ '^[0-9]+(\.[0-9]{1,4})?$'::text) THEN ((default_buyer_premium_percent)::numeric <= (100)::numeric)
+    ELSE false
+END),
+    CONSTRAINT settings_default_soft_close_check CHECK (
+CASE
+    WHEN ((default_soft_close_window_seconds = ''::text) AND (default_soft_close_duration_seconds = ''::text)) THEN (default_soft_close_cap = ''::text)
+    WHEN ((default_soft_close_window_seconds ~ '^[1-9][0-9]*$'::text) AND (default_soft_close_duration_seconds ~ '^[1-9][0-9]*$'::text)) THEN (((default_soft_close_duration_seconds)::numeric >= (default_soft_close_window_seconds)::numeric) AND ((default_soft_close_cap = ''::text) OR (default_soft_close_cap ~ '^[1-9][0-9]*$'::text)))
+    ELSE false
+END)
+);
+
+ALTER TABLE ONLY auction_app.auctioneer_settings FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.auctioneer_settings OWNER TO auction_owner;
+
+--
+-- Name: auctioneer_settings_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.auctioneer_settings_audit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    actor_id uuid NOT NULL,
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    previous_settings jsonb
+);
+
+ALTER TABLE ONLY auction_app.auctioneer_settings_audit FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.auctioneer_settings_audit OWNER TO auction_owner;
 
 --
 -- Name: publication_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
@@ -295,6 +494,22 @@ ALTER TABLE ONLY auction_app.auction
 
 
 --
+-- Name: auctioneer_settings_audit auctioneer_settings_audit_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.auctioneer_settings_audit
+    ADD CONSTRAINT auctioneer_settings_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auctioneer_settings auctioneer_settings_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.auctioneer_settings
+    ADD CONSTRAINT auctioneer_settings_pkey PRIMARY KEY (singleton);
+
+
+--
 -- Name: publication_audit publication_audit_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
 --
 
@@ -346,6 +561,14 @@ CREATE INDEX registration_auction_id_idx ON auction_app.registration USING btree
 
 ALTER TABLE ONLY auction_app.account_identity
     ADD CONSTRAINT account_identity_account_id_fkey FOREIGN KEY (account_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: auctioneer_settings_audit auctioneer_settings_audit_actor_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.auctioneer_settings_audit
+    ADD CONSTRAINT auctioneer_settings_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES auction_app.account(id);
 
 
 --
@@ -440,6 +663,36 @@ CREATE POLICY auction_staff_read ON auction_app.auction FOR SELECT TO staff_runt
 
 
 --
+-- Name: auctioneer_settings; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.auctioneer_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: auctioneer_settings_audit; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.auctioneer_settings_audit ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: publication_audit audit_owner_draft_delete; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY audit_owner_draft_delete ON auction_app.publication_audit FOR DELETE TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.auction a
+  WHERE ((a.id = publication_audit.auction_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
+
+
+--
+-- Name: publication_audit audit_owner_draft_select; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY audit_owner_draft_select ON auction_app.publication_audit FOR SELECT TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.auction a
+  WHERE ((a.id = publication_audit.auction_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
+
+
+--
 -- Name: publication_audit audit_owner_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
 --
 
@@ -513,6 +766,24 @@ CREATE POLICY registration_for_owner ON auction_app.registration FOR SELECT TO b
 
 
 --
+-- Name: auctioneer_settings_audit settings_audit_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY settings_audit_insert ON auction_app.auctioneer_settings_audit FOR INSERT TO auction_owner WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account
+  WHERE (staff_account.account_id = auctioneer_settings_audit.actor_id))));
+
+
+--
+-- Name: auctioneer_settings settings_owner; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY settings_owner ON auction_app.auctioneer_settings TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account)));
+
+
+--
 -- Name: staff_account; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
 --
 
@@ -561,6 +832,14 @@ GRANT ALL ON FUNCTION auction_app.create_draft() TO staff_runtime;
 
 
 --
+-- Name: FUNCTION delete_draft(draft uuid, expected_version integer); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION lock_staff_actor(); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -573,6 +852,22 @@ REVOKE ALL ON FUNCTION auction_app.lock_staff_actor() FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION auction_app.publish_draft(draft uuid, expected_version integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.publish_draft(draft uuid, expected_version integer) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION read_auctioneer_settings(); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.read_auctioneer_settings() FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.read_auctioneer_settings() TO staff_runtime;
+
+
+--
+-- Name: FUNCTION save_auctioneer_settings(data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.save_auctioneer_settings(data jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.save_auctioneer_settings(data jsonb) TO staff_runtime;
 
 
 --
@@ -720,6 +1015,34 @@ GRANT SELECT(deposit_amount_cents) ON TABLE auction_app.auction TO public_read;
 --
 
 GRANT SELECT(published_at) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.description; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(description) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.closes_at; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(closes_at) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.collection_location; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(collection_location) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.collection_instructions; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(collection_instructions) ON TABLE auction_app.auction TO public_read;
 
 
 --

@@ -1,5 +1,18 @@
 # Verification
 
+## Auction description, closing and collection details
+
+On 2026-12-08 the working tree added optional auction description, closing time, collection location
+and collection instructions. The synthetic database test first failed because the columns did not
+exist, then passed with migration 005. The publication HTTP test exercises saving, publishing,
+reading and editing the fields, and rejects an ambiguous close timestamp and a close before start.
+`npm run test:api` passed 53 tests including the generated schema drift check;
+`npm run test:staff-web`, `npm run test:bidder-web`, `npm run typecheck:api`,
+`npm run typecheck:staff-web`, `npm run build:staff-web` and `npm run build:bidder-web` passed.
+No browser or deployed verification was performed. The closing time is displayed data only and
+does not implement lot availability, bidding or closing. The full-replacement HTTP request adds
+required nullable keys, so coordinate independently deployed clients before rollout.
+
 These are dated verification records. They describe the tested working tree or deployed preview at
 the time stated; they do not establish release acceptance. Use synthetic data for development
 and verification. Deployed AWS verification remains user-operated unless separately authorized.

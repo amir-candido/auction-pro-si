@@ -2,6 +2,43 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publicationClient } from '../src/publication/publication-client.ts';
 
+test('deleting a saved draft supplies its current version', async () => {
+  let call: { path: string; init?: RequestInit } | undefined;
+  const client = publicationClient(async (path, init) => {
+    call = { path, init };
+    return Response.json({ deleted: true });
+  });
+  await client.deleteDraft('draft-1', 3);
+  assert.equal(call?.path, '/staff/auctions/draft-1');
+  assert.equal(call?.init?.method, 'DELETE');
+  assert.deepEqual(JSON.parse(String(call?.init?.body)), { version: 3 });
+});
+
+test('first save sends auction details in the creation request', async () => {
+  let sent: RequestInit | undefined;
+  const client = publicationClient(async (_path, init) => {
+    sent = init;
+    return Response.json({ id: 'new', version: 1 });
+  });
+  const details = {
+    version: 0,
+    title: 'Synthetic first save',
+    description: null,
+    closesAt: null,
+    collectionLocation: null,
+    collectionInstructions: null,
+    startsAt: null,
+    timeZone: null,
+    terms: null,
+    buyerPremiumPercent: null,
+    depositRequired: null,
+    depositAmountCents: null,
+  };
+  assert.deepEqual(await client.createWithDetails(details), { id: 'new', version: 1 });
+  assert.equal(sent?.method, 'POST');
+  assert.deepEqual(JSON.parse(String(sent?.body)), details);
+});
+
 test('saving sends the full typed details to the selected auction', async () => {
   let call: { path: string; init?: RequestInit } | undefined;
   const client = publicationClient(async (path, init) => {

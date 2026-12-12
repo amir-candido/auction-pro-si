@@ -1,6 +1,13 @@
-import type { PublishAuctionRequest, SaveAuctionRequest } from '../../../../contracts/publication.ts';
+import type {
+  PublishAuctionRequest,
+  SaveAuctionRequest,
+} from '../../../../contracts/publication.ts';
 
 const fields = [
+  'description',
+  'closesAt',
+  'collectionLocation',
+  'collectionInstructions',
   'title',
   'startsAt',
   'timeZone',
@@ -38,9 +45,10 @@ export function parseSave(value: unknown): SaveAuctionRequest {
       return invalid();
   }
   if (
-    typeof body.startsAt === 'string' &&
-    body.startsAt !== '' &&
-    !/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(body.startsAt)
+    [body.startsAt, body.closesAt].some(
+      (value) =>
+        typeof value === 'string' && value !== '' && !/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(value),
+    )
   )
     return invalid();
   if (
@@ -61,6 +69,10 @@ export function parseSave(value: unknown): SaveAuctionRequest {
     body[field] === '' ? null : (body[field] as string | null);
   return {
     version: version(body.version),
+    description: nullable('description'),
+    closesAt: nullable('closesAt'),
+    collectionLocation: nullable('collectionLocation'),
+    collectionInstructions: nullable('collectionInstructions'),
     title: nullable('title'),
     startsAt: nullable('startsAt'),
     timeZone: nullable('timeZone'),

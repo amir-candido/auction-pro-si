@@ -144,6 +144,10 @@ test('staff can publish a complete draft and visitors see its terms', async () =
       0,
       JSON.stringify({
         title: 'Synthetic auction',
+        description: 'Synthetic collection',
+        closesAt: '2099-01-02T12:00:00Z',
+        collectionLocation: 'Synthetic hall',
+        collectionInstructions: 'Collect on Monday',
         startsAt: '2099-01-01T12:00:00Z',
         timeZone: 'America/Edmonton',
         terms: 'Synthetic terms',
@@ -156,11 +160,19 @@ test('staff can publish a complete draft and visitors see its terms', async () =
     await client.query('RESET ROLE');
     await client.query('SET ROLE public_read');
     const result = await client.query(
-      'SELECT title, terms, status FROM auction_app.auction WHERE id = $1',
+      'SELECT title, terms, status, description, closes_at, collection_location, collection_instructions FROM auction_app.auction WHERE id = $1',
       [draft],
     );
     assert.deepEqual(result.rows, [
-      { title: 'Synthetic auction', terms: 'Synthetic terms', status: 'published' },
+      {
+        title: 'Synthetic auction',
+        terms: 'Synthetic terms',
+        status: 'published',
+        description: 'Synthetic collection',
+        closes_at: new Date('2099-01-02T12:00:00Z'),
+        collection_location: 'Synthetic hall',
+        collection_instructions: 'Collect on Monday',
+      },
     ]);
     const audit = await admin.query(
       'SELECT action, actor_id FROM auction_app.publication_audit WHERE auction_id = $1 ORDER BY occurred_at',
@@ -228,6 +240,150 @@ test('staff and visitors use the publication HTTP journey', async () => {
       (await fetch(`${base}/registrations/${fixture.registrationId}`, { headers })).status,
       401,
     );
+    const newDetails = {
+      version: 0,
+      title: 'Synthetic first save',
+      description: null,
+      closesAt: null,
+      collectionLocation: null,
+      collectionInstructions: null,
+      startsAt: null,
+      timeZone: null,
+      terms: null,
+      buyerPremiumPercent: null,
+      depositRequired: null,
+      depositAmountCents: null,
+    };
+    const firstSave = await fetch(`${base}/staff/auctions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(newDetails),
+    });
+    assert.equal(firstSave.status, 201);
+    const saved = (await firstSave.json()) as { id: string; version: number };
+    const listed = (await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<{
+      id: string;
+      title: string;
+      version: number;
+    }>;
+    assert.equal(listed.find((row) => row.id === saved.id)?.title, 'Synthetic first save');
+    assert.equal(listed.find((row) => row.id === saved.id)?.version, saved.version);
+    const rejected = await fetch(`${base}/staff/auctions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...newDetails, startsAt: 'not-a-dateZ' }),
+    });
+    assert.equal(rejected.status, 400);
+    const afterRejected = (await (
+      await fetch(`${base}/staff/auctions`, { headers })
+    ).json()) as unknown[];
+    assert.equal(afterRejected.length, listed.length);
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${saved.id}`, {
+          method: 'DELETE',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ version: saved.version }),
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${saved.id}`, {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ version: saved.version - 1 }),
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await admin.query(
+          'SELECT count(*)::int AS count FROM auction_app.publication_audit WHERE auction_id = $1',
+          [saved.id],
+        )
+      ).rows[0].count,
+      2,
+    );
+    const direct = await staffPool.connect();
+    try {
+      await direct.query('BEGIN');
+      await direct.query(
+        `SELECT set_config('auctionpro.provider','cognito',true), set_config('auctionpro.pool',$1,true), set_config('auctionpro.subject','staff-one',true)`,
+        [issuer],
+      );
+      await assert.rejects(direct.query('SELECT auction_app.delete_draft($1, NULL)', [saved.id]), {
+        code: '40001',
+      });
+      await direct.query('ROLLBACK');
+    } finally {
+      direct.release();
+    }
+    const relatedAuction = (
+      await admin.query('SELECT auction_id FROM auction_app.registration WHERE id = $1', [
+        fixture.registrationId,
+      ])
+    ).rows[0].auction_id;
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${relatedAuction}`, {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ version: 0 }),
+        })
+      ).status,
+      409,
+    );
+    const linkedDraft = (await (
+      await fetch(`${base}/staff/auctions`, { method: 'POST', headers })
+    ).json()) as { id: string };
+    await admin.query(
+      `INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status)
+      SELECT $1, bidder_account_id, $2, 'pending' FROM auction_app.registration WHERE id = $3`,
+      [randomUUID(), linkedDraft.id, fixture.registrationId],
+    );
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${linkedDraft.id}`, {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ version: 0 }),
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await admin.query(
+          'SELECT count(*)::int AS count FROM auction_app.publication_audit WHERE auction_id = $1',
+          [linkedDraft.id],
+        )
+      ).rows[0].count,
+      1,
+    );
+    const deleteDraft = await fetch(`${base}/staff/auctions/${saved.id}`, {
+      method: 'DELETE',
+      headers,
+      body: JSON.stringify({ version: saved.version }),
+    });
+    assert.equal(deleteDraft.status, 200);
+    assert.equal(
+      (
+        (await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<{ id: string }>
+      ).some((row) => row.id === saved.id),
+      false,
+    );
+    assert.equal(
+      (
+        await admin.query(
+          'SELECT count(*)::int AS count FROM auction_app.publication_audit WHERE auction_id = $1',
+          [saved.id],
+        )
+      ).rows[0].count,
+      0,
+    );
     const create = await fetch(`${base}/staff/auctions`, { method: 'POST', headers });
     assert.equal(create.status, 201);
     const { id } = (await create.json()) as { id: string };
@@ -241,7 +397,12 @@ test('staff and visitors use the publication HTTP journey', async () => {
         id,
         status: 'draft',
         version: 0,
+        currency: 'CAD',
         title: null,
+        description: null,
+        closesAt: null,
+        collectionLocation: null,
+        collectionInstructions: null,
         startsAt: null,
         timeZone: null,
         terms: null,
@@ -283,6 +444,10 @@ test('staff and visitors use the publication HTTP journey', async () => {
     assert.equal(untouched.title, null);
     const emptyDetails = {
       version: 0,
+      description: null,
+      closesAt: null,
+      collectionLocation: null,
+      collectionInstructions: null,
       title: null,
       startsAt: null,
       timeZone: null,
@@ -296,6 +461,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
       { ...emptyDetails, depositRequired: 'false' },
       { ...emptyDetails, version: 2147483648 },
       { ...emptyDetails, startsAt: '2099-01-01T12:00:00' },
+      { ...emptyDetails, closesAt: '2099-01-02T12:00:00' },
+      { ...emptyDetails, startsAt: '2099-01-02T12:00:00Z', closesAt: '2099-01-01T12:00:00Z' },
       { ...emptyDetails, buyerPremiumPercent: '10.12345' },
       { ...emptyDetails, depositAmountCents: '9223372036854775808' },
     ]) {
@@ -334,6 +501,10 @@ test('staff and visitors use the publication HTTP journey', async () => {
       body: JSON.stringify({
         version: 0,
         title: 'Synthetic auction',
+        description: 'Collection description',
+        closesAt: '2099-01-02T12:00:00Z',
+        collectionLocation: 'Hall',
+        collectionInstructions: 'Monday pickup',
         startsAt: '2099-01-01T12:00:00Z',
         timeZone: 'America/Edmonton',
         terms: 'Synthetic terms',
@@ -359,14 +530,38 @@ test('staff and visitors use the publication HTTP journey', async () => {
       body: JSON.stringify({ version: 1 }),
     });
     assert.equal(publish.status, 200);
-    const auctions = (await (await fetch(`${base}/auctions`)).json()) as Array<{ title: string }>;
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${id}`, {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ version: 2 }),
+        })
+      ).status,
+      409,
+    );
+    const auctions = (await (await fetch(`${base}/auctions`)).json()) as Array<{
+      title: string;
+      description: string;
+      closesAt: string;
+      collectionLocation: string;
+      collectionInstructions: string;
+    }>;
     assert.equal(auctions[0].title, 'Synthetic auction');
+    assert.equal(auctions[0].description, 'Collection description');
+    assert.equal(auctions[0].closesAt, '2099-01-02T12:00:00.000Z');
+    assert.equal(auctions[0].collectionLocation, 'Hall');
+    assert.equal(auctions[0].collectionInstructions, 'Monday pickup');
     const edited = await fetch(`${base}/staff/auctions/${id}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify({
         version: 2,
         title: 'Changed',
+        description: 'Updated description',
+        closesAt: '2099-01-03T12:00:00Z',
+        collectionLocation: 'Updated hall',
+        collectionInstructions: 'Tuesday pickup',
         startsAt: '2020-02-01T12:00:00Z',
         timeZone: 'America/Toronto',
         terms: 'Updated terms',
@@ -388,9 +583,13 @@ test('staff and visitors use the publication HTTP journey', async () => {
     };
     assert.deepEqual(Object.keys(updated).sort(), [
       'buyerPremiumPercent',
+      'closesAt',
+      'collectionInstructions',
+      'collectionLocation',
       'currency',
       'depositAmountCents',
       'depositRequired',
+      'description',
       'id',
       'publishedAt',
       'startsAt',
@@ -400,6 +599,14 @@ test('staff and visitors use the publication HTTP journey', async () => {
       'title',
     ]);
     assert.equal(updated.title, 'Changed');
+    assert.equal(
+      (updated as unknown as Record<string, unknown>).description,
+      'Updated description',
+    );
+    assert.equal(
+      (updated as unknown as Record<string, unknown>).collectionLocation,
+      'Updated hall',
+    );
     assert.equal(updated.timeZone, 'America/Toronto');
     assert.equal(updated.terms, 'Updated terms');
     assert.equal(updated.buyerPremiumPercent, '15.0000');
@@ -418,6 +625,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
       method: 'PUT',
       headers,
       body: JSON.stringify({
+        ...emptyDetails,
         version: 2,
         title: 'Stale',
         startsAt: null,
@@ -450,6 +658,16 @@ test('staff and visitors use the publication HTTP journey', async () => {
     );
     await admin.query('UPDATE auction_app.account SET is_active = false WHERE id = $1', [staffId]);
     assert.equal((await fetch(`${base}/staff/auctions`, { method: 'POST', headers })).status, 403);
+    assert.equal(
+      (
+        await fetch(`${base}/staff/auctions/${id}`, {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ version: 3 }),
+        })
+      ).status,
+      403,
+    );
   } finally {
     server?.close();
     await staffPool.end();
@@ -576,18 +794,113 @@ test('publication roles cannot directly change auctions or audit history', async
       pg_catalog.has_table_privilege('staff_runtime', 'auction_app.auction', 'UPDATE') AS staff_update,
       pg_catalog.has_table_privilege('staff_runtime', 'auction_app.publication_audit', 'INSERT') AS staff_audit_insert,
       pg_catalog.has_table_privilege('staff_runtime', 'auction_app.publication_audit', 'UPDATE') AS staff_audit_update,
+      pg_catalog.has_table_privilege('staff_runtime', 'auction_app.publication_audit', 'DELETE') AS staff_audit_delete,
       pg_catalog.has_table_privilege('public_read', 'auction_app.auction', 'UPDATE') AS public_update,
       pg_catalog.has_function_privilege('public_read', 'auction_app.create_draft()', 'EXECUTE') AS public_create,
+      pg_catalog.has_function_privilege('public_read', 'auction_app.delete_draft(uuid,integer)', 'EXECUTE') AS public_delete,
       pg_catalog.has_function_privilege('staff_runtime', 'auction_app.lock_staff_actor()', 'EXECUTE') AS staff_internal`);
     assert.deepEqual(result.rows[0], {
       staff_update: false,
       staff_audit_insert: false,
       staff_audit_update: false,
+      staff_audit_delete: false,
       public_update: false,
       public_create: false,
+      public_delete: false,
       staff_internal: false,
     });
   } finally {
+    await admin.end();
+    await fixture.close();
+  }
+});
+
+test('a draft deletion waiting for publication cannot remove the published auction or its audit', async () => {
+  const fixture = await createFixture();
+  const admin = await fixture.adminConnection();
+  const staffId = randomUUID();
+  const issuer = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_staff';
+  const first = new pg.Client({ connectionString: fixture.adminDatabaseUrl });
+  const second = new pg.Client({ connectionString: fixture.adminDatabaseUrl });
+  try {
+    await admin.query('INSERT INTO auction_app.account (id,is_active) VALUES ($1,true)', [staffId]);
+    await admin.query('INSERT INTO auction_app.account_identity VALUES ($1,$2,$3,$4)', [
+      'cognito',
+      issuer,
+      'staff-one',
+      staffId,
+    ]);
+    await admin.query('INSERT INTO auction_app.staff_account VALUES ($1)', [staffId]);
+    await Promise.all([first.connect(), second.connect()]);
+    for (const client of [first, second]) {
+      await client.query('SET ROLE staff_runtime');
+      await client.query('BEGIN');
+      await client.query(
+        `SELECT set_config('auctionpro.provider','cognito',true), set_config('auctionpro.pool',$1,true), set_config('auctionpro.subject','staff-one',true)`,
+        [issuer],
+      );
+    }
+    const id = (await first.query('SELECT auction_app.create_draft() AS id')).rows[0].id;
+    const details = {
+      title: 'Synthetic',
+      startsAt: '2099-01-01T12:00:00Z',
+      timeZone: 'America/Edmonton',
+      terms: 'Terms',
+      buyerPremiumPercent: '10',
+      depositRequired: false,
+      depositAmountCents: null,
+    };
+    await first.query('SELECT auction_app.save_draft($1,0,$2::jsonb)', [
+      id,
+      JSON.stringify(details),
+    ]);
+    await first.query('COMMIT');
+    await first.query('BEGIN');
+    await first.query(
+      `SELECT set_config('auctionpro.provider','cognito',true), set_config('auctionpro.pool',$1,true), set_config('auctionpro.subject','staff-one',true)`,
+      [issuer],
+    );
+    await first.query('SELECT auction_app.publish_draft($1,1)', [id]);
+    const pid = (await second.query('SELECT pg_catalog.pg_backend_pid() AS pid')).rows[0].pid;
+    const pending = second.query('SELECT auction_app.delete_draft($1,1)', [id]).then(
+      () => null,
+      (error: { code: string }) => error,
+    );
+    let blocked = false;
+    for (let i = 0; i < 100; i++) {
+      if (
+        (
+          await admin.query('SELECT cardinality(pg_catalog.pg_blocking_pids($1)) > 0 AS blocked', [
+            pid,
+          ])
+        ).rows[0].blocked
+      ) {
+        blocked = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(blocked, true);
+    await first.query('COMMIT');
+    assert.equal((await pending)?.code, '40001');
+    await second.query('ROLLBACK');
+    assert.equal(
+      (await admin.query('SELECT status FROM auction_app.auction WHERE id=$1', [id])).rows[0]
+        .status,
+      'published',
+    );
+    assert.equal(
+      (
+        await admin.query(
+          'SELECT count(*)::int AS count FROM auction_app.publication_audit WHERE auction_id=$1',
+          [id],
+        )
+      ).rows[0].count,
+      3,
+    );
+  } finally {
+    await first.end();
+    await second.end();
     await admin.end();
     await fixture.close();
   }

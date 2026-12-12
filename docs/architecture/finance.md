@@ -1,5 +1,11 @@
 # Finance
 
+**Reconciliation in progress:** The owner agreed that a later win in the same auction can receive
+a separate invoice after an earlier invoice has been issued. Issued invoices and payment history
+remain intact. References below to one invoice per bidder and auction or a permanently complete
+auction sale set require revision before implementation. Auction-level seller association also
+supersedes per-lot seller assignment; see the [lot direction](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+
 Part of the [architecture overview](../Architecture.md). The status and review boundaries stated below apply to each section.
 
 #### Invoicing and external payment records

@@ -7,6 +7,7 @@ This describes the locally implemented interface, not release acceptance. The [p
 | Operation | Database interface | Caller and result |
 | --- | --- | --- |
 | Create | `create_draft()` | `staff_runtime`; returns ID, creates private draft and `created` audit event. |
+| Delete draft | `delete_draft(uuid, integer)` | `staff_runtime`; permanently removes a current draft and its publication audit history in one transaction. |
 | Save details | `save_draft(uuid, integer, jsonb)` | `staff_runtime`; returns incremented version, saves draft or published details and writes `edited` audit event. Despite its name this also edits published auctions. |
 | Publish | `publish_draft(uuid, integer)` | `staff_runtime`; returns incremented version, publishes a draft and writes `published` audit event. |
 | Staff read | `SELECT` on auction | `staff_runtime`; application also checks current staff mapping. |
@@ -18,12 +19,18 @@ The API verifies Cognito identity and sets provider, pool and subject transactio
 
 | Rule | Save draft | Publish | Save published auction |
 | --- | --- | --- | --- |
-| Required fields | May be incomplete | Title and terms nonblank, start, valid named time zone, CAD, premium 0–100, explicit deposit requirement and consistent positive amount when required | Same, except start need only be present |
+| Required fields | May be incomplete | Title and terms nonblank, start, valid named time zone, stored currency, premium 0–100, explicit deposit requirement and consistent positive amount when required | Same, except start need only be present |
 | Start time | May be absent | Must be future at decision time after auction lock | Current implementation permits a past start; the product specification does not settle a separate edit-time rule |
 | Version | Expected version required | Expected version and draft status required | Expected version required |
 | Audit | Edited event | Published event; terms version starts at 1 | Edited event; a terms change increments its version and records prior terms and version |
 
 All saves require explicit timestamp offsets and premium precision of at most four decimals when provided. Publication and save lock the auction row before checking its version. Publication also checks the clock after acquiring that lock. Changes and audit events are atomic. A missing or stale auction and an attempt to publish a non-draft produce SQLSTATE `40001` (HTTP 409); invalid details produce class `22` (HTTP 400); denied staff access produces `42501` (HTTP 403). Unexpected failures map to 503. Authentication failures are handled before the operation.
+
+The owner approved a narrow exception to publication-audit retention for deletion of a draft that
+has never been published. Deletion locks the active staff actor and auction, checks draft status and
+version, then removes the draft and its publication audit together. Existing foreign keys prevent
+deletion of related records; a conflict rolls the transaction back. Runtime roles have no direct
+table deletion grant. Published auctions and their audit are outside this operation.
 
 ## Verification and changes
 

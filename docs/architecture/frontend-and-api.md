@@ -6,6 +6,10 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 #### Staff application architecture
 
+The local staff settings screen persists auctioneer identity, contact, pickup and time-zone fields
+through active-staff authenticated operations with transactional PostgreSQL audit. Staff can save a regional default currency with two decimal places; changing it clears monetary defaults. New auctions capture that currency, and existing auctions retain theirs. Public consumption of business settings and applying other defaults to new auctions are separate;
+logo upload scope remains to be resolved.
+
 Accepted by the owner on 2026-12-07. The staff application owns its sign-in lifecycle in a
 session module: PKCE, callback validation, in-memory access token, authenticated requests,
 session expiry and managed-login sign-out. Feature screens do not handle tokens. PostgreSQL
@@ -232,12 +236,21 @@ feature may need less structure. Workers have separate, narrowly authorized inte
 
 #### Auction publication
 
+The local publication slice also accepts an optional description, auction closing time, collection
+location and collection instructions and displays supplied values publicly. When both start and
+close are supplied, close must be later. The closing time is not yet connected to lot visibility,
+bidding or closing; those contracts remain under reconciliation.
+
 An active staff member can save an incomplete draft and explicitly publish an auction; drafts are
-private. Publication requires a title, future bidding start, named time zone, terms, CAD, buyer
+private. Publication requires a title, future bidding start, named time zone, terms, an auction currency, buyer
 premium and an explicit deposit requirement. An auction may be published without lots; visitors
 see its published details and an empty catalogue. Catalogue, schedules, registration and bidding
 are separate capabilities. Staff may edit auction details after creation, including published terms,
 premium, deposit requirement and time zone, with attribution and retained terms history.
+Active staff may permanently delete a saved, never-published draft and its publication audit
+history after confirmation. The operation checks the current version and preserves related records;
+published auctions cannot use this operation. This owner-approved exception is specific to draft
+publication audit history.
 
 The publication transaction checks current staff activity and permissions, locks the acting account
 then auction, rereads state and decision time, validates publication requirements and rejects stale

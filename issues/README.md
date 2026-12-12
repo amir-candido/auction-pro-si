@@ -2,7 +2,6 @@
 
 Story IDs correspond to the [first-release journeys](../specs/001-first-release/spec.md#actors-and-journeys); they are not GitHub issue numbers. Each router links implementation context and reviewed inputs. GitHub remains the tracker for published issues. Story folders do not authorize implementation.
 
-- [STORY-001: Manage staff accounts](story-001-manage-staff-accounts/README.md)
 - [STORY-002: Prepare and publish an auction](story-002-prepare-and-publish-an-auction/README.md)
 - [STORY-003: Assign sellers and order lots](story-003-assign-sellers-and-order-lots/README.md)
 - [STORY-004: Configure auction schedules](story-004-configure-auction-schedules/README.md)
@@ -28,3 +27,5 @@ Story IDs correspond to the [first-release journeys](../specs/001-first-release/
 - [STORY-024: Operate and recover installations](story-024-operate-and-recover-installations/README.md)
 
 [Accepted organization mapping](story-organization-proposal.md) · [Shared work](shared/README.md) · [Historical proposals](review-implementation-map.md) · [Review-to-implementation map](review-implementation-map.md)
+
+Deferred work is listed in [deferred issues](deferred/README.md).

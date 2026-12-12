@@ -64,13 +64,11 @@ export function publicationRoutes(config: PublicationConfig) {
           res.status(409).json({ error: 'Auction changed or is unavailable' });
           return;
         }
-        if (code?.startsWith('22')) {
-          res
-            .status(400)
-            .json({
-              code: 'invalid_publication_details',
-              error: 'Publication details are incomplete or invalid',
-            });
+        if (code?.startsWith('22') || code === '23514') {
+          res.status(400).json({
+            code: 'invalid_publication_details',
+            error: 'Publication details are incomplete or invalid',
+          });
           return;
         }
         console.error(JSON.stringify({ event: 'publication_operation_failed' }));
@@ -83,7 +81,17 @@ export function publicationRoutes(config: PublicationConfig) {
   );
   router.post(
     '/staff/auctions',
-    operation((client) => auctions.createDraft(client), 201),
+    operation(async (client, req) => {
+      if (
+        req.body === undefined ||
+        (req.body && !Array.isArray(req.body) && Object.keys(req.body).length === 0)
+      )
+        return auctions.createDraft(client);
+      const body = parseSave(req.body);
+      const { id } = await auctions.createDraft(client);
+      const { version } = await auctions.saveDraft(client, id, body.version, body);
+      return { id, version };
+    }, 201),
   );
   router.put(
     '/staff/auctions/:id',
@@ -95,6 +103,17 @@ export function publicationRoutes(config: PublicationConfig) {
       }
       const body = parseSave(req.body);
       return auctions.saveDraft(client, req.params.id, body.version, body);
+    }),
+  );
+  router.delete(
+    '/staff/auctions/:id',
+    operation(async (client, req) => {
+      if (typeof req.params.id !== 'string' || !uuid.test(req.params.id)) {
+        const e = new Error('invalid') as Error & { code: string };
+        e.code = '22023';
+        throw e;
+      }
+      return auctions.deleteDraft(client, req.params.id, parsePublish(req.body).version);
     }),
   );
   router.post(

@@ -8,6 +8,14 @@ const migrations = [
   '002_staff_access.sql',
   '003_publication.sql',
   '004_edit_published_auction.sql',
+  '005_auction_details.sql',
+  '006_auctioneer_settings.sql',
+  '007_auction_defaults.sql',
+  '008_settings_currency.sql',
+  '009_auction_currency.sql',
+  '010_registration_instructions.sql',
+  '011_bidder_website_settings.sql',
+  '012_delete_draft.sql',
 ];
 
 export async function migrate(client: Client) {

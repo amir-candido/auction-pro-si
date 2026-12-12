@@ -31,6 +31,7 @@ function Published() {
             <h2>
               <a href={`/published?auction=${encodeURIComponent(auction.id)}`}>{auction.title}</a>
             </h2>
+            {auction.description && <p style={{ whiteSpace: 'pre-wrap' }}>{auction.description}</p>}
             <p>
               Bidding starts{' '}
               {new Intl.DateTimeFormat('en-CA', {
@@ -40,16 +41,39 @@ function Published() {
               }).format(new Date(auction.startsAt))}{' '}
               ({auction.timeZone})
             </p>
+            {auction.closesAt && (
+              <p>
+                Bidding closes{' '}
+                {new Intl.DateTimeFormat('en-CA', {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                  timeZone: auction.timeZone,
+                }).format(new Date(auction.closesAt))}{' '}
+                ({auction.timeZone})
+              </p>
+            )}
             <p>
               Buyer premium: {auction.buyerPremiumPercent}% · Currency: {auction.currency}
             </p>
             <p>
               {auction.depositRequired
-                ? `Deposit required: CAD ${(Number(auction.depositAmountCents) / 100).toFixed(2)}`
+                ? `Deposit required: ${auction.currency} ${BigInt(auction.depositAmountCents!)
+                    .toString()
+                    .padStart(3, '0')
+                    .replace(/(\d{2})$/, '.$1')}`
                 : 'No deposit required'}
             </p>
             {id && (
               <>
+                {(auction.collectionLocation || auction.collectionInstructions) && (
+                  <>
+                    <h3>Collection</h3>
+                    {auction.collectionLocation && <p>{auction.collectionLocation}</p>}
+                    {auction.collectionInstructions && (
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{auction.collectionInstructions}</p>
+                    )}
+                  </>
+                )}
                 <h3>Terms</h3>
                 <p style={{ whiteSpace: 'pre-wrap' }}>{auction.terms}</p>
                 <h3>Lots</h3>

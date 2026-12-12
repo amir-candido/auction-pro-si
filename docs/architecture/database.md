@@ -6,6 +6,12 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 #### AuctionPro first-release database design
 
+**Reconciliation in progress:** The owner subsequently selected an auction-level seller and one
+auction-wide closing time, and permitted adding and removing lots at any time. References below to
+lot-level seller assignment, staggered or individual deadlines, and restrictions on lot additions
+are historical where they conflict. The revised transaction and financial contracts are not yet
+approved; see the [lot direction](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+
 **Version 0.6 · Owner-approved direction, 2026-12-06 · Physical reviews and verification pending**
 
 The owner approved this proposal on 2026-12-06. Approval includes its staged reviews and open
@@ -59,7 +65,7 @@ together before granting runtime access. [PostgreSQL constraints](https://www.po
 | Sale, invoice and lines | One sale per sold lot and one invoice per winner and auction. Composite references tie the winning bid and registration to that lot/auction and sale lines to the matching invoice and sale. Unique invoice sale lines prevent duplicates. Sale writes are insert-only on the closing path. | Verify the seller and winner at close and freeze the sale facts. Issue only after all lots are terminal and the reviewed invoice covers the winner's complete sale set. Freeze amounts and instructions at issue. |
 | Deposit, payment and correction | Signed entry belongs to exactly one invoice or deposit account by foreign keys and a row check. Action-key uniqueness protects retries. | An application debits the held deposit and credits the matching winner invoice together. A linked reversal preserves the original entries and reverses both sides together when applicable. Check ordinary available funds under lock. |
 | Settlement and allocation | Composite references bind each allocation to the sale, seller and matching buyer invoice line. A partial unique index on `lot_id WHERE active` allows one active finalized allocation per lot. | Recheck the named review, derived paid status and current commission. Freeze the statement and preserve finalization, allocation and correction history. |
-| Audit and outbox | Unique `(event_id, purpose, recipient)` prevents duplicate intents for the same durable event and approved recipient key. Runtime audit writes are insert-only. | Give each logical action a stable event identity from its request or terminal transition, and commit required audit and intents in the same transaction. External delivery follows commit. |
+| Audit and outbox | Unique `(event_id, purpose, recipient)` prevents duplicate intents for the same durable event and approved recipient key. Runtime audit writes are insert-only except for the owner-approved deletion of a never-published draft and its publication audit through the restricted draft deletion operation. | Give each logical action a stable event identity from its request or terminal transition, and commit required audit and intents in the same transaction. External delivery follows commit. |
 
 Use exact numeric intermediates and CAD integer cents. Store accepted instants as
 `timestamptz` and keep the auction's named time zone for schedule entry and display. Sample

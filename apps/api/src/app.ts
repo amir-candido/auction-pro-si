@@ -1,6 +1,7 @@
 import express from 'express';
 import { registrationRoutes, type RegistrationDependencies } from './registrations/routes.ts';
 import { publicationRoutes, type PublicationConfig } from './publication/routes.ts';
+import { settingsRoutes } from './settings/routes.ts';
 
 export type AppDependencies = RegistrationDependencies & {
   trustedHosts: readonly string[];
@@ -18,12 +19,17 @@ export function createApp(config: AppDependencies) {
     }
     next();
   });
-  app.use(registrationRoutes({
-    pool: config.pool,
-    issuer: config.issuer,
-    clientId: config.clientId,
-    getKey: config.getKey,
-  }));
-  if (config.publication) app.use(publicationRoutes(config.publication));
+  app.use(
+    registrationRoutes({
+      pool: config.pool,
+      issuer: config.issuer,
+      clientId: config.clientId,
+      getKey: config.getKey,
+    }),
+  );
+  if (config.publication) {
+    app.use(publicationRoutes(config.publication));
+    app.use(settingsRoutes(config.publication));
+  }
   return app;
 }

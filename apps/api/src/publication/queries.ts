@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { SaveAuctionRequest } from '../../../../contracts/publication.ts';
 
-const projection = `id, title, starts_at AS "startsAt", time_zone AS "timeZone", terms,
+const projection = `id, title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms,
   terms_version AS "termsVersion", currency, buyer_premium_percent AS "buyerPremiumPercent",
   deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents", published_at AS "publishedAt"`;
 
@@ -25,13 +25,18 @@ export async function listStaff(client: PoolClient) {
   }
   return (
     await client.query(
-      `SELECT id, status, version, title, starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents" FROM auction_app.auction ORDER BY id`,
+      `SELECT id, status, version, currency, title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents" FROM auction_app.auction ORDER BY id`,
     )
   ).rows;
 }
 
 export async function createDraft(client: PoolClient) {
   return { id: (await client.query('SELECT auction_app.create_draft() AS id')).rows[0].id };
+}
+
+export async function deleteDraft(client: PoolClient, id: string, version: number) {
+  await client.query('SELECT auction_app.delete_draft($1, $2)', [id, version]);
+  return { deleted: true };
 }
 
 export async function saveDraft(

@@ -11,7 +11,7 @@ list of contracts or dependencies.
 
 | Story folder | Existing implementation context | Relevant review starting points |
 | --- | --- | --- |
-| `story-001-manage-staff-accounts` | [Staff accounts](story-001-manage-staff-accounts/context/manage-staff-accounts-and-audit/README.md) | [Staff access](../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read) |
+| `story-001-manage-staff-accounts` | [Staff accounts](deferred/story-001-manage-staff-accounts/context/manage-staff-accounts-and-audit/README.md) | [Staff access](../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read) |
 | `story-002-prepare-and-publish-an-auction` | [Publication](../docs/architecture/frontend-and-api.md#auction-publication), [catalogue](shared/prepare-sellers-lots-and-catalogue/README.md), [schedules](shared/configure-and-review-an-auction-schedule/README.md) | [Publication spec](../docs/architecture/frontend-and-api.md#auction-publication), [schedule review](../docs/architecture/scheduling.md#staggered-schedules-and-soft-close) |
 | `story-003-assign-sellers-and-order-lots` | [Catalogue](shared/prepare-sellers-lots-and-catalogue/README.md) | [Seller settlement](../docs/architecture/finance.md#seller-settlement) |
 | `story-004-configure-auction-schedules` | [Schedules](shared/configure-and-review-an-auction-schedule/README.md) | [Schedule review](../docs/architecture/scheduling.md#staggered-schedules-and-soft-close) |

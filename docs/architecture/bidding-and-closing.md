@@ -1,5 +1,10 @@
 # Bidding And Closing
 
+**Reconciliation in progress:** The owner selected one auction-wide deadline and soft-close
+extension for open lots, and permits lot additions and removal at any time. Older individual and
+shared-group deadline rules below are superseded where they conflict. The detailed transaction and
+closing protocol remains to be reviewed for this direction; see the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+
 Part of the [architecture overview](../Architecture.md). The status and review boundaries stated below apply to each section.
 
 ### Bidding and closing

@@ -1,5 +1,10 @@
 # Local API slices
 
+`GET` and `PUT /staff/settings` read and save optional auction defaults as well as installation-level auctioneer identity, public
+contact details, default pickup instructions and time zone for active staff. Writes and attributable
+audit commit together. Logo upload, public display and application of defaults to new auctions are
+separate work. New auctions capture the saved default currency; existing auctions retain theirs.
+
 This local slice exposes `GET /registrations/:id`. It validates a Cognito access token, asserts
 the verified provider, issuer and subject within a PostgreSQL transaction, and reads the bidder's
 registration under forced RLS. A missing or invalid credential receives 401; an inaccessible
@@ -63,7 +68,7 @@ forced RLS and fixed search paths. The API's asserted identity is trusted in the
 existing protected registration read; direct arbitrary SQL under a runtime credential is not an
 identity boundary.
 
-The staff app offers `/publication`, using Cognito authorization code with PKCE and a
+The staff app offers `/staff/auctions` and `/staff/settings`, using Cognito authorization code with PKCE and a
 five-minute API token held in memory. Configure `VITE_STAFF_AUTH_DOMAIN` and
 `VITE_STAFF_CLIENT_ID` for its public Cognito app client; its callback and logout URI are
 `<staff origin>/publication`. `VITE_STAFF_PUBLICATION_LIVE=true` selects it at the staff root.
@@ -88,4 +93,6 @@ npx vite --host 127.0.0.1 --port 5174 --strictPort
 Open `http://127.0.0.1:5173/publication` and `http://127.0.0.1:5174/published`. The harness
 uses a disposable marked database and a fake loopback identity provider that signs synthetic
 tokens; it is only for local browser testing. Stop the harness with Ctrl-C to drop its fixture
-database. The real Cognito flow is not verified by this exercise.
+database. The harness does not reload API code or apply new migrations while it is running.
+Restart it after API or migration changes; stopping it deletes its synthetic fixture data.
+The real Cognito flow is not verified by this exercise.

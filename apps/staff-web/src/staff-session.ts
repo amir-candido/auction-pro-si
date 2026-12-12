@@ -6,7 +6,8 @@ type Environment = {
   redirect: string;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   search: () => string;
-  cleanUrl: () => void;
+  currentPath?: () => string;
+  cleanUrl: (path?: string) => void;
   navigate: (url: string) => void;
   fetch: typeof fetch;
   crypto: Crypto;
@@ -47,7 +48,8 @@ export function createStaffSession(env: Environment) {
           await env.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)),
         ),
       );
-      env.storage.setItem(key, JSON.stringify({ verifier, state }));
+      const path = env.currentPath?.();
+      env.storage.setItem(key, JSON.stringify({ verifier, state, path }));
       const url = new URL('/oauth2/authorize', env.domain);
       url.search = new URLSearchParams({
         response_type: 'code',
@@ -70,7 +72,7 @@ export function createStaffSession(env: Environment) {
       if (params.has('error')) throw new Error('Sign-in could not be completed. Please try again.');
       if (!stored || !env.domain || !env.clientId)
         throw new Error('Sign-in session expired. Please sign in again.');
-      let saved: { verifier: string; state: string };
+      let saved: { verifier: string; state: string; path?: string };
       try {
         saved = JSON.parse(stored) as typeof saved;
       } catch {
@@ -93,6 +95,7 @@ export function createStaffSession(env: Environment) {
       const result = (await response.json()) as { access_token?: string };
       if (!result.access_token) throw new Error('Sign-in could not be completed.');
       token = result.access_token;
+      if (saved.path === '/staff/auctions' || saved.path === '/staff/settings') env.cleanUrl(saved.path);
       return true;
     },
     signOut() {

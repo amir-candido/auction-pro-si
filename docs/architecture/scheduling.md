@@ -4,6 +4,11 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 #### Staggered schedules and soft close
 
+**Superseded direction:** On 2026-12-08 the owner selected one auction-wide closing time and
+auction-wide soft-close extensions, replacing staggered and individual deadlines. The historical
+review below has not yet been reconciled into a new transaction and scheduling contract. See the
+[lot direction and reconciliation](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+
 The owner confirmed the issue #8 schedule design review. Its rules describe agreed product
 behavior, not verified implementation or release acceptance. Staff order lots and generate
 staggered deadlines from a starting deadline and a positive interval. The start applies to the

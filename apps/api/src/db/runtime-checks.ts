@@ -33,26 +33,38 @@ export async function checkPublicationDatabases(staffPool: Pool, publicPool: Poo
       AND NOT pg_catalog.has_table_privilege(current_user, 'auction_app.auction', 'DELETE,TRUNCATE')
       AND NOT pg_catalog.has_any_column_privilege(current_user, 'auction_app.publication_audit', 'SELECT,INSERT,UPDATE')
       AND NOT pg_catalog.has_table_privilege(current_user, 'auction_app.publication_audit', 'DELETE,TRUNCATE')
+      AND NOT pg_catalog.has_any_column_privilege(current_user, 'auction_app.auctioneer_settings', 'SELECT,INSERT,UPDATE')
+      AND NOT pg_catalog.has_table_privilege(current_user, 'auction_app.auctioneer_settings', 'DELETE,TRUNCATE')
+      AND NOT pg_catalog.has_any_column_privilege(current_user, 'auction_app.auctioneer_settings_audit', 'SELECT,INSERT,UPDATE')
+      AND NOT pg_catalog.has_table_privilege(current_user, 'auction_app.auctioneer_settings_audit', 'DELETE,TRUNCATE')
       AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.lock_staff_actor()', 'EXECUTE')
       AND CASE WHEN $1 = 'staff_runtime' THEN
         pg_catalog.has_function_privilege(current_user, 'auction_app.create_draft()', 'EXECUTE')
+        AND pg_catalog.has_function_privilege(current_user, 'auction_app.delete_draft(uuid,integer)', 'EXECUTE')
         AND pg_catalog.has_function_privilege(current_user, 'auction_app.save_draft(uuid,integer,jsonb)', 'EXECUTE')
+        AND pg_catalog.has_function_privilege(current_user, 'auction_app.read_auctioneer_settings()', 'EXECUTE')
+        AND pg_catalog.has_function_privilege(current_user, 'auction_app.save_auctioneer_settings(jsonb)', 'EXECUTE')
         AND pg_catalog.has_function_privilege(current_user, 'auction_app.publish_draft(uuid,integer)', 'EXECUTE')
       ELSE NOT pg_catalog.has_function_privilege(current_user, 'auction_app.create_draft()', 'EXECUTE')
+        AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.delete_draft(uuid,integer)', 'EXECUTE')
         AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.save_draft(uuid,integer,jsonb)', 'EXECUTE')
+        AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.read_auctioneer_settings()', 'EXECUTE')
+        AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.save_auctioneer_settings(jsonb)', 'EXECUTE')
         AND NOT pg_catalog.has_function_privilege(current_user, 'auction_app.publish_draft(uuid,integer)', 'EXECUTE') END
-      AND (SELECT count(*) = 4 AND coalesce(bool_and(p.prosecdef AND p.proowner =
+      AND (SELECT count(*) = 7 AND coalesce(bool_and(p.prosecdef AND p.proowner =
         (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'auction_owner')), false)
         FROM pg_catalog.pg_proc p WHERE p.oid IN ('auction_app.lock_staff_actor()'::regprocedure,
           'auction_app.create_draft()'::regprocedure, 'auction_app.save_draft(uuid,integer,jsonb)'::regprocedure,
-          'auction_app.publish_draft(uuid,integer)'::regprocedure))
-      AND count(rel.oid) = 5
+          'auction_app.delete_draft(uuid,integer)'::regprocedure,
+          'auction_app.publish_draft(uuid,integer)'::regprocedure,
+          'auction_app.read_auctioneer_settings()'::regprocedure, 'auction_app.save_auctioneer_settings(jsonb)'::regprocedure))
+      AND count(rel.oid) = 7
       AND coalesce(bool_and(rel.relrowsecurity AND rel.relforcerowsecurity
         AND rel.relowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'auction_owner' AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls)
         AND NOT pg_catalog.pg_has_role(current_user, rel.relowner, 'MEMBER')), false) AS safe
       FROM pg_catalog.pg_roles role LEFT JOIN pg_catalog.pg_class rel ON rel.relnamespace =
         (SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = 'auction_app')
-        AND rel.relname IN ('account', 'account_identity', 'staff_account', 'auction', 'publication_audit') AND rel.relkind = 'r'
+        AND rel.relname IN ('account', 'account_identity', 'staff_account', 'auction', 'publication_audit', 'auctioneer_settings', 'auctioneer_settings_audit') AND rel.relkind = 'r'
       WHERE role.rolname = current_user GROUP BY role.oid, role.rolsuper, role.rolbypassrls,
         role.rolcreatedb, role.rolcreaterole, role.rolreplication`,
       [expected],

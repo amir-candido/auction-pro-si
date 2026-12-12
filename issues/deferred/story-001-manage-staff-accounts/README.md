@@ -2,8 +2,8 @@
 
 As a staff member, I want to manage staff accounts, so that authorized people can act for the business.
 
-**Status:** Story routing established; full outcome and current tracker status require reconciliation.
-This folder does not authorize implementation. [First-release story](../../specs/001-first-release/spec.md#actors-and-journeys).
+**Status:** Deferred by the owner. Full outcome and current tracker status require reconciliation
+when work resumes. This folder does not authorize implementation. [First-release story](../../../specs/001-first-release/spec.md#actors-and-journeys).
 
 ## Existing implementation context
 
@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Staff access](../../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read). These are starting points; read the applicable product and architecture
+[Staff access](../../../docs/architecture/identity-and-proof.md#identity-boundary-and-protected-registration-read). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

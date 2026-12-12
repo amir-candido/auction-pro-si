@@ -1,5 +1,6 @@
 body { margin: 0; }
-.prototype-datetime { box-sizing: border-box; width: 100%; min-height: 32px; padding: 4px 8px; font: inherit; color: inherit; background: var(--color-background-input-default, #fff); border: 1px solid var(--color-border-input-default, #5f6b7a); border-radius: 2px; }
+.prototype-datetime { box-sizing: border-box; width: 100%; min-height: 32px; padding: 4px 8px; font: inherit; color: var(--color-text-body-default-b2us04, #0f141a); background: var(--color-background-input-default-1u0v1p, #fff); border: 1px solid var(--color-border-input-default-jtkw9d, #8c8c94); border-radius: 2px; }
+.prototype-datetime:disabled { color: var(--color-text-input-disabled-s4k7tb, #b4b4bb); background: var(--color-background-input-disabled-pyvhb1, #ebebf0); border-color: var(--color-border-input-disabled-5m31k6, #ebebf0); }
 #prototype-header { position: sticky; top: 0; z-index: 100; }
 .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .metric-value { font-size: 28px; font-weight: 700; line-height: 1.3; margin: 6px 0; }

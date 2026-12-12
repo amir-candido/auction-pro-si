@@ -18,6 +18,8 @@ contracts and reconcile open decisions when the slice is selected.
 ## Tasks and tracker
 
 - [Reconcile and refine the next slice](01-reconcile-and-refine.md).
+- [Auction lot direction and proposed slices](02-lot-slice-proposal.md).
+- [Delete a saved draft](03-delete-draft.md).
 - Identify actual GitHub implementation issues, their status and blockers during reconciliation.
   GitHub access was unavailable during this organization; no issue number is implied by the story ID.
 - Record agreed acceptance criteria, verification and any additional implementation tasks before

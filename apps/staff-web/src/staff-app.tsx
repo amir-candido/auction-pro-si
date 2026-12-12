@@ -1,7 +1,10 @@
+import { Notification as Alert } from './notification.tsx';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Container, SpaceBetween } from '@cloudscape-design/components';
+import { Button, Container, SpaceBetween } from '@cloudscape-design/components';
 import { createStaffSession } from './staff-session.ts';
 import { Publication } from './publication.tsx';
+import { Settings } from './settings.tsx';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 const session = createStaffSession({
   domain: import.meta.env.VITE_STAFF_AUTH_DOMAIN as string | undefined,
@@ -9,7 +12,8 @@ const session = createStaffSession({
   redirect: `${location.origin}/publication`,
   storage: sessionStorage,
   search: () => location.search,
-  cleanUrl: () => history.replaceState(null, '', '/publication'),
+  currentPath: () => location.pathname,
+  cleanUrl: (path) => history.replaceState(history.state, '', path ?? '/publication'),
   navigate: (url) => location.assign(url),
   fetch: (...args) => fetch(...args),
   crypto,
@@ -18,6 +22,9 @@ const session = createStaffSession({
 export function StaffApp() {
   const [status, setStatus] = useState<'starting' | 'signed-out' | 'signed-in'>('starting');
   const [error, setError] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const navigate = useNavigate();
+  const route = useLocation();
   useEffect(() => {
     session.onExpired(() => {
       setError('Your session expired. Please sign in again.');
@@ -25,13 +32,32 @@ export function StaffApp() {
     });
     void session
       .finishSignIn()
-      .then((signedIn) => setStatus(signedIn ? 'signed-in' : 'signed-out'))
+      .then((signedIn) => {
+        if (signedIn && location.pathname !== route.pathname)
+          void navigate(location.pathname, { replace: true });
+        setStatus(signedIn ? 'signed-in' : 'signed-out');
+      })
       .catch((e: Error) => {
         setError(e.message);
         setStatus('signed-out');
       });
     return () => session.onExpired(() => {});
   }, []);
+  useEffect(() => {
+    if (status !== 'signed-in' || route.pathname === '/staff/settings') return;
+    let current = true;
+    void session
+      .request('/staff/settings')
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = (await response.json()) as { businessName: string };
+        if (current) setBusinessName(data.businessName);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [status, route.pathname]);
   if (status === 'starting') return <Container>Completing sign-in…</Container>;
   if (status === 'signed-out')
     return (
@@ -52,13 +78,22 @@ export function StaffApp() {
         </SpaceBetween>
       </Container>
     );
+  if (route.pathname === '/publication' || route.pathname === '/')
+    return <Navigate to="/staff/auctions" replace />;
+  if (route.pathname === '/staff/settings')
+    return (
+      <Settings
+        request={session.request}
+        businessName={businessName}
+        onBusinessName={setBusinessName}
+        onBack={() => void navigate('/staff/auctions')}
+      />
+    );
   return (
     <Publication
       request={session.request}
-      signOut={() => {
-        setStatus('signed-out');
-        session.signOut();
-      }}
+      businessName={businessName}
+      onSettings={() => void navigate('/staff/settings')}
     />
   );
 }

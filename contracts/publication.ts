@@ -1,5 +1,9 @@
 /** JSON wire types for the publication HTTP interface. */
 export type AuctionDetails = {
+  description: string | null;
+  closesAt: string | null;
+  collectionLocation: string | null;
+  collectionInstructions: string | null;
   title: string | null;
   startsAt: string | null;
   timeZone: string | null;
@@ -12,6 +16,7 @@ export type AuctionDetails = {
 export type StaffAuction = AuctionDetails & {
   id: string;
   status: 'draft' | 'published';
+  currency: string;
   version: number;
 };
 
@@ -19,13 +24,17 @@ export type SaveAuctionRequest = AuctionDetails & { version: number };
 export type PublishAuctionRequest = { version: number };
 
 export type PublicAuction = {
+  description: string | null;
+  closesAt: string | null;
+  collectionLocation: string | null;
+  collectionInstructions: string | null;
   id: string;
   title: string;
   startsAt: string;
   timeZone: string;
   terms: string;
   termsVersion: number;
-  currency: 'CAD';
+  currency: string;
   buyerPremiumPercent: string;
   depositRequired: boolean;
   depositAmountCents: string | null;

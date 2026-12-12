@@ -2,6 +2,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStaffSession } from '../src/staff-session.ts';
 
+test('sign-in returns to the requested staff page after a valid callback', async () => {
+  const storage = new Map<string, string>();
+  let search = '';
+  let cleaned = '';
+  const session = createStaffSession({
+    domain: 'https://auth.example', clientId: 'client',
+    redirect: 'https://app.example/publication',
+    storage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => { storage.set(k, v); }, removeItem: (k) => { storage.delete(k); } },
+    search: () => search, currentPath: () => '/staff/settings',
+    cleanUrl: (path: string) => { cleaned = path; }, navigate: () => {}, crypto,
+    fetch: async () => Response.json({ access_token: 'synthetic' }),
+  });
+  await session.signIn();
+  const stored = JSON.parse(storage.get('auctionpro-signin')!);
+  search = `?code=synthetic&state=${stored.state}`;
+  assert.equal(await session.finishSignIn(), true);
+  assert.equal(cleaned, '/staff/settings');
+});
+
 test('rejects a mismatched callback before exchanging its code and clears the callback', async () => {
   const storage = new Map([
     ['auctionpro-signin', JSON.stringify({ state: 'expected', verifier: 'verifier' })],

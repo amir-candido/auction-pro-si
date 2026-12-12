@@ -1,5 +1,115 @@
 # Current handoff
 
+The owner reported "The auction service is unavailable" while deleting a draft. The synthetic
+API listener was running code from before the delete route and migration. The owner authorized a
+reset of the synthetic fixture; the browser harness was restarted on 2026-12-09 and reported ready
+with a fresh migrated fixture. Previous synthetic auctions and settings were removed. The current
+synthetic HTTP deletion test passes; sign in again, create a draft and retry deletion in the browser
+before calling the reported failure verified.
+
+The owner approved a draft-specific exception to audit retention: active staff can permanently
+delete a never-published draft and its publication audit history. It is locally implemented with
+confirmation, version checking and transactional referential-integrity protection. HTTP, database,
+concurrency and staff checks pass; browser and deployed verification remain outstanding. See
+[task](issues/story-002-prepare-and-publish-an-auction/03-delete-draft.md) and
+[evidence](docs/evidence/delete-auction-draft/local-verification.md).
+
+The staff header now displays the saved auctioneer business name after AuctionPro and updates
+after saving Settings. Staff tests and checks pass; browser verification remains outstanding.
+
+The auction editor's time zone is now a searchable drop-down, using the existing settings pattern
+and preserving the selected value. Staff checks pass; browser verification remains outstanding.
+
+The owner reported that clicking the bidding date-time fields does not show a picker. A click now
+requests the browser picker when supported; the fields require a valid auction time zone. The
+staff checks pass, but browser control is unavailable, so the reported defect and regression
+remain unverified. Confirm the time zone and retry in the user's browser.
+
+The owner requested date-time pickers for bidding start and close, with start above close, and
+chose the auction's named time zone. Pickers and daylight-saving validation are implemented;
+local tests pass. Synthetic browser verification is still needed.
+
+The owner requested that Create auction open an unsaved form and that the first Save draft create
+the auction. This is implemented with one authenticated create-and-save transaction; the legacy
+empty create API remains available. Local HTTP and staff tests pass. The synthetic browser journey
+and deployed verification remain outstanding; see [evidence](docs/evidence/staff-routing/local-verification.md).
+
+The owner requested that `/staff/auctions` match the preview. Its connected list now uses a
+searchable Cloudscape table and Create auction action; selecting an auction opens the existing
+editor. The current API supplies status and close time but not the preview's lot and bidder
+counts. Browser comparison and interactive verification remain outstanding; see
+[local evidence](docs/evidence/staff-routing/local-verification.md).
+
+The owner approved React Router paths `/staff/auctions` and `/staff/settings`, retaining
+`/publication` for sign-in and existing links. Preserve return to the requested route after
+authentication and the unsaved-changes prompt for menu and browser history navigation.
+The owner confirmed browser navigation and sign-in session as test seams. Routing and sign-in
+return are implemented; the sign-in regression test, staff tests, typecheck and build pass.
+The browser-control host was unavailable, so menu navigation, history and discard prompts still
+need synthetic browser verification. Staff deployment hosting needs a fallback to the app for
+direct route requests; no deployed verification has been authorized.
+
+## Story selection
+
+The owner requested the preview's Bidder website settings, excluding its AI assistant controls.
+The settings are stored for later public-site integration; see
+[auctioneer settings](issues/shared/auctioneer-settings.md).
+The owner reported an out-of-date error saving these settings. The synthetic harness was reset
+with the owner's approval on 2026-12-09; retry the save before marking it verified.
+
+The owner approved a Bidder Registrations settings tab for optional standard instructions, with
+staff approval still required. Instructions are saved for a future bidder registration journey;
+displaying them is a separate follow-up. See [settings](issues/shared/auctioneer-settings.md).
+
+Staff notifications now use a shared dismissible alert that scrolls displayed messages into view.
+Rendering, type checks and staff build pass; browser scrolling and dismissal remain to be verified.
+
+The owner reported a settings validation error when saving currency. The synthetic currency-change
+HTTP test passes, including the owner-supplied CDF payload. The synthetic harness was reset with
+the owner's approval on 2026-12-09. Retry the save before calling the reported defect verified.
+
+The owner changed the CAD-only direction: auctioneers can select and later change the default
+currency in Settings. New auctions use the current default; existing auctions retain their currency
+and amounts. Changing the default clears monetary defaults such as deposit amount and bid increment
+for re-entry. Reconcile currency precision and affected auction and finance contracts before
+implementation; the owner declined the proposal to support all standard currencies and requested
+the Settings screen change without further reviews. The currency selection is locally implemented for two-decimal currencies. New auctions capture the current default and existing auctions retain theirs; browser and deployed verification remain outstanding.
+
+The owner selected auctioneer settings as the current work, using the staff demo's Business tab
+as the reference. Implement a persisted staff settings journey before returning to auction lots.
+The Business tab's text, contact and time-zone
+fields are implemented and locally verified; see [evidence](docs/evidence/auctioneer-settings/local-verification.md).
+Auction defaults for buyer premium, terms, deposit, bid increment, soft-close and collection location are saved and locally verified; applying them to new auctions and lots is a follow-up. Logo upload scope is being clarified. Public display and application of defaults to new auctions
+are separate; browser and deployed verification remain outstanding.
+The authenticated `/publication` staff application now has a left-hand Auctions and Settings menu;
+the default root remains the sample-data prototype unless `VITE_STAFF_PUBLICATION_LIVE=true`.
+
+The owner deferred [STORY-001](issues/deferred/story-001-manage-staff-accounts/README.md) after
+reviewing its proposed journey, and selected [STORY-002](issues/story-002-prepare-and-publish-an-auction/README.md)
+for reconciliation. Publication is locally implemented; catalogue and schedule work remain.
+The auction form now includes optional description, closing time, collection location and
+collection instructions, exposed on the published auction view. These fields are locally verified
+through synthetic database and HTTP tests, frontend checks and builds; browser and deployed checks
+remain outstanding. The closing time is not yet connected to bidding or lot closing.
+The owner requested adding lots to auctions including published auctions, and subsequently rejected
+seller association with auctions and a seller field on the auction screen. Reconcile the implications
+for existing seller and settlement requirements. The owner wants staff to add and delete lots
+at any time, and selected title, description, opening bid and bid increment as the initial fields,
+with Cloudscape staff screens. Reconcile deletion with bid, withdrawal and sale history and determine
+how new lots acquire deadlines before bidder visibility; these decisions are needed before implementation.
+The owner chose removal from the active catalogue while retaining bid, outcome and audit history;
+removing an open lot with bids follows withdrawal, releases the leader and notifies affected bidders.
+The owner chose a single auction-level closing date and time inherited by open lots; a qualifying
+soft-close extension advances it for all open lots. Staggered and individual deadlines are retired.
+Lots added after the deadline stay unavailable for bidding until staff set a future auction deadline;
+already closed lots remain closed. Reconcile these decisions with the existing schedule, closing,
+sale and settlement designs before implementation; the [slice proposal](issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md)
+records the current review boundaries. The owner agreed that a later win may be invoiced separately,
+preserving the earlier invoice and its payment history. Reconcile the previous one-invoice rule
+and review sale-history behavior. No lot implementation is verified.
+Agree on the next slice and breakdown before implementation. GitHub was unreachable during the
+2026-12-08 reconciliation attempts, so live issue status and blockers remain unconfirmed.
+
 ## Current objective and authorization
 
 The owner requested an architecture split. [Architecture.md](docs/Architecture.md) is now the

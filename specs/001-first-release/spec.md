@@ -10,7 +10,13 @@
 
 An auction business needs to run a complete timed online auction and explain its decisions, while each bidder can tell whether they can safely participate now. First-client acceptance covers setup, eligibility, bidding, outcomes, invoices, external payment records, seller settlement, staff exceptions and provider operations and recovery. The detailed acceptance evidence and several workflows remain open; this draft does not claim the existing extraction is ready.
 
-Each client has a separate provider-operated installation and database. The product supports multiple sellers in one auction. Staff and bidders use separate identities; current account status and bidder ownership determine access. PostgreSQL is the durable source of auction truth.
+Each client has a separate provider-operated installation and database. Staff and bidders use separate identities; current account status and bidder ownership determine access. PostgreSQL is the durable source of auction truth.
+
+**Reconciliation in progress:** The owner selected an auction-level seller and a shared auction
+closing time, and permitted staff to add and remove lots at any time. Conflicting references below
+to per-lot sellers, staggered or individual deadlines and restrictions on additions are historical
+until the affected product and financial contracts are revised. The agreed direction and outstanding
+interactions are recorded in the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
 
 ## Actors and journeys
 
@@ -66,8 +72,8 @@ Each client has a separate provider-operated installation and database. The prod
 
 ### Financial outcomes
 
-- First release uses CAD only, selected and disclosed before publication. Use exact monetary
-  arithmetic, cent precision and nearest-cent rounding with half cents away from zero. Calculate and
+- Auctioneers select a default currency in Settings, and new auctions use that default; existing auctions retain their currency. The current implementation of auction publication is CAD-only, and applying the setting is outstanding. Use exact monetary
+  arithmetic, appropriate minor-unit precision and nearest-cent rounding with half cents away from zero. Calculate and
   round buyer premium and seller commission per sold lot. Retain the inputs and line amounts needed
   to reproduce issued and finalized documents. See the
   [interview decisions](../../docs/architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30)
@@ -81,7 +87,7 @@ Each client has a separate provider-operated installation and database. The prod
 ### Access, operations and acceptance
 
 - Separate installations, credentials and storage; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Preserve provider/pool/subject identity, RLS, referential integrity, transaction-local context and narrow worker privileges.
-- Protect private proof with encrypted installation-scoped storage, validation, restricted short-lived access and required access audit. Do not log sensitive evidence, private links, secrets or tokens. Preserve attributable, tamper-resistant business audit history and apply action-specific field restrictions, including exports and alternate paths.
+- Protect private proof with encrypted installation-scoped storage, validation, restricted short-lived access and required access audit. Do not log sensitive evidence, private links, secrets or tokens. Preserve attributable, tamper-resistant business audit history and apply action-specific field restrictions, including exports and alternate paths. Owner-approved exception (2026-12-09): active staff may permanently delete a never-published draft auction and its publication audit history; referenced records must not be deleted by this action.
 - Observe bid errors and latency, rejection spikes, workers, database and connection pressure, closing failures and stuck finalizing lots, email backlog and failures, proof uploads, abusive traffic and request-limit blocks. Initial recovery design targets are 15 minutes of committed data loss and four hours to technical restoration; these are unverified targets, not client commitments. Detailed procedures remain open. First-client acceptance requires reviewed end-to-end scenarios, evidence and a separate release decision; local verification alone is insufficient.
 
 ### Delivery and environments

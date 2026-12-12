@@ -1,7 +1,6 @@
+import { Notification as Alert } from './notification.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
-  AppLayout,
   Button,
   Container,
   ContentLayout,
@@ -11,7 +10,6 @@ import {
   Select,
   SpaceBetween,
   Textarea,
-  TopNavigation,
 } from '@cloudscape-design/components';
 import '@cloudscape-design/global-styles/index.css';
 import { applyMode, Mode } from '@cloudscape-design/global-styles';
@@ -25,21 +23,32 @@ import { publicationClient, PublicationError } from './publication/publication-c
 import type { StaffRequest } from './staff-session.ts';
 import { writeThenRefresh } from './publication/publication-workflow.ts';
 import { publicationProblems } from './publication/publication-validation.ts';
+import { StaffFooter, StaffLayout } from './staff-layout.tsx';
+import { useNavigationGuard } from './use-navigation-guard.ts';
+import { AuctionList } from './auction-list.tsx';
+import { AuctionDatePicker } from './publication/auction-date-picker.tsx';
 
-export function Publication({ request, signOut }: { request: StaffRequest; signOut: () => void }) {
+export function Publication({
+  request,
+  businessName,
+  onSettings,
+}: {
+  request: StaffRequest;
+  businessName: string;
+  onSettings: () => void;
+}) {
   const client = publicationClient(request);
-  const [mode, setMode] = useState(Mode.Dark);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft>();
   const [dirty, setDirty] = useState(false);
+  const [invalidTimes, setInvalidTimes] = useState({ startsAt: false, closesAt: false });
   const [listStatus, setListStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [reloadedAfterConflict, setReloadedAfterConflict] = useState(false);
   const busyRef = useRef(false);
-  const leavingRef = useRef(false);
   function begin() {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -55,6 +64,7 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
   function canDiscard() {
     return !dirty || window.confirm('Discard your unsaved changes?');
   }
+  useNavigationGuard(dirty, busy);
   function refreshResult(refresh: { status: 'loaded'; value: Draft[] } | { status: 'failed' }) {
     if (refresh.status === 'loaded') {
       setDrafts(refresh.value);
@@ -62,7 +72,7 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
     } else {
       setListStatus('failed');
       setError(
-        'The action succeeded, but the auction list could not be refreshed. Reload the list.',
+        'The action succeeded, but the auction list could not be refreshed. Return to auctions and try again.',
       );
     }
   }
@@ -86,43 +96,48 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
-      if (!leavingRef.current) {
-        event.preventDefault();
-        event.returnValue = '';
-      }
+      event.preventDefault();
+      event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  async function create() {
-    if (!canDiscard() || !begin()) return;
-    try {
-      const outcome = await writeThenRefresh(
-        () => client.createDraft(),
-        () => client.listAuctions(),
-      );
-      setDirty(false);
-      setConflict(false);
-      setReloadedAfterConflict(false);
-      setDraft(
-        outcome.refresh.status === 'loaded'
-          ? outcome.refresh.value.find((row) => row.id === outcome.result.id)
-          : undefined,
-      );
-      setNotice('Draft created.');
-      refreshResult(outcome.refresh);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      end();
-    }
+  function create() {
+    if (busy || !canDiscard()) return;
+    setError('');
+    setNotice('');
+    setConflict(false);
+    setReloadedAfterConflict(false);
+    setDirty(false);
+    setInvalidTimes({ startsAt: false, closesAt: false });
+    setDraft({
+      id: '',
+      version: 0,
+      status: 'draft',
+      currency: '',
+      title: null,
+      description: null,
+      closesAt: null,
+      collectionLocation: null,
+      collectionInstructions: null,
+      startsAt: null,
+      timeZone: null,
+      terms: null,
+      buyerPremiumPercent: null,
+      depositRequired: null,
+      depositAmountCents: null,
+    });
   }
   async function save() {
-    if (!draft || conflict || !begin()) return;
+    if (!draft || conflict || invalidTimes.startsAt || invalidTimes.closesAt || !begin()) return;
     try {
       const {
         version,
         title,
+        description,
+        closesAt,
+        collectionLocation,
+        collectionInstructions,
         startsAt,
         timeZone,
         terms,
@@ -133,6 +148,10 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
       const body: SaveAuctionRequest = {
         version,
         title,
+        description,
+        closesAt,
+        collectionLocation,
+        collectionInstructions,
         startsAt,
         timeZone,
         terms,
@@ -141,10 +160,17 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
         depositAmountCents,
       };
       const outcome = await writeThenRefresh(
-        () => client.saveAuction(draft.id, body),
+        () =>
+          draft.id
+            ? client.saveAuction(draft.id, body).then((result) => ({ ...result, id: draft.id }))
+            : client.createWithDetails(body),
         () => client.listAuctions(),
       );
-      setDraft({ ...draft, version: outcome.result.version });
+      const saved =
+        outcome.refresh.status === 'loaded'
+          ? outcome.refresh.value.find((row) => row.id === outcome.result.id)
+          : undefined;
+      setDraft(saved ?? { ...draft, id: outcome.result.id, version: outcome.result.version });
       setDirty(false);
       setNotice(draft.status === 'draft' ? 'Draft saved.' : 'Auction changes saved.');
       refreshResult(outcome.refresh);
@@ -184,214 +210,269 @@ export function Publication({ request, signOut }: { request: StaffRequest; signO
       end();
     }
   }
+  async function deleteDraft() {
+    if (!draft?.id || draft.status !== 'draft' || conflict || busyRef.current) return;
+    if (
+      !window.confirm('Permanently delete this draft and its audit history? This cannot be undone.')
+    )
+      return;
+    if (!begin()) return;
+    try {
+      const outcome = await writeThenRefresh(
+        () => client.deleteDraft(draft.id, draft.version),
+        () => client.listAuctions(),
+      );
+      setDraft(undefined);
+      setDirty(false);
+      setNotice('Draft deleted.');
+      refreshResult(outcome.refresh);
+    } catch (e) {
+      if (e instanceof PublicationError && e.status === 409) {
+        setConflict(true);
+        setReloadedAfterConflict(false);
+      }
+      setError((e as Error).message);
+    } finally {
+      end();
+    }
+  }
   function update(value: Partial<Draft>) {
     if (draft && !busyRef.current) {
       setDraft({ ...draft, ...value });
       setDirty(true);
     }
   }
+  function navigate(view: 'auctions' | 'settings') {
+    if (view === 'settings') onSettings();
+    else if (draft && !busy && canDiscard()) {
+      setDraft(undefined);
+      setDirty(false);
+    }
+  }
   return (
-    <>
-      <div id="prototype-header">
-        <TopNavigation
-          identity={{ href: '/publication', title: 'AuctionPro' }}
-          utilities={[
-            {
-              type: 'button',
-              iconName: 'light-dark',
-              disableUtilityCollapse: true,
-              ariaLabel: mode === Mode.Dark ? 'Switch to light mode' : 'Switch to dark mode',
-              title: mode === Mode.Dark ? 'Switch to light mode' : 'Switch to dark mode',
-              onClick: () => {
-                const next = mode === Mode.Dark ? Mode.Light : Mode.Dark;
-                applyMode(next);
-                setMode(next);
-              },
-            },
-          ]}
-        />
-      </div>
-      <AppLayout
-        headerSelector="#prototype-header"
-        navigationHide
-        toolsHide
-        content={
-          <ContentLayout header={<Header variant="h1">Auction publication</Header>}>
-            <SpaceBetween size="l">
-              {error && (
-                <Alert type="error" dismissible onDismiss={() => setError('')}>
-                  {error}
-                </Alert>
-              )}
-              {notice && (
-                <Alert type="success" dismissible onDismiss={() => setNotice('')}>
-                  {notice}
-                </Alert>
-              )}
-              {conflict && (
-                <Alert type="warning">
-                  Reload the list and select an auction again before saving or publishing. Unsaved
-                  changes remain here until you select another auction.
-                </Alert>
-              )}
-              <>
-                <SpaceBetween direction="horizontal" size="s">
-                  <Button disabled={busy} variant="primary" onClick={() => void create()}>
-                    Create draft
-                  </Button>
+    <StaffLayout view="auctions" businessName={businessName} onNavigate={navigate}>
+      <ContentLayout header={<Header variant="h1">Auctions</Header>}>
+        <SpaceBetween size="l">
+          {error && (
+            <Alert type="error" dismissible onDismiss={() => setError('')}>
+              {error}
+            </Alert>
+          )}
+          {notice && (
+            <Alert type="success" dismissible onDismiss={() => setNotice('')}>
+              {notice}
+            </Alert>
+          )}
+          {conflict && (
+            <Alert type="warning">
+              Reload the list and select an auction again before saving or publishing. Unsaved
+              changes remain here until you select another auction.{' '}
+              <Button disabled={busy} onClick={() => void load()}>
+                Refresh auctions
+              </Button>
+            </Alert>
+          )}
+          <SpaceBetween size="m">
+            {!draft && (
+              <SpaceBetween direction="horizontal" size="s">
+                <Button disabled={busy} variant="primary" onClick={create}>
+                  Create auction
+                </Button>
+              </SpaceBetween>
+            )}
+            {!draft &&
+              (listStatus === 'loading' ? (
+                'Loading auctions…'
+              ) : listStatus === 'failed' ? (
+                <Alert type="error">
+                  Auction list unavailable.{' '}
                   <Button disabled={busy} onClick={() => void load()}>
-                    Reload list
+                    Try again
                   </Button>
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      if (canDiscard()) {
-                        leavingRef.current = true;
-                        signOut();
-                      }
-                    }}
-                  >
-                    Sign out
-                  </Button>
-                </SpaceBetween>
-                <Container header={<Header variant="h2">Auctions</Header>}>
-                  <SpaceBetween size="s">
-                    {listStatus === 'loading'
-                      ? 'Loading auctions…'
-                      : listStatus === 'failed'
-                        ? 'Auction list unavailable. Reload the list.'
-                        : drafts.length === 0
-                          ? 'No auctions yet.'
-                          : drafts.map((item) => (
-                              <div key={item.id}>
-                                <Button
-                                  variant="link"
-                                  disabled={busy || (conflict && !reloadedAfterConflict)}
-                                  onClick={() => {
-                                    if ((conflict && !reloadedAfterConflict) || !canDiscard())
-                                      return;
-                                    setConflict(false);
-                                    setReloadedAfterConflict(false);
-                                    setDraft(item);
-                                    setDirty(false);
-                                    setError('');
-                                  }}
-                                >
-                                  {item.title || 'Untitled draft'}
-                                </Button>{' '}
-                                · {item.status}
-                              </div>
-                            ))}
-                  </SpaceBetween>
-                </Container>
-                {draft && (
-                  <Container
-                    header={
+                </Alert>
+              ) : (
+                <AuctionList
+                  auctions={drafts}
+                  busy={busy || (conflict && !reloadedAfterConflict)}
+                  onSelect={(item) => {
+                    setConflict(false);
+                    setReloadedAfterConflict(false);
+                    setDraft(item);
+                    setDirty(false);
+                    setInvalidTimes({ startsAt: false, closesAt: false });
+                    setError('');
+                  }}
+                />
+              ))}
+            {draft && (
+              <SpaceBetween size="m">
+                <Container
+                  header={
+                    draft.id ? (
                       <Header variant="h2">
                         {draft.status === 'draft' ? 'Edit draft' : 'Edit published auction'}
                       </Header>
-                    }
-                  >
-                    <SpaceBetween size="m">
-                      <FormField label="Title">
-                        <Input
-                          disabled={busy}
-                          value={draft.title || ''}
-                          onChange={({ detail }) => update({ title: detail.value })}
-                        />
-                      </FormField>
+                    ) : undefined
+                  }
+                >
+                  <SpaceBetween size="m">
+                    <FormField label="Title">
+                      <Input
+                        disabled={busy}
+                        value={draft.title || ''}
+                        onChange={({ detail }) => update({ title: detail.value })}
+                      />
+                    </FormField>
+                    <FormField label="Description">
+                      <Textarea
+                        disabled={busy}
+                        value={draft.description || ''}
+                        onChange={({ detail }) => update({ description: detail.value })}
+                      />
+                    </FormField>
+                    <FormField
+                      label="Time zone"
+                      description="Bidding dates use the selected time zone."
+                    >
+                      <Select
+                        disabled={busy}
+                        filteringType="auto"
+                        filteringPlaceholder="Search time zones"
+                        placeholder="Select a time zone"
+                        selectedOption={
+                          draft.timeZone ? { label: draft.timeZone, value: draft.timeZone } : null
+                        }
+                        options={Array.from(
+                          new Set([
+                            'UTC',
+                            ...Intl.supportedValuesOf('timeZone'),
+                            ...(draft.timeZone ? [draft.timeZone] : []),
+                          ]),
+                        )
+                          .sort()
+                          .map((zone) => ({ label: zone, value: zone }))}
+                        onChange={({ detail }) => {
+                          setInvalidTimes({ startsAt: false, closesAt: false });
+                          update({ timeZone: detail.selectedOption.value || null });
+                        }}
+                      />
+                    </FormField>
+                    {(['startsAt', 'closesAt'] as const).map((field) => (
+                      <AuctionDatePicker
+                        key={`${draft.id}-${draft.timeZone}-${field}`}
+                        label={field === 'startsAt' ? 'Bidding start' : 'Bidding close'}
+                        value={draft[field]}
+                        timeZone={draft.timeZone}
+                        disabled={busy}
+                        onChange={(value) => update({ [field]: value })}
+                        onInvalid={(invalid) => {
+                          setInvalidTimes((current) => ({ ...current, [field]: invalid }));
+                          if (invalid) update({ [field]: null });
+                        }}
+                      />
+                    ))}
+                    <FormField label="Collection location">
+                      <Input
+                        disabled={busy}
+                        value={draft.collectionLocation || ''}
+                        onChange={({ detail }) => update({ collectionLocation: detail.value })}
+                      />
+                    </FormField>
+                    <FormField label="Collection instructions">
+                      <Textarea
+                        disabled={busy}
+                        value={draft.collectionInstructions || ''}
+                        onChange={({ detail }) => update({ collectionInstructions: detail.value })}
+                      />
+                    </FormField>
+                    <FormField label="Terms">
+                      <Textarea
+                        disabled={busy}
+                        value={draft.terms || ''}
+                        onChange={({ detail }) => update({ terms: detail.value })}
+                      />
+                    </FormField>
+                    <FormField label="Buyer premium (%)">
+                      <Input
+                        disabled={busy}
+                        value={draft.buyerPremiumPercent || ''}
+                        onChange={({ detail }) => update({ buyerPremiumPercent: detail.value })}
+                      />
+                    </FormField>
+                    <FormField label="Deposit requirement">
+                      <Select
+                        disabled={busy}
+                        selectedOption={
+                          draft.depositRequired === null
+                            ? null
+                            : {
+                                label: draft.depositRequired ? 'Deposit required' : 'No deposit',
+                                value: String(draft.depositRequired),
+                              }
+                        }
+                        options={[
+                          { label: 'No deposit', value: 'false' },
+                          { label: 'Deposit required', value: 'true' },
+                        ]}
+                        onChange={({ detail }) =>
+                          update({
+                            depositRequired: detail.selectedOption.value === 'true',
+                            depositAmountCents: null,
+                          })
+                        }
+                      />
+                    </FormField>
+                    {draft.depositRequired && (
                       <FormField
-                        label="Bidding start"
-                        description="Enter an ISO date and time with an offset, for example 2027-05-01T12:00:00-06:00."
+                        label={
+                          draft.currency
+                            ? `Deposit amount (${draft.currency} cents)`
+                            : 'Deposit amount (hundredths of the default currency)'
+                        }
                       >
                         <Input
                           disabled={busy}
-                          value={draft.startsAt || ''}
-                          onChange={({ detail }) => update({ startsAt: detail.value })}
+                          value={draft.depositAmountCents || ''}
+                          onChange={({ detail }) => update({ depositAmountCents: detail.value })}
                         />
                       </FormField>
-                      <FormField
-                        label="Time zone"
-                        description="Use a named time zone, such as America/Edmonton."
+                    )}
+                    <p>Currency: {draft.currency || 'Current default at first save'}</p>
+                    <SpaceBetween direction="horizontal" size="s">
+                      <Button
+                        disabled={
+                          busy || conflict || invalidTimes.startsAt || invalidTimes.closesAt
+                        }
+                        onClick={() => void save()}
                       >
-                        <Input
-                          disabled={busy}
-                          value={draft.timeZone || ''}
-                          onChange={({ detail }) => update({ timeZone: detail.value })}
-                        />
-                      </FormField>
-                      <FormField label="Terms">
-                        <Textarea
-                          disabled={busy}
-                          value={draft.terms || ''}
-                          onChange={({ detail }) => update({ terms: detail.value })}
-                        />
-                      </FormField>
-                      <FormField label="Buyer premium (%)">
-                        <Input
-                          disabled={busy}
-                          value={draft.buyerPremiumPercent || ''}
-                          onChange={({ detail }) => update({ buyerPremiumPercent: detail.value })}
-                        />
-                      </FormField>
-                      <FormField label="Deposit requirement">
-                        <Select
-                          disabled={busy}
-                          selectedOption={
-                            draft.depositRequired === null
-                              ? null
-                              : {
-                                  label: draft.depositRequired ? 'Deposit required' : 'No deposit',
-                                  value: String(draft.depositRequired),
-                                }
-                          }
-                          options={[
-                            { label: 'No deposit', value: 'false' },
-                            { label: 'Deposit required', value: 'true' },
-                          ]}
-                          onChange={({ detail }) =>
-                            update({
-                              depositRequired: detail.selectedOption.value === 'true',
-                              depositAmountCents: null,
-                            })
-                          }
-                        />
-                      </FormField>
-                      {draft.depositRequired && (
-                        <FormField label="Deposit amount (CAD cents)">
-                          <Input
-                            disabled={busy}
-                            value={draft.depositAmountCents || ''}
-                            onChange={({ detail }) => update({ depositAmountCents: detail.value })}
-                          />
-                        </FormField>
-                      )}
-                      <p>Currency: CAD</p>
-                      <SpaceBetween direction="horizontal" size="s">
-                        <Button disabled={busy || conflict} onClick={() => void save()}>
-                          {draft.status === 'draft' ? 'Save draft' : 'Save changes'}
+                        {draft.status === 'draft' ? 'Save draft' : 'Save changes'}
+                      </Button>
+                      {draft.status === 'draft' && (
+                        <Button
+                          disabled={!draft.id || dirty || busy || conflict}
+                          variant="primary"
+                          onClick={() => void publish()}
+                        >
+                          Publish saved draft
                         </Button>
-                        {draft.status === 'draft' && (
-                          <Button
-                            disabled={dirty || busy || conflict}
-                            variant="primary"
-                            onClick={() => void publish()}
-                          >
-                            Publish saved draft
-                          </Button>
-                        )}
-                        {draft.status === 'draft' && dirty && (
-                          <span>Save changes before publishing.</span>
-                        )}
-                      </SpaceBetween>
+                      )}
+                      {draft.status === 'draft' && draft.id && (
+                        <Button disabled={busy || conflict} onClick={() => void deleteDraft()}>
+                          Delete draft
+                        </Button>
+                      )}
+                      {draft.status === 'draft' && dirty && (
+                        <span>Save changes before publishing.</span>
+                      )}
                     </SpaceBetween>
-                  </Container>
-                )}
-              </>
-            </SpaceBetween>
-          </ContentLayout>
-        }
-      />
-    </>
+                  </SpaceBetween>
+                </Container>
+              </SpaceBetween>
+            )}
+          </SpaceBetween>
+        </SpaceBetween>
+        <StaffFooter onNavigate={navigate} />
+      </ContentLayout>
+    </StaffLayout>
   );
 }
