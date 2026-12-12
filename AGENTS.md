@@ -4,6 +4,15 @@ AuctionPro is a timed-auction application: one provider-operated installation an
 
 Preserve existing uncommitted work.
 
+## Communication
+
+Use concise, direct, affirmative wording. State the current situation or action positively when
+possible, and use negative phrasing only when it communicates a material limitation or distinction.
+Focus updates and discussions on the requested feature and its normal workflow. Do not raise
+improbable scenarios or out-of-scope concerns unless they are necessary to complete the task
+safely, required by an accepted contract, or supported by concrete evidence. Respect decisions
+the owner has already made and do not repeatedly raise deferred concerns.
+
 ## Golden rules
 
 1. Work one bounded vertical slice at a time within the requested task and approved scope.
@@ -20,8 +29,21 @@ Preserve existing uncommitted work.
 
 ## Workflow
 
+Start with the common, practical path that lets the user complete the intended outcome. Address an exceptional case when it is needed to keep that path safe and correct, is required by an accepted contract, or is supported by a real user need or evidence. Otherwise leave it out of the current scope; revisit it when a concrete need arises. Preserve the safeguards and stop conditions in this file.
+
+For a selected design, research the common practical approach enough to inform the slice. Prefer official documentation and tutorials, such as AWS guidance when relevant, and verify consequential technical claims against authoritative sources. Use external examples as input, not as product scope; focus findings on the current outcome and decisions, and avoid expanding work for unsupported exceptions. Scale research to the task.
+
 Read [handoff.md](handoff.md) for the current objective and next action; update it when those change.
 The handoff is a navigation aid and does not replace the authoritative specifications or tracker.
+
+For story work, use `issues/story-<ID>-<short-name>/` for a local task router and focused
+task files, as described in [the development workflow](docs/dev-workflow.md#story-folders-and-review-evidence). Story IDs are distinct from GitHub issue numbers.
+Read the current task and its relevant supporting contracts just in time. A folder does not itself
+authorize its tasks; preserve the owner's scope and decisions. A self-contained issue need not have
+a folder. GitHub Issues remains the intended tracker.
+
+For each future issue, create an issue-specific folder under `docs/evidence/` for its evidence;
+follow the [evidence organization convention](docs/dev-workflow.md#evidence-organization).
 
 Read the relevant specification, acceptance criteria, code and applicable design contracts before implementation. Use the issue body as the spec for a clear, bounded issue; no separate grilling, spec or issue is required for routine work. For a feature or unresolved product decisions, follow [grill-me](.agents/skills/grill-me/SKILL.md) and [grilling](.agents/skills/grilling/SKILL.md), synthesize a versioned product spec with [to-spec](.agents/skills/to-spec/SKILL.md), and propose [small tickets](.agents/skills/to-tickets/SKILL.md) with outcomes, acceptance criteria and genuine blockers. Ask only decisions needing user judgment; present the breakdown for review before publishing. Record agreed testing seams in the spec or issue and reuse them. Adapt the upstream skills to these repository rules; the [license](.agents/skills/MATT-POCOCK-LICENSE) is included, from `mattpocock/skills` revision `bbadaa631c37af594e5a05c9cefacd9956136b18`.
 
@@ -50,6 +72,7 @@ Implement one issue at a time using [TDD](.agents/skills/tdd/SKILL.md): write on
 - For a defect, retain a passing regression test and record the test, commands, results and limitations. A fix may be **locally verified** on the working tree; record its commit when one exists and verify that it contains the tested fix before describing the committed fix as verified.
 - Run applicable feature readiness checks before claiming its outcome; a marker check does not establish that tests ran or passed. Distinguish implementation, verification and release acceptance.
 - Commit only on request and after verification.
+- When reporting a completed task, state what is next and propose a Git commit message.
 
 ## Current work and issue tracker
 
@@ -62,9 +85,9 @@ an existing issue merely because a spec or breakdown was drafted. Use existing l
 
 ## Canonical architecture
 
-Follow [the architecture overview](docs/architecture/Architecture.md) and read the applicable [bid](docs/architecture/bid-transaction.md), [closing](docs/architecture/lot-closing.md), [database and authorization](docs/architecture/database-and-rls.md), and [auction rules](docs/architecture/auction-rules.md) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
+Follow [the architecture overview](docs/Architecture.md) and read the applicable [bid](docs/architecture/bidding-and-closing.md#bid-transaction-contract), [closing](docs/architecture/bidding-and-closing.md#lot-closing-contract), [database and authorization](docs/architecture/database.md#database-and-authorization-contract), and [auction rules](docs/architecture/bidding-and-closing.md#auction-rules-contract) contracts. The agreed auction-row locking direction and detailed protocol remain under review. PostgreSQL remains the durable source of auction truth. Reconcile verified durable changes into canonical documents. [Evidence](docs/evidence/) is historical; [release readiness](docs/release-readiness.md) is not an active task list.
 
-Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
+Keep installation infrastructure, credentials, access and storage separated; validate trusted hosts without selecting a business by host. Cognito establishes identity; PostgreSQL determines active permissions and bidder ownership. Keep bidder and staff pools separate and preserve provider/pool/subject identity. Active staff have all staff privileges; bidders access their own permitted records. Runtime roles must not own protected tables or bypass RLS. Preserve narrow worker access, referential integrity, and transaction-local context using `SET LOCAL`; review keys, policies, grants and transaction boundaries together. Use migrations for schema changes. Protect proof documents with private, encrypted, installation-scoped storage, restricted short-lived access, upload validation and required access audits. Audit history is product data; logs are not a substitute.
 
 ## Product scope boundaries
 
@@ -78,7 +101,7 @@ Do not add the following during the current delivery phase unless the product sp
 - ECS/Fargate;
 - Kubernetes/EKS;
 - shared multi-client installations or other deployment models beyond the approved single-client
-  installations in `docs/architecture/Architecture.md` without review;
+  installations in `docs/Architecture.md` without review;
 - live webcast auctions;
 - floor bidding;
 - hybrid auctions;
@@ -129,7 +152,7 @@ Maintain tests proving:
 - client installation resources are appropriately isolated;
 - absent or invalid authorization fails safely;
 - any transaction-local context resets;
-- inactive or insufficiently privileged staff are denied;
+- inactive staff are denied;
 - bidder cannot access another bidder registration;
 - bidder cannot upload/read proof for another registration;
 - valid bid is accepted;
@@ -146,7 +169,7 @@ Maintain tests proving:
 - close worker retries safely;
 - stuck finalizing lot is visible;
 - email failure does not change auction outcome;
-- proof document access respects ownership and staff permissions.
+- proof document access respects bidder ownership and active staff status.
 
 
 Use structured logs without sensitive content. Monitor critical paths, including bid errors, latency and rejection spikes; API/worker failures; database and connection pressure; closing failures and stuck finalizing lots; email failures and backlog; proof upload failures; and abusive traffic and request-limit blocks.

@@ -1,6 +1,10 @@
-[Architecture overview](Architecture.md)
+# Live Updates
 
-# Architecture: SSE live-update design for review
+Part of the [architecture overview](../Architecture.md). The status and review boundaries stated below apply to each section.
+
+### Live updates
+
+#### SSE live-update design
 
 **Status:** The live-update protocol needs design review, implementation and verification for the
 new system.
@@ -8,7 +12,7 @@ new system.
 The user selected SSE and removed periodic polling as a fallback. The former polling and WebSocket implementation was removed in the restart. Use synthetic data and obtain the required authorization
 before deployment or real client data use.
 
-### Accepted product direction — 2026-11-25
+##### Accepted product direction — 2026-11-25
 
 The product owner approved authenticated live connections using the staff or bidder session,
 server-side audience checks and ending access on credential expiry or revocation. Show “Live” only
@@ -27,9 +31,16 @@ sleeping tabs, slow devices, authorization expiry and revocation, restarts, reco
 representative load; alert operators to unhealthy delivery. The detailed proof protocol, its
 implementation and release acceptance remain open.
 
-### Reviewable implementation proposal
+The owner accepted the practical timing direction on 2026-12-04: retain the initial targets
+above, and check freshness on browser resume and immediately before submitting a new bid. A browser
+that is suspended may not visibly mark the view stale within eight seconds. If the check cannot
+establish freshness, disable new bidding and recover with a fresh snapshot and renewed delivery
+evidence. Actual end-to-end timing, supported browser behavior and load remain to be measured; the
+design review can conclude with those implementation and release blockers recorded.
 
-### Agreed checkpoint direction
+##### Reviewable implementation proposal
+
+##### Agreed checkpoint direction
 
 The user agreed to ordered delivery checkpoints as the direction for freshness evidence. The design
 contract requires technical review, implementation and release acceptance:
@@ -93,5 +104,60 @@ failure and a safe response if any bound cannot be maintained.
 Review is required before changing API route exposure, authentication/authorization, worker grants,
 outbox behavior, database functions or infrastructure under the hard stops in `AGENTS.md`. This
 proposal requires that review, implementation and release verification.
+
+#### Bidding freshness
+
+SSE provides refresh hints and authorized HTTP snapshots provide authoritative state. Establish
+the stream before the initial snapshot. When freshness cannot be established, mark the affected
+view stale and disable new bids; if the affected scope is uncertain, disable the whole bidding
+view. An already-submitted bid decision remains recoverable through its separately authorized,
+idempotent replay. Reconnect and browser resume require recovery. An open socket or heartbeat
+alone is insufficient; periodic client polling and WebSockets are outside the approved direction.
+
+The owner accepted initial test targets of two-second checkpoints, two seconds from commit to
+display under a tested load envelope, and eight-second freshness-evidence expiry. Check freshness
+on browser resume and immediately before submission. Browser suspension prevents an unconditional
+on-time UI guarantee; the server independently checks eligibility and deadlines. These are targets,
+not measured results. Issue #12 is a completed design review with implementation and release
+blockers, not an approved protocol or verified behavior.
+
+A protocol must cover every relevant committed change, including global account and permission
+changes, registration, terms, cross-lot limits, bids, schedules and outcomes. Required refresh
+intent commits with the business change. A generated outbox ID does not establish commit order.
+Delivery evidence must follow covered hints through the same ordered path, include idle periods,
+and be related to a snapshot known to include the covered commits. Preserve hints during reads,
+coalesce safely and prevent late responses from replacing newer state. No snapshot that started
+before a checkpoint can be assumed to include that checkpoint's commits.
+
+Account for upstream lag, buffering, clock uncertainty and browser suspension when measuring
+evidence age; receipt time alone is insufficient. A gap, lost listener or stream, restart,
+overflow, failed snapshot or expired evidence must invalidate the affected view and trigger
+recovery. Bound slow clients and handle authorization and revocation on private streams, including
+idle streams. Close streams on token expiry and reauthorize snapshots; never put tokens in URLs or
+logs or private data in refresh hints. Specify and verify stream-revocation timing separately from
+the five-minute target for new requests.
+
+The review considered PostgreSQL `LISTEN`/`NOTIFY`, logical decoding and a shared ordering lock;
+none is approved. Its first candidate uses broad generic invalidations, transactional durable
+intent and notifications, a listener per process or proven fan-out, ordered hints and single-use
+markers, followed by a fresh authorized primary-database snapshot. Hints received during the read
+keep the view dirty; a later marker renews evidence only after preceding hints are reconciled. On
+listener loss, discard prior evidence and recover rather than assuming missed notifications replay.
+Broad invalidation may create excessive snapshot load. Marker origin and resistance to forgery,
+copying and delayed delivery, all-writer coverage, ordering, clock bounds and recovery remain
+unproven. A notification queue failure can abort a transaction using `NOTIFY`; test atomic rollback
+and operational response before relying on the candidate.
+
+The timing candidate combines a database marker timestamp and an authorized snapshot's database
+time sample with browser elapsed time and a tested uncertainty allowance. Clock changes, failover,
+sleep and elapsed-clock behavior can invalidate its assumptions; detecting those conditions and
+proving a conservative bound remain open. Sustained changes must not falsely restore freshness,
+and capacity tests must establish whether recovery can complete within the intended workload.
+
+Use synthetic end-to-end tests across browser, proxy, service and database for commits before and
+during stream establishment and reads; delayed or reordered responses and markers; duplicated or
+lost hints; queue pressure, rollback, restart and reconnection; sleep and resume; clock changes;
+private-access revocation; and cross-lot changes. Measure actual commit-to-display, failure
+detection and load. No database, browser-path, security or capacity checks ran in the review.
 
 

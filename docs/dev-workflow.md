@@ -5,7 +5,88 @@ auction journey, supported by short feedback loops and explicit product decision
 adapts the local skills from `mattpocock/skills` to the project; [AGENTS.md](../AGENTS.md) owns
 the execution rules, safeguards and stop conditions.
 
+## Workflow improvement plan
+
+This ordered plan adapts the short live status, task routing and just-in-time reading practices from
+`auction-pro-mt` to this repository. It is a plan for subsequent work; it does not change the current
+execution rules, authorize product implementation or establish that the steps are complete.
+
+1. **Inventory the handoff.** Review `handoff.md` for current direction, owner instructions,
+   unresolved decisions and verification evidence. Identify the authoritative destination for each
+   material item and any conflicts or information found only in the handoff. Preserve existing
+   owner decisions and distinguish historical evidence from current status.
+2. **Reconcile durable records.** Put unique material decisions and contracts in the relevant
+   spec or architecture document, and task status, blockers and verification evidence in the
+   relevant issue or existing evidence document. Link to existing records instead of duplicating
+   them. Verify GitHub repository and access before tracker writes; if unavailable, record the
+   limitation and retain the material locally for later reconciliation.
+3. **Shorten the handoff.** Replace the chronology with the current objective and authorization,
+   current state, active task or owner decision, immediate next action, task-specific constraints
+   and links to authoritative records. Preserve standing owner instructions. Keep it a navigation
+   aid, not a changelog; aim for about 30–50 lines when practical, without omitting critical context.
+4. **Define the routing rules.** Update `AGENTS.md` and this workflow as needed: start with the
+   agent rules, short handoff and active issue or other explicitly selected task; read relevant
+   supporting specifications, code and contracts just in time. Search large documents and read
+   the applicable sections, expanding the context whenever dependencies or safeguards require it.
+   Use story folders and focused task files as described below; a clear, self-contained task
+   need not have a separate folder. Replace handoff status when it changes rather than appending a work history.
+5. **Try the workflow on one bounded task.** Use the selected issue to check whether its outcome,
+   acceptance criteria, blockers and supporting references are sufficient. Record results and
+   limitations in the owning issue or appropriate evidence document, update durable contracts as
+   needed, and leave a concise next-action handoff. Respect the current authorization and stop
+   conditions throughout.
+6. **Review and adjust.** Check whether the next session can find the task and its necessary context
+   without reading historical logs, and whether any important information was missed. Consider a
+   lightweight link or handoff-structure check only if it solves an observed problem. Such a check
+   cannot prove that status is accurate or that verification passed. Capture reusable solutions
+   selectively in existing records; introduce a separate store only if a real need emerges.
+
+The single-client architecture, product scope, existing safeguards and user-operated deployed AWS
+verification remain governed by the current project instructions. The other repository is a workflow
+reference, not an authority for this project's architecture or permissions.
+
+## Evidence organization
+
+For each future issue, create `docs/evidence/<issue-number>-<short-name>/` for its evidence as
+part of the issue work. For a slice spanning related issues, a descriptive slice folder may also
+hold shared evidence; link it from the affected issues. Link evidence from its owning task and
+tracker issue when available. Use `docs/evidence/cross-cutting/` for records that span unrelated
+work and cannot be accurately assigned to one issue. Record the context, date, commands and results, limitations and verification state as
+applicable; preserve original evidence and avoid copying it into the live handoff. Historical
+records do not supersede current decisions or constitute current authorization.
+
+## Story folders and review evidence
+
+Organize implementation work around stable first-release story IDs in
+[the story index](../issues/README.md). Each `issues/story-<ID>-<short-name>/` folder has a
+README linking the story outcome, implementation context, relevant accepted reviews and contracts,
+GitHub issues, blockers, tasks and verification evidence. Numbered task files describe focused
+work and required reads; they are not GitHub issue numbers. A story can span several issues and
+an issue can advance several stories. Use short outcome-oriented titles for implementation issues;
+design, defect and operational issues describe their own outcomes.
+
+A story ID is separate from a GitHub issue number. GitHub Issues remains the tracker for published
+issue status and dependencies; reconcile both sides when access permits. Story folders and task
+files do not authorize implementation. Review a proposed breakdown before publishing; never infer
+issue completion from an accepted design. Keep shared implementation context linked where it serves
+more than one story under [`issues/shared/`](../issues/shared/README.md). Place story-specific
+implementation context in its story folder; a self-contained task need not have its own folder.
+
+Place review task routers, proposals and historical evidence under the relevant `docs/evidence/`
+folder. Canonical accepted requirements and decisions remain in the spec and architecture. Link
+all applicable reviewed inputs directly from each story; preserve provenance and distinguish
+accepted decisions from proposals and open work. Read the applicable contracts before implementation.
+
+Move a story folder to `issues/done/` only when its complete accepted outcome and verification
+criteria are met. A completed slice, review or locally verified implementation does not by itself
+complete a broader story or establish deployed acceptance. Update links and the handoff after moves;
+record an explicit mapping where historical paths or identifiers matter.
+
 ## Planning and feedback rhythm
+
+Begin with the common, practical path through the selected outcome. Include exceptional cases when they are necessary for safety or correctness, required by an accepted contract, or grounded in a real user need or evidence. Leave other exceptions out of the current scope and revisit them when a concrete need arises. This does not weaken the safeguards or stop conditions in [AGENTS.md](../AGENTS.md).
+
+For a selected design, consult a small number of relevant sources on the common approach before deciding how to implement the slice. Prefer official documentation and tutorials, including AWS guidance where applicable; verify consequential technical claims against authoritative sources. Summarize the patterns and decisions that help the selected outcome. External examples inform the design but do not add product requirements, and research should not expand into unsupported exceptions. Scale the effort to the task.
 
 Use a Scrum-inspired sprint rhythm with continuous integration, delivery practices and TDD. Start
 with two-week sprints as an experiment and adjust the cadence to actual availability and experience.
@@ -17,6 +98,13 @@ capabilities, defects, risk reduction and necessary engineering work. Connect ea
 outcome or a concrete safeguard. Order work by value, risk, dependencies and what needs to be learned;
 revise the order as evidence changes. Use the first-release spec and architecture as the accepted
 product and technical boundaries.
+
+Use GitHub labels `type:design` for design or discovery, `type:implementation` for implementation
+work, and the existing `bug` label for defects. A design review records its supported feature and
+links to the implementation issue or identifies its unpublished draft or missing follow-up. The
+[review-to-implementation map](../issues/review-implementation-map.md) provides local navigation;
+GitHub remains authoritative for published issues. Refine only the decisions needed for a selected
+slice; a design issue closing does not establish that a capability is implemented or verified.
 
 Refine upcoming work throughout the sprint. Investigate uncertainty and apply the feature
 discovery, spec and ticket workflow below where needed. A ready issue has an observable outcome,
@@ -45,6 +133,8 @@ was done, identify delays or quality problems and select a concrete improvement 
 the following sprint. Keep product feedback and process improvement distinct.
 
 ## From product decisions to delivery
+
+When a design needs independent engineering critique, use [critique-proposal](../.agents/skills/critique-proposal/SKILL.md) to prepare a self-contained, proportionate proposal and reconcile feedback. This supports review of the selected work; it does not make an expert critique or a separate proposal mandatory for routine issues, approve product decisions, or authorize implementation.
 
 1. **Prepare and grill.** Read the product vision, relevant architecture, existing code, open
    work and evidence. For a feature or unresolved product decisions, use
@@ -113,12 +203,13 @@ then run the same checks as the preview CI workflow:
 ```sh
 npm run build:bidder-web
 npm run test:bidder-web
+npm run test:staff-web
 npm run typecheck:staff-web
 npm run build:staff-web
 ```
 
 The bidder build includes its TypeScript check. The bidder test covers the sample catalogue; the
-staff preview currently has no test command. Neither preview has a configured lint command. The
+staff tests cover the local session, publication client and selected workflow behavior. Neither preview has a configured lint command. The
 GitHub Actions workflow runs these checks for pull requests and pushes to `main`; it does not deploy
 the previews or verify auction functionality. A hosted run is needed to verify CI itself.
 
@@ -150,7 +241,7 @@ authorizes production deployment. The pipeline and infrastructure remain to be d
 
 ## Safeguards and release
 
-Follow [AGENTS.md](../AGENTS.md), the [architecture overview](architecture/Architecture.md), and the relevant
+Follow [AGENTS.md](../AGENTS.md), the [architecture overview](Architecture.md), and the relevant
 bid, closing, database and auction-rule contracts for every slice. Implement and verify authorization controls appropriate to each protected operation. Stop when a
 critical safeguard cannot be preserved or verified, a scope or approved architecture decision must
 change, or another project stop condition applies. Resolve conflicts in the specifications rather
