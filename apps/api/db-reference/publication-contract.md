@@ -1,6 +1,14 @@
 # Publication database interface
 
-This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/architecture/frontend-and-api.md#auction-publication) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication and `004_edit_published_auction.sql` replaces `save_draft`. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
+This describes the locally implemented interface, not release acceptance. The [product specification](../../../docs/architecture/frontend-and-api.md#auction-publication) is authoritative for product outcomes. The [ordered migrations](../migrations/) are authoritative for changes; `003_publication.sql` introduces publication, `004_edit_published_auction.sql` and `005_auction_details.sql` extend saves, and `013_shared_publication_validation.sql` centralizes the rules shared by publication and published edits. The [generated schema](application.sql) shows the resulting application objects; it is not deployable source.
+
+To understand the current save or publish behavior, start with the operations and lifecycle tables
+below, then find `auction_app.save_draft`, `auction_app.publish_draft`, and
+`auction_app.validate_publication_details` in the generated schema. The current definitions were
+introduced by [migration 013](../migrations/013_shared_publication_validation.sql); earlier
+migrations provide history, not necessarily the current bodies. The generated schema also shows
+object ownership, grants and RLS policies. Check [role provisioning](../role-provisioning.sql)
+and [runtime checks](../src/db/runtime-checks.ts) for role membership and effective permissions.
 
 ## Operations and boundary
 
@@ -8,7 +16,7 @@ This describes the locally implemented interface, not release acceptance. The [p
 | --- | --- | --- |
 | Create | `create_draft()` | `staff_runtime`; returns ID, creates private draft and `created` audit event. |
 | Delete draft | `delete_draft(uuid, integer)` | `staff_runtime`; permanently removes a current draft and its publication audit history in one transaction. |
-| Save details | `save_draft(uuid, integer, jsonb)` | `staff_runtime`; returns incremented version, saves draft or published details and writes `edited` audit event. Despite its name this also edits published auctions. |
+| Save details | `save_draft(uuid, integer, jsonb)` | `staff_runtime`; returns incremented version, saves draft or published details and writes `edited` audit event. The API calls this operation `saveAuction`; the database name predates published edits. |
 | Publish | `publish_draft(uuid, integer)` | `staff_runtime`; returns incremented version, publishes a draft and writes `published` audit event. |
 | Staff read | `SELECT` on auction | `staff_runtime`; application also checks current staff mapping. |
 | Public reads | Column-limited `SELECT` on auction | `public_read`; RLS exposes published rows only; API projects public fields. |
@@ -26,6 +34,8 @@ The API verifies Cognito identity and sets provider, pool and subject transactio
 
 All saves require explicit timestamp offsets and premium precision of at most four decimals when provided. Publication and save lock the auction row before checking its version. Publication also checks the clock after acquiring that lock. Changes and audit events are atomic. A missing or stale auction and an attempt to publish a non-draft produce SQLSTATE `40001` (HTTP 409); invalid details produce class `22` (HTTP 400); denied staff access produces `42501` (HTTP 403). Unexpected failures map to 503. Authentication failures are handled before the operation.
 
+The private `validate_publication_details(auction_app.auction)` function checks the shared required details for publication and published edits. It is called within the existing security-definer operations; runtime roles cannot execute it directly. The future-start check remains specific to publication and runs after the lock.
+
 The owner approved a narrow exception to publication-audit retention for deletion of a draft that
 has never been published. Deletion locks the active staff actor and auction, checks draft status and
 version, then removes the draft and its publication audit together. Existing foreign keys prevent
@@ -38,6 +48,6 @@ table deletion grant. Published auctions and their audit are outside this operat
 
 For a field or operation change: confirm the product rule and lifecycle differences; add a behavioral test at the public database or HTTP boundary; add an ordered migration and review exact signatures, ownership, security mode, search path, effective grants, forced RLS and audit together; update callers; run relevant fresh-install, upgrade, authorization and behavior checks; regenerate and review the reference; update this contract and evidence. PostgreSQL's [CREATE FUNCTION documentation](https://www.postgresql.org/docs/16/sql-createfunction.html) explains replacement, ownership, permissions and safe security-definer functions.
 
-The [publication HTTP interface](../src/publication/README.md) documents the separate wire shapes,
+The [publication HTTP interface](../src/auctions/README.md) documents the separate wire shapes,
 request validation, responses and compatibility. The database interface remains authoritative for
 transactional decisions and independently enforces its access and lifecycle rules.

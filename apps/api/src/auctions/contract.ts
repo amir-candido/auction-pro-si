@@ -1,7 +1,7 @@
 import type {
   PublishAuctionRequest,
   SaveAuctionRequest,
-} from '../../../../contracts/publication.ts';
+} from '../../../../contracts/auctions.ts';
 
 const fields = [
   'description',

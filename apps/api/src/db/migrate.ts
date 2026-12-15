@@ -16,6 +16,7 @@ const migrations = [
   '010_registration_instructions.sql',
   '011_bidder_website_settings.sql',
   '012_delete_draft.sql',
+  '013_shared_publication_validation.sql',
 ];
 
 export async function migrate(client: Client) {

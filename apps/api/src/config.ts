@@ -28,10 +28,10 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   }
   const port = env.PORT === undefined ? 3000 : Number(env.PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port');
-  const publicationValues = [env.STAFF_DATABASE_URL, env.PUBLIC_DATABASE_URL, env.STAFF_COGNITO_ISSUER, env.STAFF_COGNITO_CLIENT_ID];
-  let publication: { staffDatabaseUrl: string; publicDatabaseUrl: string; issuer: string; clientId: string } | undefined;
-  if (publicationValues.some(Boolean)) {
-    const [staffDatabaseUrl, publicDatabaseUrl, staffIssuer, staffClientId] = publicationValues;
+  const auctionValues = [env.STAFF_DATABASE_URL, env.PUBLIC_DATABASE_URL, env.STAFF_COGNITO_ISSUER, env.STAFF_COGNITO_CLIENT_ID];
+  let auctions: { staffDatabaseUrl: string; publicDatabaseUrl: string; issuer: string; clientId: string } | undefined;
+  if (auctionValues.some(Boolean)) {
+    const [staffDatabaseUrl, publicDatabaseUrl, staffIssuer, staffClientId] = auctionValues;
     if (!staffDatabaseUrl || !publicDatabaseUrl || !staffIssuer || !staffClientId?.trim() || staffIssuer === issuer ||
       !/^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?\/[a-z0-9_-]+$/.test(staffIssuer)) throw new Error('Invalid publication configuration');
     for (const value of [staffDatabaseUrl, publicDatabaseUrl]) {
@@ -39,7 +39,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       try { parsed = new URL(value); } catch { throw new Error('Invalid publication configuration'); }
       if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !parsed.hostname || !parsed.username || !parsed.pathname.slice(1)) throw new Error('Invalid publication configuration');
     }
-    publication = {staffDatabaseUrl, publicDatabaseUrl, issuer:staffIssuer, clientId:staffClientId};
+    auctions = {staffDatabaseUrl, publicDatabaseUrl, issuer:staffIssuer, clientId:staffClientId};
   }
-  return { databaseUrl, issuer, clientId, trustedHosts, port, publication };
+  return { databaseUrl, issuer, clientId, trustedHosts, port, auctions };
 }

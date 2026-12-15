@@ -1,4 +1,4 @@
-import type { StaffAuction } from '../../../../contracts/publication.ts';
+import type { StaffAuction } from '../../../../contracts/auctions.ts';
 
 export function publicationProblems(draft: StaffAuction): string[] {
   const missing: string[] = [];

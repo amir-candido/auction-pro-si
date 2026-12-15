@@ -2,8 +2,8 @@
 
 This document describes the connected staff Settings page as implemented in the current working
 tree. It is an implementation walkthrough, not a release acceptance or a new architecture decision.
-The connected application is available at `/staff/auctions` and `/staff/settings`; `/publication`
-is the sign-in callback and legacy entry. The sample-data prototype is separate.
+The connected application is available at `/staff/auctions` and `/staff/settings`; the sign-in
+callback is `/staff/auth/callback`. The sample-data prototype is separate.
 
 The installation has one settings record. The Business, Auctions, Bidder Website and Bidder
 Registrations tabs are views of that record. **Save settings** submits all fields across all tabs.

@@ -1,5 +1,80 @@
 # Current handoff
 
+The legacy empty-body staff auction creation request and unused staff client method are removed.
+Creation requires the full details object and still creates and saves in one transaction. Local
+synthetic API and staff checks pass. The owner confirmed all code is in this repository and
+GitHub, with no independently deployed staff client. See
+[evidence](docs/evidence/remove-empty-auction-create/local-verification.md).
+
+The owner removed bidder-facing disconnected-preview and sample notices for local work. The bidder
+app continues to use its existing simulated workflows. Bidder tests, build and targeted lint pass.
+
+The bidder UI files and assets now live directly under `apps/bidder-web/src/`; the auctions module
+remains in `src/auctions/`. The bidder build, all three bidder tests and targeted lint pass.
+
+The bidder public auctions page now lives at `/auctions` in `src/auctions/auctions.tsx`. Its list and detail
+links use that route, and `VITE_AUCTIONS_LIVE=true` selects the page at the root. The browser-facing
+route test, sample catalogue tests and bidder build pass locally. The owner retained the existing
+published status and API/database identifiers. Browser verification against the local API is next.
+
+The auction database interface now directs maintainers to the current generated schema and
+migration 013. The API save wrapper is named `saveAuction` for drafts and published edits; the
+database function name and privileges remain unchanged. Local publication checks pass; see
+[evidence](docs/evidence/auction-database-navigation/local-verification.md).
+
+The auction editor now represents conflict recovery as one state and handles write failures in one
+place. An interactive synthetic-response test covers stale-save recovery, preserving edits and
+discard confirmation; see [evidence](docs/evidence/auction-conflict-recovery/local-verification.md).
+
+The Edmonton daylight-saving test now reflects Alberta's year-round time; New York cases test the
+spring gap and autumn repeated hour. Publication and published-edit database operations now share
+their required-detail validation in migration 013, retaining the separate future-start check. The
+staff and publication database suites pass locally; see [evidence](docs/evidence/shared-publication-validation/local-verification.md).
+
+The auction-facing staff and API modules and shared wire types have been renamed from publication
+to auctions; the staff screen and list also live in the auctions folder. Publishing remains a
+named operation. HTTP and database identifiers, migrations and
+environment configuration are unchanged. Builds, type checks and targeted lint pass; staff tests
+pass 21 of 22 with the previously recorded daylight-saving failure. API integration verification
+is pending because Docker Desktop was stopped. See
+[rename evidence](docs/evidence/auction-module-rename/local-verification.md).
+
+The owner requested persistent synthetic browser data. The harness reuses `auction_browser`,
+applies migrations at startup, and Compose uses a named volume. The previous browser fixture was
+backed up and restored into the persistent volume with owner approval. Its one auction was visible
+through the staff API after PostgreSQL and harness restarts; browser verification remains open.
+The API and Vite servers are running. An isolated harness restart test and targeted API checks pass;
+see `docs/evidence/browser-persistence/local-verification.md`.
+
+The owner requested automatic staff session refresh while keeping the five-minute access-token
+limit. The staff client now refreshes and retries after a 401, coordinates concurrent refreshes,
+handles rotation and revokes the refresh token on sign-out. Tokens remain in memory. The synthetic
+identity provider supports the flow; the running browser harness has been restarted with the saved
+synthetic fixture restored. Full browser and
+deployed Cognito refresh and revocation verification remain open. See
+[evidence](docs/evidence/staff-session-refresh/local-verification.md).
+
+The owner reported 409 deleting untitled drafts. The reported draft was a synthetic registration
+test fixture with a related registration, which the approved deletion contract protects. New
+browser fixtures now omit those seeded auctions; a regression test passed after reproducing the
+two unwanted rows. With owner approval, the two seeded auctions and their three synthetic
+registrations were removed from the current fixture; other data was preserved. Browser
+verification remains pending. See [evidence](docs/evidence/delete-auction-draft/local-verification.md).
+
+The owner removed the `/publication` staff route; `/staff/auctions` is the staff entry. The
+entry-routing regression passed after first failing on the legacy route. Staff typecheck, build
+and targeted lint pass. The full staff suite passed 16 of 17 tests outside the sandbox; the existing
+daylight-saving test still fails. Browser verification is pending.
+
+The staff sign-in callback is now `/staff/auth/callback`; `/staff/auctions` is the staff entry.
+The owner removed the legacy `/publication` entry. Update the identity provider's callback and logout URLs
+before using this change there. Restarting the synthetic browser harness picks up the new callback
+and now preserves its fixture; browser sign-in verification remains outstanding.
+The sign-in regression first failed for the missing callback URI and passes after the change;
+staff typecheck and build pass. On Node 24.22.3 the full staff suite passed 15 of 16 tests:
+the existing daylight-saving test expected no occurrence for its spring-forward input but received
+`2027-03-14T08:30:00.000Z`. This is an observed, uninvestigated test failure; no fix is claimed.
+
 The owner reported "The auction service is unavailable" while deleting a draft. The synthetic
 API listener was running code from before the delete route and migration. The owner authorized a
 reset of the synthetic fixture; the browser harness was restarted on 2026-12-09 and reported ready
@@ -31,7 +106,7 @@ local tests pass. Synthetic browser verification is still needed.
 
 The owner requested that Create auction open an unsaved form and that the first Save draft create
 the auction. This is implemented with one authenticated create-and-save transaction; the legacy
-empty create API remains available. Local HTTP and staff tests pass. The synthetic browser journey
+empty create API was retained at that time and has since been removed (see above). Local HTTP and staff tests pass. The synthetic browser journey
 and deployed verification remain outstanding; see [evidence](docs/evidence/staff-routing/local-verification.md).
 
 The owner requested that `/staff/auctions` match the preview. Its connected list now uses a
@@ -40,8 +115,8 @@ editor. The current API supplies status and close time but not the preview's lot
 counts. Browser comparison and interactive verification remain outstanding; see
 [local evidence](docs/evidence/staff-routing/local-verification.md).
 
-The owner approved React Router paths `/staff/auctions` and `/staff/settings`, retaining
-`/publication` for sign-in and existing links. Preserve return to the requested route after
+The owner approved React Router paths `/staff/auctions` and `/staff/settings`, and later removed the
+legacy `/publication` entry. Preserve return to the requested route after
 authentication and the unsaved-changes prompt for menu and browser history navigation.
 The owner confirmed browser navigation and sign-in session as test seams. Routing and sign-in
 return are implemented; the sign-in regression test, staff tests, typecheck and build pass.
@@ -81,7 +156,7 @@ The Business tab's text, contact and time-zone
 fields are implemented and locally verified; see [evidence](docs/evidence/auctioneer-settings/local-verification.md).
 Auction defaults for buyer premium, terms, deposit, bid increment, soft-close and collection location are saved and locally verified; applying them to new auctions and lots is a follow-up. Logo upload scope is being clarified. Public display and application of defaults to new auctions
 are separate; browser and deployed verification remain outstanding.
-The authenticated `/publication` staff application now has a left-hand Auctions and Settings menu;
+The authenticated staff application now has a left-hand Auctions and Settings menu;
 the default root remains the sample-data prototype unless `VITE_STAFF_PUBLICATION_LIVE=true`.
 
 The owner deferred [STORY-001](issues/deferred/story-001-manage-staff-accounts/README.md) after

@@ -2,18 +2,18 @@ import { Notification as Alert } from './notification.tsx';
 import { useEffect, useState } from 'react';
 import { Button, Container, SpaceBetween } from '@cloudscape-design/components';
 import { createStaffSession } from './staff-session.ts';
-import { Publication } from './publication.tsx';
+import { Auctions } from './auctions/auctions.tsx';
 import { Settings } from './settings.tsx';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 const session = createStaffSession({
   domain: import.meta.env.VITE_STAFF_AUTH_DOMAIN as string | undefined,
   clientId: import.meta.env.VITE_STAFF_CLIENT_ID as string | undefined,
-  redirect: `${location.origin}/publication`,
+  origin: location.origin,
   storage: sessionStorage,
   search: () => location.search,
   currentPath: () => location.pathname,
-  cleanUrl: (path) => history.replaceState(history.state, '', path ?? '/publication'),
+  cleanUrl: (path) => history.replaceState(history.state, '', path ?? '/staff/auctions'),
   navigate: (url) => location.assign(url),
   fetch: (...args) => fetch(...args),
   crypto,
@@ -78,7 +78,7 @@ export function StaffApp() {
         </SpaceBetween>
       </Container>
     );
-  if (route.pathname === '/publication' || route.pathname === '/')
+  if (route.pathname === '/staff/auth/callback' || route.pathname === '/')
     return <Navigate to="/staff/auctions" replace />;
   if (route.pathname === '/staff/settings')
     return (
@@ -90,7 +90,7 @@ export function StaffApp() {
       />
     );
   return (
-    <Publication
+    <Auctions
       request={session.request}
       businessName={businessName}
       onSettings={() => void navigate('/staff/settings')}

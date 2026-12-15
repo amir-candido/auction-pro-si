@@ -4,6 +4,17 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createFixture } from './support.ts';
 
+test('the browser fixture starts without registration test auctions', async () => {
+  const fixture = await createFixture({ seedRegistrationData: false });
+  const admin = await fixture.adminConnection();
+  try {
+    assert.equal((await admin.query('SELECT id FROM auction_app.auction')).rowCount, 0);
+  } finally {
+    await admin.end();
+    await fixture.close();
+  }
+});
+
 test('staff database access recognizes only the currently active staff identity', async () => {
   const fixture = await createFixture();
   const admin = await fixture.adminConnection();
@@ -216,7 +227,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
     await admin.query('INSERT INTO auction_app.staff_account (account_id) VALUES ($1)', [staffId]);
     server = createApp({
       ...fixture.config,
-      publication: {
+      auctions: {
         staffPool,
         publicPool,
         issuer,
@@ -231,6 +242,25 @@ test('staff and visitors use the publication HTTP journey', async () => {
       authorization: `Bearer ${await fixture.token('staff-one', {}, { issuer })}`,
       'content-type': 'application/json',
     };
+    // These cases exercise existing version-zero drafts, created at the database seam.
+    async function createEmptyFixture() {
+      const client = await staffPool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `SELECT set_config('auctionpro.provider','cognito',true), set_config('auctionpro.pool',$1,true), set_config('auctionpro.subject','staff-one',true)`,
+          [issuer],
+        );
+        const result = await client.query('SELECT auction_app.create_draft() AS id');
+        await client.query('COMMIT');
+        return result.rows[0] as { id: string };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
     // A connection carrying an earlier identity must be discarded before a staff write.
     const contaminated = await staffPool.connect();
     await contaminated.query("SELECT set_config('auctionpro.subject', 'other-staff', false)");
@@ -268,6 +298,14 @@ test('staff and visitors use the publication HTTP journey', async () => {
     }>;
     assert.equal(listed.find((row) => row.id === saved.id)?.title, 'Synthetic first save');
     assert.equal(listed.find((row) => row.id === saved.id)?.version, saved.version);
+    for (const body of [undefined, '{}']) {
+      const response = await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body });
+      assert.equal(response.status, 400);
+    }
+    assert.equal(
+      ((await (await fetch(`${base}/staff/auctions`, { headers })).json()) as unknown[]).length,
+      listed.length,
+    );
     const rejected = await fetch(`${base}/staff/auctions`, {
       method: 'POST',
       headers,
@@ -336,9 +374,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
       ).status,
       409,
     );
-    const linkedDraft = (await (
-      await fetch(`${base}/staff/auctions`, { method: 'POST', headers })
-    ).json()) as { id: string };
+    const linkedDraft = await createEmptyFixture();
     await admin.query(
       `INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status)
       SELECT $1, bidder_account_id, $2, 'pending' FROM auction_app.registration WHERE id = $3`,
@@ -384,9 +420,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
       ).rows[0].count,
       0,
     );
-    const create = await fetch(`${base}/staff/auctions`, { method: 'POST', headers });
-    assert.equal(create.status, 201);
-    const { id } = (await create.json()) as { id: string };
+    const { id } = await createEmptyFixture();
     assert.deepEqual(await (await fetch(`${base}/auctions`)).json(), []);
     const staffDrafts = (await (
       await fetch(`${base}/staff/auctions`, { headers })
@@ -478,9 +512,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
       [id],
     );
     assert.equal(failedAudit.rows[0].count, 0);
-    const another = (await (
-      await fetch(`${base}/staff/auctions`, { method: 'POST', headers })
-    ).json()) as { id: string };
+    const another = await createEmptyFixture();
     const largeSave = await fetch(`${base}/staff/auctions/${another.id}`, {
       method: 'PUT',
       headers,
@@ -657,7 +689,10 @@ test('staff and visitors use the publication HTTP journey', async () => {
       401,
     );
     await admin.query('UPDATE auction_app.account SET is_active = false WHERE id = $1', [staffId]);
-    assert.equal((await fetch(`${base}/staff/auctions`, { method: 'POST', headers })).status, 403);
+    assert.equal(
+      (await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body: JSON.stringify(newDetails) })).status,
+      403,
+    );
     assert.equal(
       (
         await fetch(`${base}/staff/auctions/${id}`, {
@@ -697,7 +732,7 @@ test('publication runtime accepts only restricted staff and public database role
     await assert.rejects(
       createRuntime({
         ...config,
-        publication: { ...config.publication!, staffDatabaseUrl: fixture.adminDatabaseUrl },
+        auctions: { ...config.auctions!, staffDatabaseUrl: fixture.adminDatabaseUrl },
       }),
       /unsafe publication/,
     );
@@ -798,7 +833,9 @@ test('publication roles cannot directly change auctions or audit history', async
       pg_catalog.has_table_privilege('public_read', 'auction_app.auction', 'UPDATE') AS public_update,
       pg_catalog.has_function_privilege('public_read', 'auction_app.create_draft()', 'EXECUTE') AS public_create,
       pg_catalog.has_function_privilege('public_read', 'auction_app.delete_draft(uuid,integer)', 'EXECUTE') AS public_delete,
-      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.lock_staff_actor()', 'EXECUTE') AS staff_internal`);
+      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.lock_staff_actor()', 'EXECUTE') AS staff_internal,
+      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.validate_publication_details(auction_app.auction)', 'EXECUTE') AS staff_validate,
+      pg_catalog.has_function_privilege('public_read', 'auction_app.validate_publication_details(auction_app.auction)', 'EXECUTE') AS public_validate`);
     assert.deepEqual(result.rows[0], {
       staff_update: false,
       staff_audit_insert: false,
@@ -808,6 +845,8 @@ test('publication roles cannot directly change auctions or audit history', async
       public_create: false,
       public_delete: false,
       staff_internal: false,
+      staff_validate: false,
+      public_validate: false,
     });
   } finally {
     await admin.end();
@@ -1201,6 +1240,66 @@ test('publication and published edits reject the same invalid required details a
     ]);
   } finally {
     await client.end();
+    await admin.end();
+    await fixture.close();
+  }
+});
+
+test('shared publication validation upgrades existing auctions without changing access or data', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { migrate } = await import('../src/db/migrate.ts');
+  const fixture = await createFixture();
+  const admin = await fixture.adminConnection();
+  const owner = await fixture.ownerConnection();
+  const migrator = await fixture.migratorConnection();
+  try {
+    const previousSave = await readFile(
+      new URL('../migrations/005_auction_details.sql', import.meta.url),
+      'utf8',
+    );
+    const previousPublication = await readFile(
+      new URL('../migrations/003_publication.sql', import.meta.url),
+      'utf8',
+    );
+    const save = previousSave.match(
+      /CREATE OR REPLACE FUNCTION auction_app\.save_draft\([\s\S]*?END \$\$;/,
+    )?.[0];
+    const publish = previousPublication.match(
+      /CREATE FUNCTION auction_app\.publish_draft\([\s\S]*?END \$\$;/,
+    )?.[0];
+    assert.ok(save);
+    assert.ok(publish);
+    await owner.query(save);
+    await owner.query(publish.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION'));
+    await owner.query(
+      'DROP FUNCTION auction_app.validate_publication_details(auction_app.auction)',
+    );
+    await owner.query(
+      "DELETE FROM auction_migrations.history WHERE name = '013_shared_publication_validation.sql'",
+    );
+    const before = await admin.query(
+      'SELECT id, status, version FROM auction_app.auction ORDER BY id',
+    );
+    await migrate(migrator);
+    await migrate(migrator);
+    assert.deepEqual(
+      (await admin.query('SELECT id, status, version FROM auction_app.auction ORDER BY id')).rows,
+      before.rows,
+    );
+    const result = await admin.query(`SELECT
+      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.save_draft(uuid,integer,jsonb)', 'EXECUTE') AS staff_save,
+      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.publish_draft(uuid,integer)', 'EXECUTE') AS staff_publish,
+      pg_catalog.has_function_privilege('public_read', 'auction_app.publish_draft(uuid,integer)', 'EXECUTE') AS public_publish,
+      pg_catalog.has_function_privilege('staff_runtime', 'auction_app.validate_publication_details(auction_app.auction)', 'EXECUTE') AS staff_validate`);
+    assert.deepEqual(result.rows[0], {
+      staff_save: true,
+      staff_publish: true,
+      public_publish: false,
+      staff_validate: false,
+    });
+  } finally {
+    await migrator.end();
+    await owner.end();
     await admin.end();
     await fixture.close();
   }

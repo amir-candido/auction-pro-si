@@ -3,7 +3,7 @@ export type StaffRequest = (path: string, init?: RequestInit) => Promise<Respons
 type Environment = {
   domain?: string;
   clientId?: string;
-  redirect: string;
+  origin: string;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   search: () => string;
   currentPath?: () => string;
@@ -20,15 +20,58 @@ const encode = (bytes: Uint8Array) =>
     .replaceAll('=', '');
 
 export function createStaffSession(env: Environment) {
+  const redirect = `${env.origin}/staff/auth/callback`;
   let token = '';
+  let refreshToken = '';
+  let refreshing: Promise<boolean> | undefined;
+  let signingOut = false;
   let onExpired = () => {};
+  async function refresh() {
+    if (!refreshToken || !env.domain || !env.clientId) return false;
+    let response: Response;
+    try {
+      response = await env.fetch(new URL('/oauth2/token', env.domain), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'refresh_token', client_id: env.clientId, refresh_token: refreshToken }),
+      });
+    } catch {
+      throw new Error('Sign-in service temporarily unavailable. Please try again.');
+    }
+    if (!response.ok) {
+      if (response.status === 400) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        if (body.error === 'invalid_grant') return false;
+      }
+      throw new Error('Sign-in service temporarily unavailable. Please try again.');
+    }
+    const result = (await response.json()) as { access_token?: string; refresh_token?: string };
+    if (!result.access_token) return false;
+    token = result.access_token;
+    if (result.refresh_token) refreshToken = result.refresh_token;
+    return true;
+  }
   const request: StaffRequest = async (path, init = {}) => {
+    if (signingOut) throw new Error('Sign-out is in progress.');
     const headers = new Headers(init.headers);
+    const usedToken = token;
     headers.set('authorization', `Bearer ${token}`);
     headers.set('content-type', 'application/json');
-    const response = await env.fetch(`/api${path}`, { ...init, headers });
+    let response = await env.fetch(`/api${path}`, { ...init, headers });
+    if (response.status === 401 && refreshToken) {
+      if (token === usedToken) {
+        refreshing ??= refresh().finally(() => { refreshing = undefined; });
+        await refreshing;
+      }
+      if (signingOut) throw new Error('Sign-out is in progress.');
+      if (token && token !== usedToken) {
+        headers.set('authorization', `Bearer ${token}`);
+        response = await env.fetch(`/api${path}`, { ...init, headers });
+      }
+    }
     if (response.status === 401) {
       token = '';
+      refreshToken = '';
       onExpired();
       throw new Error('Your session expired. Please sign in again.');
     }
@@ -54,7 +97,7 @@ export function createStaffSession(env: Environment) {
       url.search = new URLSearchParams({
         response_type: 'code',
         client_id: env.clientId,
-        redirect_uri: env.redirect,
+        redirect_uri: redirect,
         scope: 'openid',
         state,
         code_challenge: challenge,
@@ -87,25 +130,42 @@ export function createStaffSession(env: Environment) {
           grant_type: 'authorization_code',
           client_id: env.clientId,
           code: code!,
-          redirect_uri: env.redirect,
+          redirect_uri: redirect,
           code_verifier: saved.verifier,
         }),
       });
       if (!response.ok) throw new Error('Sign-in could not be completed.');
-      const result = (await response.json()) as { access_token?: string };
+      const result = (await response.json()) as { access_token?: string; refresh_token?: string };
       if (!result.access_token) throw new Error('Sign-in could not be completed.');
       token = result.access_token;
+      refreshToken = result.refresh_token ?? '';
       if (saved.path === '/staff/auctions' || saved.path === '/staff/settings') env.cleanUrl(saved.path);
       return true;
     },
-    signOut() {
+    async signOut() {
+      signingOut = true;
+      try {
+        if (refreshing) await refreshing;
+        if (refreshToken && env.domain && env.clientId) {
+          const response = await env.fetch(new URL('/oauth2/revoke', env.domain), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ client_id: env.clientId, token: refreshToken }),
+          });
+          if (!response.ok) throw new Error('Sign-out could not be completed. Please try again.');
+        }
+      } catch {
+        signingOut = false;
+        throw new Error('Sign-out could not be completed. Please try again.');
+      }
       token = '';
+      refreshToken = '';
       env.storage.removeItem(key);
       if (env.domain && env.clientId) {
         const url = new URL('/logout', env.domain);
         url.search = new URLSearchParams({
           client_id: env.clientId,
-          logout_uri: env.redirect,
+          logout_uri: redirect,
         }).toString();
         env.navigate(url.toString());
       }

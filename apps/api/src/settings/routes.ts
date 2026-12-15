@@ -1,7 +1,7 @@
 import express from 'express';
 import { authenticate } from '../auth/authenticate.ts';
 import { withIdentity } from '../db/identity-transaction.ts';
-import type { PublicationConfig } from '../publication/routes.ts';
+import type { AuctionRoutesConfig } from '../auctions/routes.ts';
 
 const fields = [
   'businessName',
@@ -42,7 +42,7 @@ const fields = [
   'facebookUrl',
 ] as const;
 
-export function settingsRoutes(config: PublicationConfig) {
+export function settingsRoutes(config: AuctionRoutesConfig) {
   const router = express.Router();
   router.use('/staff/settings', express.json({ limit: '4mb' }), authenticate(config));
   router.all('/staff/settings', async (req, res) => {

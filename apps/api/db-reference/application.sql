@@ -113,12 +113,8 @@ BEGIN
   IF NOT FOUND OR item.status <> 'draft' OR item.version <> expected_version THEN
     RAISE EXCEPTION 'draft changed or unavailable' USING ERRCODE = '40001';
   END IF;
-  IF item.title IS NULL OR btrim(item.title) = '' OR item.terms IS NULL OR btrim(item.terms) = ''
-    OR item.starts_at IS NULL OR item.starts_at <= clock_timestamp()
-    OR item.time_zone IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = item.time_zone)
-    OR item.buyer_premium_percent IS NULL OR item.buyer_premium_percent < 0 OR item.buyer_premium_percent > 100
-    OR item.deposit_required IS NULL OR (item.deposit_required AND (item.deposit_amount_cents IS NULL OR item.deposit_amount_cents <= 0))
-    OR (NOT item.deposit_required AND item.deposit_amount_cents IS NOT NULL) THEN
+  PERFORM auction_app.validate_publication_details(item);
+  IF item.starts_at <= clock_timestamp() THEN
     RAISE EXCEPTION 'publication details incomplete or invalid' USING ERRCODE = '22023';
   END IF;
   UPDATE auction_app.auction SET status = 'published', terms_version = 1,
@@ -240,14 +236,9 @@ BEGIN
     terms_version = CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM NULLIF(data->>'terms', '')
       THEN previous.terms_version + 1 ELSE previous.terms_version END,
     version = version + 1 WHERE id = draft RETURNING * INTO updated;
-  IF updated.status = 'published' AND (
-    updated.title IS NULL OR btrim(updated.title) = '' OR updated.terms IS NULL OR btrim(updated.terms) = ''
-    OR updated.starts_at IS NULL OR updated.time_zone IS NULL
-    OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = updated.time_zone)
-    OR updated.buyer_premium_percent IS NULL OR updated.buyer_premium_percent < 0 OR updated.buyer_premium_percent > 100
-    OR updated.deposit_required IS NULL OR (updated.deposit_required AND (updated.deposit_amount_cents IS NULL OR updated.deposit_amount_cents <= 0))
-    OR (NOT updated.deposit_required AND updated.deposit_amount_cents IS NOT NULL)
-  ) THEN RAISE EXCEPTION 'auction details incomplete or invalid' USING ERRCODE = '22023'; END IF;
+  IF updated.status = 'published' THEN
+    PERFORM auction_app.validate_publication_details(updated);
+  END IF;
   INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_terms, previous_terms_version)
     VALUES (draft, actor, 'edited',
       CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms END,
@@ -261,6 +252,60 @@ ALTER FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: auction; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.auction (
+    id uuid NOT NULL,
+    status text DEFAULT 'draft'::text NOT NULL,
+    title text,
+    starts_at timestamp with time zone,
+    time_zone text,
+    terms text,
+    terms_version integer,
+    currency text DEFAULT 'CAD'::text NOT NULL,
+    buyer_premium_percent numeric(7,4),
+    deposit_required boolean,
+    deposit_amount_cents bigint,
+    version integer DEFAULT 0 NOT NULL,
+    published_at timestamp with time zone,
+    description text,
+    closes_at timestamp with time zone,
+    collection_location text,
+    collection_instructions text,
+    CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
+    CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
+);
+
+ALTER TABLE ONLY auction_app.auction FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.auction OWNER TO auction_owner;
+
+--
+-- Name: validate_publication_details(auction_app.auction); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.validate_publication_details(item auction_app.auction) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+BEGIN
+  IF item.title IS NULL OR btrim(item.title) = '' OR item.terms IS NULL OR btrim(item.terms) = ''
+    OR item.starts_at IS NULL OR item.time_zone IS NULL
+    OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = item.time_zone)
+    OR item.buyer_premium_percent IS NULL OR item.buyer_premium_percent < 0 OR item.buyer_premium_percent > 100
+    OR item.deposit_required IS NULL OR (item.deposit_required AND (item.deposit_amount_cents IS NULL OR item.deposit_amount_cents <= 0))
+    OR (NOT item.deposit_required AND item.deposit_amount_cents IS NOT NULL) THEN
+    RAISE EXCEPTION 'auction details incomplete or invalid' USING ERRCODE = '22023';
+  END IF;
+END $$;
+
+
+ALTER FUNCTION auction_app.validate_publication_details(item auction_app.auction) OWNER TO auction_owner;
 
 --
 -- Name: account; Type: TABLE; Schema: auction_app; Owner: auction_owner
@@ -294,38 +339,6 @@ ALTER TABLE ONLY auction_app.account_identity FORCE ROW LEVEL SECURITY;
 
 
 ALTER TABLE auction_app.account_identity OWNER TO auction_owner;
-
---
--- Name: auction; Type: TABLE; Schema: auction_app; Owner: auction_owner
---
-
-CREATE TABLE auction_app.auction (
-    id uuid NOT NULL,
-    status text DEFAULT 'draft'::text NOT NULL,
-    title text,
-    starts_at timestamp with time zone,
-    time_zone text,
-    terms text,
-    terms_version integer,
-    currency text DEFAULT 'CAD'::text NOT NULL,
-    buyer_premium_percent numeric(7,4),
-    deposit_required boolean,
-    deposit_amount_cents bigint,
-    version integer DEFAULT 0 NOT NULL,
-    published_at timestamp with time zone,
-    description text,
-    closes_at timestamp with time zone,
-    collection_location text,
-    collection_instructions text,
-    CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
-    CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
-    CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
-);
-
-ALTER TABLE ONLY auction_app.auction FORCE ROW LEVEL SECURITY;
-
-
-ALTER TABLE auction_app.auction OWNER TO auction_owner;
 
 --
 -- Name: auctioneer_settings; Type: TABLE; Schema: auction_app; Owner: auction_owner
@@ -879,54 +892,6 @@ GRANT ALL ON FUNCTION auction_app.save_draft(draft uuid, expected_version intege
 
 
 --
--- Name: COLUMN account.id; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(id) ON TABLE auction_app.account TO bidder_read;
-GRANT SELECT(id) ON TABLE auction_app.account TO staff_runtime;
-
-
---
--- Name: COLUMN account.is_active; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(is_active) ON TABLE auction_app.account TO bidder_read;
-GRANT SELECT(is_active) ON TABLE auction_app.account TO staff_runtime;
-
-
---
--- Name: COLUMN account_identity.provider; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(provider) ON TABLE auction_app.account_identity TO bidder_read;
-GRANT SELECT(provider) ON TABLE auction_app.account_identity TO staff_runtime;
-
-
---
--- Name: COLUMN account_identity.pool; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(pool) ON TABLE auction_app.account_identity TO bidder_read;
-GRANT SELECT(pool) ON TABLE auction_app.account_identity TO staff_runtime;
-
-
---
--- Name: COLUMN account_identity.subject; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(subject) ON TABLE auction_app.account_identity TO bidder_read;
-GRANT SELECT(subject) ON TABLE auction_app.account_identity TO staff_runtime;
-
-
---
--- Name: COLUMN account_identity.account_id; Type: ACL; Schema: auction_app; Owner: auction_owner
---
-
-GRANT SELECT(account_id) ON TABLE auction_app.account_identity TO bidder_read;
-GRANT SELECT(account_id) ON TABLE auction_app.account_identity TO staff_runtime;
-
-
---
 -- Name: TABLE auction; Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1043,6 +1008,61 @@ GRANT SELECT(collection_location) ON TABLE auction_app.auction TO public_read;
 --
 
 GRANT SELECT(collection_instructions) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: FUNCTION validate_publication_details(item auction_app.auction); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.validate_publication_details(item auction_app.auction) FROM PUBLIC;
+
+
+--
+-- Name: COLUMN account.id; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(id) ON TABLE auction_app.account TO bidder_read;
+GRANT SELECT(id) ON TABLE auction_app.account TO staff_runtime;
+
+
+--
+-- Name: COLUMN account.is_active; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(is_active) ON TABLE auction_app.account TO bidder_read;
+GRANT SELECT(is_active) ON TABLE auction_app.account TO staff_runtime;
+
+
+--
+-- Name: COLUMN account_identity.provider; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(provider) ON TABLE auction_app.account_identity TO bidder_read;
+GRANT SELECT(provider) ON TABLE auction_app.account_identity TO staff_runtime;
+
+
+--
+-- Name: COLUMN account_identity.pool; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(pool) ON TABLE auction_app.account_identity TO bidder_read;
+GRANT SELECT(pool) ON TABLE auction_app.account_identity TO staff_runtime;
+
+
+--
+-- Name: COLUMN account_identity.subject; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(subject) ON TABLE auction_app.account_identity TO bidder_read;
+GRANT SELECT(subject) ON TABLE auction_app.account_identity TO staff_runtime;
+
+
+--
+-- Name: COLUMN account_identity.account_id; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(account_id) ON TABLE auction_app.account_identity TO bidder_read;
+GRANT SELECT(account_id) ON TABLE auction_app.account_identity TO staff_runtime;
 
 
 --

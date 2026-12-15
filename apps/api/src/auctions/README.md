@@ -1,10 +1,10 @@
-# Publication HTTP interface
+# Auction HTTP interface
 
 The local API implements this contract. Authentication uses the staff Cognito access token;
 PostgreSQL checks current staff access on each protected operation. Public reads use the restricted
 public role and expose published auctions only. [Database publication rules](../../db-reference/publication-contract.md)
 are authoritative for lifecycle, locks, authorization and audit. The TypeScript wire types are in
-[contracts/publication.ts](../../../../contracts/publication.ts). Types describe JSON; they do not validate
+[contracts/auctions.ts](../../../../contracts/auctions.ts). Types describe JSON; they do not validate
 responses received over the network.
 
 | Operation                          | Request                         | Success                                                |
@@ -12,7 +12,7 @@ responses received over the network.
 | `GET /auctions`                    | Public                          | 200, array of public auctions                          |
 | `GET /auctions/:id`                | Public                          | 200, public auction; 404 for invalid or unavailable ID |
 | `GET /staff/auctions`              | Staff                           | 200, array of staff auctions                           |
-| `POST /staff/auctions`             | Staff, optional full details and version 0 | 201, `{ "id": "uuid", "version": 1 }` with details; legacy empty request returns `{ "id": "uuid" }` |
+| `POST /staff/auctions`             | Staff, full details and version 0 | 201, `{ "id": "uuid", "version": 1 }` |
 | `PUT /staff/auctions/:id`          | Staff, full details and version | 200, `{ "version": 1 }`                                |
 | `DELETE /staff/auctions/:id`       | Staff, `{ "version": 1 }` for a saved draft | 200, `{ "deleted": true }` |
 | `POST /staff/auctions/:id/publish` | Staff, `{ "version": 1 }`       | 200, `{ "version": 2 }`                                |

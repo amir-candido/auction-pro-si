@@ -33,7 +33,7 @@ documentation describe the identity provider behavior; managed logout alone does
 
 #### Bidder application architecture
 
-The bidder application in `apps/bidder-web/` includes a public publication view at `/published`
+The bidder application in `apps/bidder-web/` includes an auctions module in `src/auctions/` with a public view at `/auctions`
 that reads the publication HTTP interface and uses the shared public wire type. Its catalogue,
 registration and bidding flows elsewhere are sample-data simulations, not connected auction
 operations. The [bidder README](../../apps/bidder-web/README.md) describes local use.
@@ -167,7 +167,7 @@ The current working tree contains the following modules under `apps/api/`:
 | `src/db/identity-transaction.ts` | Set verified identity for one transaction, reject contaminated connections and discard connections after errors. Registration uses a read-only transaction; staff publication uses a write transaction. |
 | `src/db/runtime-checks.ts` | Check the configured database roles and protected database objects at startup. |
 | `src/registrations/routes.ts`, `src/db/registration-read.ts` | Handle the protected bidder registration read and its database query. |
-| `src/publication/routes.ts`, `src/publication/queries.ts` | Handle staff and public auction HTTP requests and the associated database calls. Staff writes invoke database functions; public reads use the restricted public database role. |
+| `src/auctions/routes.ts`, `src/auctions/queries.ts` | Handle staff and public auction HTTP requests and the associated database calls. Staff writes invoke database functions; public reads use the restricted public database role. |
 | `src/db/migrate.ts`, `src/migrate-cli.ts`, `migrations/` | Apply ordered schema migrations through the separate migration path. |
 
 For a protected request, the route verifies the token using its configured identity pool, then
@@ -209,13 +209,13 @@ PostgreSQL remains authoritative for authorization, lifecycle decisions, locking
 edge validation does not replace database safeguards. Coordinate client and server changes and
 review compatibility before deploying to independently updated consumers.
 
-The [publication HTTP interface](../../apps/api/src/publication/README.md) records the concrete
+The [auction HTTP interface](../../apps/api/src/auctions/README.md) records the concrete
 wire shapes, validation, compatibility and test boundaries. Shared TypeScript types describe the
 wire contract; HTTP tests check the actual query and serialization results.
 
-##### Publication as a blueprint
+##### Auctions as a blueprint
 
-Use the [publication HTTP interface](../../apps/api/src/publication/README.md) as a blueprint for
+Use the [auction HTTP interface](../../apps/api/src/auctions/README.md) as a blueprint for
 organizing and explaining future capabilities. Keep capability-specific routes, request parsing,
 database calls and documentation discoverable together when that makes the code clearer. Document
 what callers need to know: operations, request and response shapes, authorization, meaningful

@@ -1,4 +1,4 @@
-import { Notification as Alert } from './notification.tsx';
+import { Notification as Alert } from '../notification.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   Button,
@@ -13,22 +13,22 @@ import {
 } from '@cloudscape-design/components';
 import '@cloudscape-design/global-styles/index.css';
 import { applyMode, Mode } from '@cloudscape-design/global-styles';
-import './prototype.css';
+import '../prototype.css';
 
 applyMode(Mode.Dark);
 
-import type { StaffAuction as Draft, SaveAuctionRequest } from '../../../contracts/publication.ts';
+import type { StaffAuction as Draft, SaveAuctionRequest } from '../../../../contracts/auctions.ts';
 
-import { publicationClient, PublicationError } from './publication/publication-client.ts';
-import type { StaffRequest } from './staff-session.ts';
-import { writeThenRefresh } from './publication/publication-workflow.ts';
-import { publicationProblems } from './publication/publication-validation.ts';
-import { StaffFooter, StaffLayout } from './staff-layout.tsx';
-import { useNavigationGuard } from './use-navigation-guard.ts';
+import { auctionClient, AuctionError } from './auction-client.ts';
+import type { StaffRequest } from '../staff-session.ts';
+import { writeThenRefresh } from './auction-workflow.ts';
+import { publicationProblems } from './publication-validation.ts';
+import { StaffFooter, StaffLayout } from '../staff-layout.tsx';
+import { useNavigationGuard } from '../use-navigation-guard.ts';
 import { AuctionList } from './auction-list.tsx';
-import { AuctionDatePicker } from './publication/auction-date-picker.tsx';
+import { AuctionDatePicker } from './auction-date-picker.tsx';
 
-export function Publication({
+export function Auctions({
   request,
   businessName,
   onSettings,
@@ -37,7 +37,7 @@ export function Publication({
   businessName: string;
   onSettings: () => void;
 }) {
-  const client = publicationClient(request);
+  const client = auctionClient(request);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -46,8 +46,7 @@ export function Publication({
   const [invalidTimes, setInvalidTimes] = useState({ startsAt: false, closesAt: false });
   const [listStatus, setListStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState(false);
-  const [reloadedAfterConflict, setReloadedAfterConflict] = useState(false);
+  const [conflict, setConflict] = useState<'none' | 'needs-reload' | 'reloaded'>('none');
   const busyRef = useRef(false);
   function begin() {
     if (busyRef.current) return false;
@@ -60,6 +59,10 @@ export function Publication({
   function end() {
     busyRef.current = false;
     setBusy(false);
+  }
+  function writeFailed(error: unknown) {
+    if (error instanceof AuctionError && error.status === 409) setConflict('needs-reload');
+    setError((error as Error).message);
   }
   function canDiscard() {
     return !dirty || window.confirm('Discard your unsaved changes?');
@@ -82,7 +85,7 @@ export function Publication({
     try {
       setDrafts(await client.listAuctions());
       setListStatus('loaded');
-      if (conflict) setReloadedAfterConflict(true);
+      setConflict((current) => (current === 'needs-reload' ? 'reloaded' : current));
     } catch (e) {
       setListStatus('failed');
       setError((e as Error).message);
@@ -106,8 +109,7 @@ export function Publication({
     if (busy || !canDiscard()) return;
     setError('');
     setNotice('');
-    setConflict(false);
-    setReloadedAfterConflict(false);
+    setConflict('none');
     setDirty(false);
     setInvalidTimes({ startsAt: false, closesAt: false });
     setDraft({
@@ -129,7 +131,8 @@ export function Publication({
     });
   }
   async function save() {
-    if (!draft || conflict || invalidTimes.startsAt || invalidTimes.closesAt || !begin()) return;
+    if (!draft || conflict !== 'none' || invalidTimes.startsAt || invalidTimes.closesAt || !begin())
+      return;
     try {
       const {
         version,
@@ -175,17 +178,13 @@ export function Publication({
       setNotice(draft.status === 'draft' ? 'Draft saved.' : 'Auction changes saved.');
       refreshResult(outcome.refresh);
     } catch (e) {
-      if (e instanceof PublicationError && e.status === 409) {
-        setConflict(true);
-        setReloadedAfterConflict(false);
-      }
-      setError((e as Error).message);
+      writeFailed(e);
     } finally {
       end();
     }
   }
   async function publish() {
-    if (!draft || conflict) return;
+    if (!draft || conflict !== 'none') return;
     const missing = publicationProblems(draft);
     if (missing.length) {
       setError(`Complete or correct: ${missing.join(', ')}.`);
@@ -201,17 +200,13 @@ export function Publication({
       setNotice('Auction published.');
       refreshResult(outcome.refresh);
     } catch (e) {
-      if (e instanceof PublicationError && e.status === 409) {
-        setConflict(true);
-        setReloadedAfterConflict(false);
-      }
-      setError((e as Error).message);
+      writeFailed(e);
     } finally {
       end();
     }
   }
   async function deleteDraft() {
-    if (!draft?.id || draft.status !== 'draft' || conflict || busyRef.current) return;
+    if (!draft?.id || draft.status !== 'draft' || conflict !== 'none' || busyRef.current) return;
     if (
       !window.confirm('Permanently delete this draft and its audit history? This cannot be undone.')
     )
@@ -227,11 +222,7 @@ export function Publication({
       setNotice('Draft deleted.');
       refreshResult(outcome.refresh);
     } catch (e) {
-      if (e instanceof PublicationError && e.status === 409) {
-        setConflict(true);
-        setReloadedAfterConflict(false);
-      }
-      setError((e as Error).message);
+      writeFailed(e);
     } finally {
       end();
     }
@@ -263,7 +254,7 @@ export function Publication({
               {notice}
             </Alert>
           )}
-          {conflict && (
+          {conflict !== 'none' && (
             <Alert type="warning">
               Reload the list and select an auction again before saving or publishing. Unsaved
               changes remain here until you select another auction.{' '}
@@ -293,10 +284,9 @@ export function Publication({
               ) : (
                 <AuctionList
                   auctions={drafts}
-                  busy={busy || (conflict && !reloadedAfterConflict)}
+                  busy={busy || conflict === 'needs-reload'}
                   onSelect={(item) => {
-                    setConflict(false);
-                    setReloadedAfterConflict(false);
+                    setConflict('none');
                     setDraft(item);
                     setDirty(false);
                     setInvalidTimes({ startsAt: false, closesAt: false });
@@ -441,7 +431,10 @@ export function Publication({
                     <SpaceBetween direction="horizontal" size="s">
                       <Button
                         disabled={
-                          busy || conflict || invalidTimes.startsAt || invalidTimes.closesAt
+                          busy ||
+                          conflict !== 'none' ||
+                          invalidTimes.startsAt ||
+                          invalidTimes.closesAt
                         }
                         onClick={() => void save()}
                       >
@@ -449,7 +442,7 @@ export function Publication({
                       </Button>
                       {draft.status === 'draft' && (
                         <Button
-                          disabled={!draft.id || dirty || busy || conflict}
+                          disabled={!draft.id || dirty || busy || conflict !== 'none'}
                           variant="primary"
                           onClick={() => void publish()}
                         >
@@ -457,7 +450,10 @@ export function Publication({
                         </Button>
                       )}
                       {draft.status === 'draft' && draft.id && (
-                        <Button disabled={busy || conflict} onClick={() => void deleteDraft()}>
+                        <Button
+                          disabled={busy || conflict !== 'none'}
+                          onClick={() => void deleteDraft()}
+                        >
                           Delete draft
                         </Button>
                       )}

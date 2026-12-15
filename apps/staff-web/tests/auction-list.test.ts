@@ -7,7 +7,7 @@ test('the auctions screen presents a searchable table of connected auctions', as
     stdin: {
       contents: `import React from 'react';
         import { renderToStaticMarkup } from 'react-dom/server';
-        import { AuctionList } from './apps/staff-web/src/auction-list.tsx';
+        import { AuctionList } from './apps/staff-web/src/auctions/auction-list.tsx';
         export const render = () => renderToStaticMarkup(<AuctionList auctions={[{id: '1', title: 'Synthetic sale', status: 'draft', closesAt: null}]} busy={false} onSelect={() => {}} />);`,
       resolveDir: process.cwd(),
       loader: 'tsx',

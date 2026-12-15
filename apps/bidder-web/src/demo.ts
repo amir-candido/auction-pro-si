@@ -1,4 +1,4 @@
-import type { PublicAuction, PublicLot } from '../index.ts';
+import type { PublicAuction, PublicLot } from './index.ts';
 
 const business = { publicDisplayName: 'Northfield Auction Co.' };
 const auction: PublicAuction = {

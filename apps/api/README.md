@@ -69,15 +69,15 @@ existing protected registration read; direct arbitrary SQL under a runtime crede
 identity boundary.
 
 The staff app offers `/staff/auctions` and `/staff/settings`, using Cognito authorization code with PKCE and a
-five-minute API token held in memory. Configure `VITE_STAFF_AUTH_DOMAIN` and
+five-minute API token and an in-memory refresh token. Configure `VITE_STAFF_AUTH_DOMAIN` and
 `VITE_STAFF_CLIENT_ID` for its public Cognito app client; its callback and logout URI are
-`<staff origin>/publication`. `VITE_STAFF_PUBLICATION_LIVE=true` selects it at the staff root.
-The bidder app offers `/published`; `VITE_PUBLICATION_LIVE=true` selects it at the public root.
+`<staff origin>/staff/auth/callback`. `VITE_STAFF_PUBLICATION_LIVE=true` selects it at the staff root.
+The bidder app offers `/auctions`; `VITE_AUCTIONS_LIVE=true` selects it at the public root.
 The Vite development servers proxy `/api` to loopback port 3000. A deployment proxy must route
 the same prefix to the API and serve the app routes; those deployment settings, Cognito session
 behavior and audit tamper resistance still require verification.
 
-For a disposable browser exercise, run `node apps/api/tests/browser-harness.ts` from the
+For a synthetic browser exercise, run `node apps/api/tests/browser-harness.ts` from the
 repository root, then in separate terminals run:
 
 ```sh
@@ -90,9 +90,12 @@ cd apps/bidder-web
 npx vite --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-Open `http://127.0.0.1:5173/publication` and `http://127.0.0.1:5174/published`. The harness
-uses a disposable marked database and a fake loopback identity provider that signs synthetic
-tokens; it is only for local browser testing. Stop the harness with Ctrl-C to drop its fixture
-database. The harness does not reload API code or apply new migrations while it is running.
-Restart it after API or migration changes; stopping it deletes its synthetic fixture data.
+Open `http://127.0.0.1:5173/staff/auctions` and `http://127.0.0.1:5174/auctions`. The harness
+uses the marked local PostgreSQL instance and a fake loopback identity provider that signs synthetic
+tokens; it is only for local browser testing. The `auction_browser` database persists across harness
+restarts. The harness applies migrations on startup, and does not reload API code while running.
+New browser databases start without the registration tests' seeded auctions and registrations.
+The PostgreSQL container uses a persistent volume; see [local PostgreSQL](../../docs/local-postgres.md)
+before replacing an older temporary container. Never use client data in this synthetic environment.
+The synthetic identity provider also supports refresh-token rotation and revocation.
 The real Cognito flow is not verified by this exercise.

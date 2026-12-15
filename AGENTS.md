@@ -229,7 +229,6 @@ Prefer the AWS MCP Server for AWS interactions when available, otherwise use the
 
 ## Secret Safety
 
-- Load the `aws-secrets-manager` skill before secret, credential, API key, token or password work.
 - Do not print, log, return, commit or persist secret values in source, command output, files or chat.
 - Do not call `aws secretsmanager get-secret-value` or `batch-get-secret-value`, or directly access
   the Secrets Manager Agent daemon. Review a secure secret delivery design before implementation.

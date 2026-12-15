@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { publicationProblems } from '../src/publication/publication-validation.ts';
+import { publicationProblems } from '../src/auctions/publication-validation.ts';
 
 test('an incomplete draft reports the publication details that need attention', () => {
   const problems = publicationProblems({

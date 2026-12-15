@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import './style.css';
-import type { PublicAuction as Auction } from '../../../../contracts/publication.ts';
-function Published() {
+import '../style.css';
+import type { PublicAuction as Auction } from '../../../../contracts/auctions.ts';
+function Auctions() {
   const [auctions, setAuctions] = useState<Auction[]>();
   const [error, setError] = useState(false);
   const id = new URLSearchParams(location.search).get('auction');
@@ -18,18 +18,18 @@ function Published() {
   return (
     <main className="wrap">
       <p className="eyebrow">AUCTIONPRO</p>
-      <h1>{id ? 'Auction details' : 'Published auctions'}</h1>
+      <h1>{id ? 'Auction details' : 'Auctions'}</h1>
       {error ? (
         <p role="alert">Unable to load auctions. Please try again.</p>
       ) : !auctions ? (
         <p>Loading auctions…</p>
       ) : auctions.length === 0 ? (
-        <p>No auctions have been published yet.</p>
+        <p>No auctions are available yet.</p>
       ) : (
         auctions.map((auction) => (
           <article key={auction.id} className="account-card">
             <h2>
-              <a href={`/published?auction=${encodeURIComponent(auction.id)}`}>{auction.title}</a>
+              <a href={`/auctions?auction=${encodeURIComponent(auction.id)}`}>{auction.title}</a>
             </h2>
             {auction.description && <p style={{ whiteSpace: 'pre-wrap' }}>{auction.description}</p>}
             <p>
@@ -78,7 +78,7 @@ function Published() {
                 <p style={{ whiteSpace: 'pre-wrap' }}>{auction.terms}</p>
                 <h3>Lots</h3>
                 <p>No lots have been added yet.</p>
-                <a href="/published">Back to auctions</a>
+                <a href="/auctions">Back to auctions</a>
               </>
             )}
           </article>
@@ -87,4 +87,4 @@ function Published() {
     </main>
   );
 }
-createRoot(document.getElementById('root')!).render(<Published />);
+createRoot(document.getElementById('root')!).render(<Auctions />);

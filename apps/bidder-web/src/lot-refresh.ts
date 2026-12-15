@@ -1,4 +1,4 @@
-import type { PublicLotDetailState } from '../index.ts';
+import type { PublicLotDetailState } from './index.ts';
 
 export function createLotRefresh(load: () => Promise<PublicLotDetailState>, publish: (value: PublicLotDetailState) => void) {
   let generation = 0;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeThenRefresh } from '../src/publication/publication-workflow.ts';
+import { writeThenRefresh } from '../src/auctions/auction-workflow.ts';
 
 test('a successful write remains successful when the list refresh fails', async () => {
   const result = await writeThenRefresh(

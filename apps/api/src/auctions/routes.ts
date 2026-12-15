@@ -6,7 +6,7 @@ import * as auctions from './queries.ts';
 import { parsePublish, parseSave } from './contract.ts';
 import type { Pool, PoolClient } from 'pg';
 
-export type PublicationConfig = {
+export type AuctionRoutesConfig = {
   staffPool: Pool;
   publicPool: Pool;
   issuer: string;
@@ -15,7 +15,7 @@ export type PublicationConfig = {
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function publicationRoutes(config: PublicationConfig) {
+export function auctionRoutes(config: AuctionRoutesConfig) {
   const router = express.Router();
   router.get('/auctions', async (_req, res) => {
     try {
@@ -82,14 +82,9 @@ export function publicationRoutes(config: PublicationConfig) {
   router.post(
     '/staff/auctions',
     operation(async (client, req) => {
-      if (
-        req.body === undefined ||
-        (req.body && !Array.isArray(req.body) && Object.keys(req.body).length === 0)
-      )
-        return auctions.createDraft(client);
       const body = parseSave(req.body);
       const { id } = await auctions.createDraft(client);
-      const { version } = await auctions.saveDraft(client, id, body.version, body);
+      const { version } = await auctions.saveAuction(client, id, body.version, body);
       return { id, version };
     }, 201),
   );
@@ -102,7 +97,7 @@ export function publicationRoutes(config: PublicationConfig) {
         throw e;
       }
       const body = parseSave(req.body);
-      return auctions.saveDraft(client, req.params.id, body.version, body);
+      return auctions.saveAuction(client, req.params.id, body.version, body);
     }),
   );
   router.delete(

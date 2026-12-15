@@ -20,7 +20,7 @@ export async function checkBidderDatabase(pool: Pool) {
     throw new Error('unsafe database role or protected table configuration');
 }
 
-export async function checkPublicationDatabases(staffPool: Pool, publicPool: Pool) {
+export async function checkAuctionDatabases(staffPool: Pool, publicPool: Pool) {
   for (const [runtimePool, expected] of [
     [staffPool, 'staff_runtime'],
     [publicPool, 'public_read'],

@@ -66,6 +66,11 @@ revoked token until expiry. Verify the bound, clock behavior, refresh and any ma
 session against the deployed configuration. Database account suspension is a separate current-state
 check. Do not claim remote revocation succeeded if it failed.
 
+The staff client retains tokens in memory and refreshes an access token after an authentication
+failure, retrying the rejected request once. Concurrent requests share a refresh and rotated
+refresh tokens replace their predecessors. This is locally exercised; the actual Cognito app-client
+configuration, browser flow, session duration and revocation behavior require deployed verification.
+
 The protected read was locally verified on the working tree with synthetic data and disposable
 PostgreSQL, including real verifier and pool paths, RLS and effective privilege checks, shared 404s,
 snapshot ordering and connection cleanup. The [local verification record](../Verification.md#protected-registration-read)

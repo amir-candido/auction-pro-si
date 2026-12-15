@@ -1,4 +1,4 @@
-/** JSON wire types for the publication HTTP interface. */
+/** JSON wire types for the auction HTTP interface. */
 export type AuctionDetails = {
   description: string | null;
   closesAt: string | null;

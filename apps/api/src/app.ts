@@ -1,11 +1,11 @@
 import express from 'express';
 import { registrationRoutes, type RegistrationDependencies } from './registrations/routes.ts';
-import { publicationRoutes, type PublicationConfig } from './publication/routes.ts';
+import { auctionRoutes, type AuctionRoutesConfig } from './auctions/routes.ts';
 import { settingsRoutes } from './settings/routes.ts';
 
 export type AppDependencies = RegistrationDependencies & {
   trustedHosts: readonly string[];
-  publication?: PublicationConfig;
+  auctions?: AuctionRoutesConfig;
 };
 
 export function createApp(config: AppDependencies) {
@@ -27,9 +27,9 @@ export function createApp(config: AppDependencies) {
       getKey: config.getKey,
     }),
   );
-  if (config.publication) {
-    app.use(publicationRoutes(config.publication));
-    app.use(settingsRoutes(config.publication));
+  if (config.auctions) {
+    app.use(auctionRoutes(config.auctions));
+    app.use(settingsRoutes(config.auctions));
   }
   return app;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSampleCatalogue } from '../src/ui/demo.ts';
+import { loadSampleCatalogue } from '../src/demo.ts';
 
 test('sample catalogue exposes its auction for browsing', async () => {
   const catalogue = await loadSampleCatalogue();
@@ -9,7 +9,7 @@ test('sample catalogue exposes its auction for browsing', async () => {
 });
 
 test('sample auction and lot details can be browsed and unknown lots are not found', async () => {
-  const { loadSampleAuction, loadSampleLot } = await import('../src/ui/demo.ts');
+  const { loadSampleAuction, loadSampleLot } = await import('../src/demo.ts');
   const detail = await loadSampleAuction('spring-collection');
   assert.equal(detail.status, 'ready');
   assert.ok(detail.lots.length > 0);

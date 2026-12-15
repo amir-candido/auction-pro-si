@@ -142,7 +142,7 @@ explicit list and pending state, separate write/refresh outcomes and conflict re
 implemented; the refresh outcome has an automated regression test. The visual interaction and
 unsaved-change defects remain pending browser verification and must not be described as fully verified.
 
-TDD red evidence: the first publication-client test failed with `ERR_MODULE_NOT_FOUND` before the
+TDD red evidence: the first auction-client test failed with `ERR_MODULE_NOT_FOUND` before the
 client existed; the session mismatch test failed with `ERR_MODULE_NOT_FOUND` before the session
 existed; the write/refresh regression test failed with `ERR_MODULE_NOT_FOUND` before the workflow
 operation existed. Each passed after implementation. Other tests were added for contract coverage.
@@ -154,7 +154,7 @@ Checks:
   failed refresh, and failed write without refresh.
 - `npm run typecheck:staff-web`: passed.
 - `npm run build:staff-web`: passed; Vite reported chunks larger than 500 kB.
-- `npx eslint apps/staff-web/src/staff-session.ts apps/staff-web/src/staff-app.tsx apps/staff-web/src/staff-entry.tsx apps/staff-web/src/publication.tsx apps/staff-web/src/publication/*.ts`: passed.
+- `npx eslint apps/staff-web/src/staff-session.ts apps/staff-web/src/staff-app.tsx apps/staff-web/src/staff-entry.tsx apps/staff-web/src/publication.tsx apps/staff-web/src/publication/*.ts`: passed at the time, before the module rename.
 - `git diff --check`: passed for tracked changes.
 
 The tests do not render Cloudscape controls or exercise browser navigation, selection, confirmation,

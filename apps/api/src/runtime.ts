@@ -1,7 +1,7 @@
 import pg from 'pg';
 import type { FetchImplementation } from 'jose';
 import { createApp } from './app.ts';
-import { checkBidderDatabase, checkPublicationDatabases } from './db/runtime-checks.ts';
+import { checkBidderDatabase, checkAuctionDatabases } from './db/runtime-checks.ts';
 import { createSigningKeyResolver } from './auth/cognito.ts';
 import type { readConfig } from './config.ts';
 
@@ -19,14 +19,14 @@ export async function createRuntime(
   const additionalPools: pg.Pool[] = [];
   try {
     await checkBidderDatabase(pool);
-    let publication;
-    if (config.publication) {
+    let auctions;
+    if (config.auctions) {
       const staffPool = new pg.Pool({
-        connectionString: config.publication.staffDatabaseUrl,
+        connectionString: config.auctions.staffDatabaseUrl,
         application_name: 'auctionpro-staff-api',
       });
       const publicPool = new pg.Pool({
-        connectionString: config.publication.publicDatabaseUrl,
+        connectionString: config.auctions.publicDatabaseUrl,
         application_name: 'auctionpro-public-api',
       });
       additionalPools.push(staffPool, publicPool);
@@ -35,13 +35,13 @@ export async function createRuntime(
           console.error(JSON.stringify({ event: 'database_pool_error' })),
         );
       }
-      await checkPublicationDatabases(staffPool, publicPool);
-      publication = {
+      await checkAuctionDatabases(staffPool, publicPool);
+      auctions = {
         staffPool,
         publicPool,
-        issuer: config.publication.issuer,
-        clientId: config.publication.clientId,
-        getKey: createSigningKeyResolver(config.publication.issuer, fetchKeys),
+        issuer: config.auctions.issuer,
+        clientId: config.auctions.clientId,
+        getKey: createSigningKeyResolver(config.auctions.issuer, fetchKeys),
       };
     }
     const app = createApp({
@@ -50,7 +50,7 @@ export async function createRuntime(
       clientId: config.clientId,
       trustedHosts: config.trustedHosts,
       getKey: createSigningKeyResolver(config.issuer, fetchKeys),
-      publication,
+      auctions,
     });
     return {
       app,

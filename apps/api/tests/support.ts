@@ -15,8 +15,13 @@ export async function assertSyntheticInstance(client: pg.Client) {
   }
 }
 
-export async function createFixture() {
-  const db = `auction_test_${randomUUID().replaceAll('-', '')}`;
+export async function createFixture({
+  seedRegistrationData = true,
+  browserDatabase,
+}: { seedRegistrationData?: boolean; browserDatabase?: string } = {}) {
+  if (browserDatabase && !/^auction_browser(?:_test_[0-9a-f]{32})?$/.test(browserDatabase))
+    throw new Error('Invalid synthetic browser database name');
+  const db = browserDatabase ?? `auction_test_${randomUUID().replaceAll('-', '')}`;
   const connection = { host: '127.0.0.1', port: 55432 };
   const admin = new pg.Client({ ...connection, user: 'postgres', database: 'auctionpro_test' });
   await admin.connect();
@@ -46,18 +51,24 @@ export async function createFixture() {
   await admin.query(`DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'auction_fixture') THEN CREATE ROLE auction_fixture NOLOGIN; END IF;
   END $$`);
-  await admin.query(`CREATE DATABASE "${db}"`);
-  await admin.query(`GRANT CREATE ON DATABASE "${db}" TO auction_owner`);
+  const existing = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [db]);
+  const fresh = existing.rowCount === 0;
+  if (fresh) {
+    await admin.query(`CREATE DATABASE "${db}"`);
+    await admin.query(`GRANT CREATE ON DATABASE "${db}" TO auction_owner`);
+  }
   const migrator = new pg.Client({ ...connection, user: 'auction_migrator', database: db });
   await migrator.connect();
   await migrate(migrator);
-  await migrator.query('SET ROLE auction_owner');
-  await migrator.query(`GRANT USAGE ON SCHEMA auction_app TO auction_fixture;
+  if (fresh) {
+    await migrator.query('SET ROLE auction_owner');
+    await migrator.query(`GRANT USAGE ON SCHEMA auction_app TO auction_fixture;
     GRANT INSERT, SELECT, UPDATE ON ALL TABLES IN SCHEMA auction_app TO auction_fixture;
     CREATE POLICY fixture_identity ON auction_app.account_identity TO auction_fixture USING (true) WITH CHECK (true);
     CREATE POLICY fixture_account ON auction_app.account TO auction_fixture USING (true) WITH CHECK (true);
     CREATE POLICY fixture_auction ON auction_app.auction TO auction_fixture USING (true) WITH CHECK (true);
     CREATE POLICY fixture_registration ON auction_app.registration TO auction_fixture USING (true) WITH CHECK (true);`);
+  }
   await migrator.end();
   const setup = new pg.Client({ ...connection, user: 'postgres', database: db });
   await setup.connect();
@@ -71,36 +82,43 @@ export async function createFixture() {
   const otherRegistrationId = randomUUID(),
     secondRegistrationId = randomUUID();
   const issuer = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_synthetic';
-  await setup.query('INSERT INTO auction_app.account VALUES ($1, true)', [account]);
-  await setup.query('INSERT INTO auction_app.account VALUES ($1, true), ($2, false)', [
-    otherAccount,
-    inactiveAccount,
-  ]);
-  await setup.query('INSERT INTO auction_app.account_identity VALUES ($1, $2, $3, $4)', [
-    'cognito',
-    issuer,
-    'bidder-one',
-    account,
-  ]);
-  await setup.query(
-    'INSERT INTO auction_app.account_identity VALUES ($1, $2, $3, $4), ($1, $2, $5, $6)',
-    ['cognito', issuer, 'bidder-two', otherAccount, 'inactive', inactiveAccount],
-  );
-  await setup.query('INSERT INTO auction_app.auction VALUES ($1), ($2)', [auction, otherAuction]);
-  await setup.query(
-    'INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status) VALUES ($1, $2, $3, $4)',
-    [registrationId, account, auction, 'pending'],
-  );
-  await setup.query(
-    'INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status) VALUES ($1, $2, $3, $4)',
-    [otherRegistrationId, otherAccount, auction, 'approved'],
-  );
-  await setup.query(
-    `INSERT INTO auction_app.registration
-    (id, bidder_account_id, auction_id, review_status, rejection_reason, missing_requirements, next_action)
-    VALUES ($1, $2, $3, 'rejected', 'Please clarify', $4, $5)`,
-    [secondRegistrationId, account, otherAuction, [], 'Submit details'],
-  );
+  if (fresh) {
+    await setup.query('INSERT INTO auction_app.account VALUES ($1, true)', [account]);
+    await setup.query('INSERT INTO auction_app.account VALUES ($1, true), ($2, false)', [
+      otherAccount,
+      inactiveAccount,
+    ]);
+    await setup.query('INSERT INTO auction_app.account_identity VALUES ($1, $2, $3, $4)', [
+      'cognito',
+      issuer,
+      'bidder-one',
+      account,
+    ]);
+    await setup.query(
+      'INSERT INTO auction_app.account_identity VALUES ($1, $2, $3, $4), ($1, $2, $5, $6)',
+      ['cognito', issuer, 'bidder-two', otherAccount, 'inactive', inactiveAccount],
+    );
+    if (seedRegistrationData) {
+      await setup.query('INSERT INTO auction_app.auction VALUES ($1), ($2)', [
+        auction,
+        otherAuction,
+      ]);
+      await setup.query(
+        'INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status) VALUES ($1, $2, $3, $4)',
+        [registrationId, account, auction, 'pending'],
+      );
+      await setup.query(
+        'INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status) VALUES ($1, $2, $3, $4)',
+        [otherRegistrationId, otherAccount, auction, 'approved'],
+      );
+      await setup.query(
+        `INSERT INTO auction_app.registration
+      (id, bidder_account_id, auction_id, review_status, rejection_reason, missing_requirements, next_action)
+      VALUES ($1, $2, $3, 'rejected', 'Please clarify', $4, $5)`,
+        [secondRegistrationId, account, otherAuction, [], 'Submit details'],
+      );
+    }
+  }
   await setup.end();
   const pool = new pg.Pool({ ...connection, user: 'bidder_read', database: db, max: 1 });
   const { privateKey, publicKey } = await generateKeyPair('RS256');
@@ -197,7 +215,7 @@ export async function createFixture() {
     },
     close: async () => {
       await pool.end();
-      await admin.query(`DROP DATABASE "${db}"`);
+      if (!browserDatabase) await admin.query(`DROP DATABASE "${db}"`);
       await admin.end();
     },
   };

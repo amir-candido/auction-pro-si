@@ -15,3 +15,15 @@ large-chunk warning. Reference generation and check used the marked disposable s
 The confirmation and navigation have not been verified in a browser because the browser-control
 host was unavailable. Deployed migration, authorization and release verification remain separate.
 No client or production data was used.
+
+On 2026-12-12, a reported untitled draft was confirmed in the marked synthetic instance as a
+never-published version-0 auction with one registration. The browser harness had seeded the
+registration tests' two auctions, and the existing related-record protection returned 409.
+The browser fixture now omits those seed auctions. A regression test first observed two auctions
+and then passed with none; the normal deletion safeguard remains in place. Existing browser
+fixtures required separate cleanup or reset. With the owner's approval, the two identified seeded
+drafts and their three synthetic registrations were deleted in one transaction from the marked
+local fixture. The fixture role's forced RLS remained enabled and its temporary deletion grants
+were revoked before commit. A follow-up read confirmed zero matching auctions or registrations
+and no remaining fixture-role delete grants. Other fixture data was preserved. Browser verification
+remains open.

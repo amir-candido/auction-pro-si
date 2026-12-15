@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { SaveAuctionRequest } from '../../../../contracts/publication.ts';
+import type { SaveAuctionRequest } from '../../../../contracts/auctions.ts';
 
 const projection = `id, title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms,
   terms_version AS "termsVersion", currency, buyer_premium_percent AS "buyerPremiumPercent",
@@ -39,7 +39,7 @@ export async function deleteDraft(client: PoolClient, id: string, version: numbe
   return { deleted: true };
 }
 
-export async function saveDraft(
+export async function saveAuction(
   client: PoolClient,
   id: string,
   version: number,

@@ -30,7 +30,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     await admin.query('INSERT INTO auction_app.staff_account VALUES ($1)', [staffId]);
     server = createApp({
       ...fixture.config,
-      publication: {
+      auctions: {
         staffPool,
         publicPool,
         issuer,
@@ -96,8 +96,14 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     assert.equal(response.status, 200);
     assert.deepEqual(await (await fetch(url, { headers })).json(), settings);
     const auctionsUrl = `http://127.0.0.1:${address.port}/staff/auctions`;
+    const draftDetails = {
+      version: 0, title: null, description: null, closesAt: null,
+      collectionLocation: null, collectionInstructions: null, startsAt: null,
+      timeZone: null, terms: null, buyerPremiumPercent: null,
+      depositRequired: null, depositAmountCents: null,
+    };
     const originalAuction = (await (
-      await fetch(auctionsUrl, { method: 'POST', headers })
+      await fetch(auctionsUrl, { method: 'POST', headers, body: JSON.stringify(draftDetails) })
     ).json()) as { id: string };
     const reportedSettings = {
       email: '',
@@ -144,7 +150,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     });
     assert.equal(reportedResponse.status, 200);
     assert.deepEqual(await reportedResponse.json(), reportedSettings);
-    const newAuction = (await (await fetch(auctionsUrl, { method: 'POST', headers })).json()) as {
+    const newAuction = (await (await fetch(auctionsUrl, { method: 'POST', headers, body: JSON.stringify(draftDetails) })).json()) as {
       id: string;
     };
     const auctions = (await (await fetch(auctionsUrl, { headers })).json()) as {
@@ -157,7 +163,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
       method: 'PUT',
       headers,
       body: JSON.stringify({
-        version: 0,
+        version: 1,
         title: 'Synthetic currency auction',
         description: null,
         closesAt: null,
@@ -177,7 +183,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
         await fetch(`${auctionsUrl}/${newAuction.id}/publish`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ version: 1 }),
+          body: JSON.stringify({ version: 2 }),
         })
       ).status,
       200,
