@@ -4,6 +4,7 @@ import { Button, Container, SpaceBetween } from '@cloudscape-design/components';
 import { createStaffSession } from './staff-session.ts';
 import { Auctions } from './auctions/auctions.tsx';
 import { Settings } from './settings.tsx';
+import { Sellers } from './sellers.tsx';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 const session = createStaffSession({
@@ -87,13 +88,17 @@ export function StaffApp() {
         businessName={businessName}
         onBusinessName={setBusinessName}
         onBack={() => void navigate('/staff/auctions')}
+        onSellers={() => void navigate('/staff/sellers')}
       />
     );
+  if (route.pathname === '/staff/sellers')
+    return <Sellers request={session.request} businessName={businessName} onNavigate={(view) => void navigate(`/staff/${view}`)} />;
   return (
     <Auctions
       request={session.request}
       businessName={businessName}
       onSettings={() => void navigate('/staff/settings')}
+      onSellers={() => void navigate('/staff/sellers')}
     />
   );
 }

@@ -23,7 +23,7 @@ import { auctionClient, AuctionError } from './auction-client.ts';
 import type { StaffRequest } from '../staff-session.ts';
 import { writeThenRefresh } from './auction-workflow.ts';
 import { publicationProblems } from './publication-validation.ts';
-import { StaffFooter, StaffLayout } from '../staff-layout.tsx';
+import { StaffFooter, StaffLayout, type View } from '../staff-layout.tsx';
 import { useNavigationGuard } from '../use-navigation-guard.ts';
 import { AuctionList } from './auction-list.tsx';
 import { AuctionDatePicker } from './auction-date-picker.tsx';
@@ -33,15 +33,18 @@ export function Auctions({
   request,
   businessName,
   onSettings,
+  onSellers,
 }: {
   request: StaffRequest;
   businessName: string;
   onSettings: () => void;
+  onSellers: () => void;
 }) {
   const client = auctionClient(request);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [sellers, setSellers] = useState<Array<{ id: string; name: string }>>([]);
   const [draft, setDraft] = useState<Draft>();
   const [managingLots, setManagingLots] = useState(false);
   const [lotDirty, setLotDirty] = useState(false);
@@ -52,6 +55,12 @@ export function Auctions({
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<'none' | 'needs-reload' | 'reloaded'>('none');
   const busyRef = useRef(false);
+  useEffect(() => {
+    void request('/staff/sellers').then(async (response) => {
+      if (!response.ok) throw new Error('unavailable');
+      setSellers(await response.json() as Array<{ id: string; name: string }>);
+    }).catch(() => setError('Could not load sellers.'));
+  }, [request]);
   function begin() {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -118,6 +127,7 @@ export function Auctions({
     setInvalidTimes({ startsAt: false, closesAt: false });
     setDraft({
       id: '',
+      sellerId: null,
       version: 0,
       status: 'draft',
       currency: '',
@@ -147,6 +157,7 @@ export function Auctions({
     try {
       const {
         version,
+        sellerId,
         title,
         description,
         closesAt,
@@ -163,6 +174,7 @@ export function Auctions({
       } = draft;
       const body: SaveAuctionRequest = {
         version,
+        sellerId: sellerId ?? null,
         title,
         description,
         closesAt,
@@ -248,8 +260,9 @@ export function Auctions({
       setDirty(true);
     }
   }
-  function navigate(view: 'auctions' | 'settings') {
+  function navigate(view: View) {
     if (view === 'settings') { if (!lotBusy && (!managingLots || canDiscard())) onSettings(); }
+    else if (view === 'sellers') { if (!lotBusy && (!managingLots || canDiscard())) onSellers(); }
     else if (draft && !busy && !lotBusy && canDiscard()) {
       setManagingLots(false);
       setDraft(undefined);
@@ -329,6 +342,9 @@ export function Auctions({
                         value={draft.title || ''}
                         onChange={({ detail }) => update({ title: detail.value })}
                       />
+                    </FormField>
+                    <FormField label="Seller" description="A seller is required before publishing.">
+                      <Select disabled={busy || draft.status === 'published'} filteringType="auto" filteringPlaceholder="Search sellers" placeholder="Select a seller" selectedOption={draft.sellerId ? { value: draft.sellerId, label: sellers.find((seller) => seller.id === draft.sellerId)?.name ?? 'Selected seller' } : null} options={[{ value: '', label: 'No seller' }, ...sellers.map((seller) => ({ value: seller.id, label: seller.name }))]} onChange={({ detail }) => update({ sellerId: detail.selectedOption.value || null })} />
                     </FormField>
                     <FormField label="Description">
                       <Textarea

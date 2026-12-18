@@ -160,11 +160,13 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     }[];
     assert.equal(auctions.find((item) => item.id === originalAuction.id)?.currency, 'CAD');
     assert.equal(auctions.find((item) => item.id === newAuction.id)?.currency, 'CDF');
+    const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     const savedAuction = await fetch(`${auctionsUrl}/${newAuction.id}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify({
         version: 1,
+        sellerId,
         title: 'Synthetic currency auction',
         description: null,
         closesAt: null,

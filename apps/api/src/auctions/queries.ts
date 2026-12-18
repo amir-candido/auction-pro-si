@@ -25,7 +25,7 @@ export async function listStaff(client: PoolClient) {
   }
   return (
     await client.query(
-      `SELECT id, status, version, currency, title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents", default_opening_bid_cents AS "defaultOpeningBidCents", default_bid_increment_cents AS "defaultBidIncrementCents" FROM auction_app.auction ORDER BY id`,
+      `SELECT id, status, version, currency, seller_id AS "sellerId", title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents", default_opening_bid_cents AS "defaultOpeningBidCents", default_bid_increment_cents AS "defaultBidIncrementCents" FROM auction_app.auction ORDER BY id`,
     )
   ).rows;
 }

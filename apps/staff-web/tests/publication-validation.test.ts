@@ -16,6 +16,7 @@ test('an incomplete draft reports the publication details that need attention', 
     depositAmountCents: null,
   });
   assert.deepEqual(problems, [
+    'seller',
     'title',
     'terms',
     'future bidding start',
@@ -30,6 +31,7 @@ test('a complete synthetic future auction passes immediate publication guidance'
     id: 'synthetic',
     status: 'draft',
     version: 1,
+    sellerId: 'seller',
     title: 'Auction',
     startsAt: '2099-05-01T18:00:00Z',
     timeZone: 'America/Edmonton',

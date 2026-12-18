@@ -142,6 +142,7 @@ test('staff can publish a complete draft and visitors see its terms', async () =
       staffId,
     ]);
     await admin.query('INSERT INTO auction_app.staff_account (account_id) VALUES ($1)', [staffId]);
+    const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     await client.connect();
     await client.query('SET ROLE staff_runtime');
     await client.query('BEGIN');
@@ -154,6 +155,7 @@ test('staff can publish a complete draft and visitors see its terms', async () =
       draft,
       0,
       JSON.stringify({
+        sellerId,
         title: 'Synthetic auction',
         description: 'Synthetic collection',
         closesAt: '2099-01-02T12:00:00Z',
@@ -191,7 +193,7 @@ test('staff can publish a complete draft and visitors see its terms', async () =
     );
     assert.deepEqual(
       audit.rows.map((row) => row.action),
-      ['created', 'edited', 'published'],
+      ['created', 'edited', 'seller_changed', 'published'],
     );
     assert.ok(audit.rows.every((row) => row.actor_id === staffId));
   } finally {
@@ -442,6 +444,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
         status: 'draft',
         version: 0,
         currency: 'CAD',
+        sellerId: null,
         title: null,
         description: null,
         closesAt: null,
@@ -541,11 +544,13 @@ test('staff and visitors use the publication HTTP journey', async () => {
       largeList.find((row) => row.id === another.id)?.depositAmountCents,
       '9223372036854775807',
     );
+    const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     const save = await fetch(`${base}/staff/auctions/${id}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify({
         version: 0,
+        sellerId,
         title: 'Synthetic auction',
         description: 'Collection description',
         closesAt: '2099-01-02T12:00:00Z',
@@ -890,6 +895,7 @@ test('a draft deletion waiting for publication cannot remove the published aucti
       staffId,
     ]);
     await admin.query('INSERT INTO auction_app.staff_account VALUES ($1)', [staffId]);
+    const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     await Promise.all([first.connect(), second.connect()]);
     for (const client of [first, second]) {
       await client.query('SET ROLE staff_runtime');
@@ -901,6 +907,7 @@ test('a draft deletion waiting for publication cannot remove the published aucti
     }
     const id = (await first.query('SELECT auction_app.create_draft() AS id')).rows[0].id;
     const details = {
+      sellerId,
       title: 'Synthetic',
       startsAt: '2099-01-01T12:00:00Z',
       timeZone: 'America/Edmonton',
@@ -955,7 +962,7 @@ test('a draft deletion waiting for publication cannot remove the published aucti
           [id],
         )
       ).rows[0].count,
-      3,
+      4,
     );
   } finally {
     await first.end();
@@ -1211,6 +1218,7 @@ test('publication and published edits reject the same invalid required details a
       staffId,
     ]);
     await admin.query('INSERT INTO auction_app.staff_account (account_id) VALUES ($1)', [staffId]);
+    const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     await client.connect();
     await client.query('SET ROLE staff_runtime');
     await client.query('BEGIN');
@@ -1222,7 +1230,7 @@ test('publication and published edits reject the same invalid required details a
       const id = (await client.query('SELECT auction_app.create_draft() AS id')).rows[0].id;
       await client.query('SELECT auction_app.save_draft($1,0,$2::jsonb)', [
         id,
-        JSON.stringify({ ...valid, ...variation }),
+        JSON.stringify({ ...valid, ...variation, sellerId }),
       ]);
       await client.query('SAVEPOINT invalid_publication');
       await assert.rejects(client.query('SELECT auction_app.publish_draft($1,1)', [id]), {
@@ -1257,6 +1265,7 @@ test('publication and published edits reject the same invalid required details a
       { action: 'created', count: 4 },
       { action: 'edited', count: 8 },
       { action: 'published', count: 4 },
+      { action: 'seller_changed', count: 4 },
     ]);
   } finally {
     await client.end();
@@ -1345,6 +1354,10 @@ test('upgrading a synthetic publication database preserves existing auctions and
       /CREATE FUNCTION auction_app\.save_draft\([\s\S]*?END \$\$;/,
     )?.[0];
     assert.ok(originalSave);
+    const previousPublication = await readFile(new URL('../migrations/013_shared_publication_validation.sql', import.meta.url), 'utf8');
+    const oldPublish = previousPublication.match(/CREATE OR REPLACE FUNCTION auction_app\.publish_draft\([\s\S]*?END \$\$;/)?.[0];
+    assert.ok(oldPublish);
+    await owner.query(oldPublish);
     await owner.query(
       'ALTER TABLE auction_app.publication_audit DROP COLUMN previous_terms, DROP COLUMN previous_terms_version',
     );

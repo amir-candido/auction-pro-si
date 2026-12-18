@@ -1,5 +1,6 @@
 /** JSON wire types for the auction HTTP interface. */
 export type AuctionDetails = {
+  sellerId?: string | null;
   description: string | null;
   closesAt: string | null;
   collectionLocation: string | null;

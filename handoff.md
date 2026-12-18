@@ -1,5 +1,26 @@
 # Current handoff
 
+The owner removed seller creation from the auction management page. Staff create sellers on the
+Sellers page and select existing sellers in the auction editor.
+
+The staff preview sign-in service had stopped. On 2026-12-18 the synthetic browser harness was
+restarted against `auction_browser_test_8ed9ff72c6a8475aa34699553ae721fa`; API port 3000 and
+identity port 3101 are listening, its authorization endpoint redirects to the staff callback, and
+the saved synthetic auction remains present. The separate `auction_browser` database with the
+earlier migration checksum mismatch was preserved. The user should retry sign-in in the browser.
+
+The owner agreed to reusable seller records with a required name and optional contact person,
+email, phone, mailing address and staff notes; staff can list, create and edit sellers. Draft
+auctions may omit or change a seller, publication requires one, and changing the seller after
+publication is deferred. The [draft proposal](issues/story-003-assign-sellers-and-order-lots/02-seller-management-proposal.md)
+contains the owner-approved ticket breakdown. Existing published auctions without sellers remain
+editable; assigning a seller after publication is deferred. The tickets are published as
+[#23](https://github.com/amir-candido/auction-pro-si/issues/23) and
+[#24](https://github.com/amir-candido/auction-pro-si/issues/24), with #23 blocking #24.
+Both are implemented and locally verified on the working tree. See [seller evidence](docs/evidence/23-manage-sellers/local-verification.md)
+and [auction seller evidence](docs/evidence/24-auction-seller/local-verification.md). Real-browser
+verification is next; deployed verification remains user-operated. The story router links tasks.
+
 The owner approved required auction opening-bid and fixed-increment defaults for new lots,
 individual lot overrides, unchanged existing lots when defaults change, and requiring defaults
 on existing auctions before creating more lots. The [slice](issues/story-002-prepare-and-publish-an-auction/05-auction-bid-defaults.md)

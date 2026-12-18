@@ -22,6 +22,8 @@ const migrations = [
   '016_edit_draft_lot.sql',
   '017_auction_bid_defaults.sql',
   '018_lot_creation_bid_overrides.sql',
+  '019_sellers.sql',
+  '020_auction_seller.sql',
 ];
 
 export async function migrate(client: Client) {

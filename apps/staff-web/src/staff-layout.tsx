@@ -3,7 +3,7 @@ import { AppLayout, Box, Link, SideNavigation, TopNavigation } from '@cloudscape
 import { applyMode, Mode } from '@cloudscape-design/global-styles';
 import './prototype.css';
 
-type View = 'auctions' | 'settings';
+export type View = 'auctions' | 'sellers' | 'settings';
 let currentMode = Mode.Dark;
 
 export function StaffFooter({ onNavigate }: { onNavigate: (view: View) => void }) {
@@ -11,7 +11,7 @@ export function StaffFooter({ onNavigate }: { onNavigate: (view: View) => void }
     <footer className="staff-footer" aria-label="Staff footer">
       <Box color="text-body-secondary">© {new Date().getFullYear()} AuctionPro</Box>
       <nav aria-label="Footer navigation" className="staff-footer-links">
-        {(['auctions', 'settings'] as const).map((view) => (
+        {(['auctions', 'sellers', 'settings'] as const).map((view) => (
           <Link
             key={view}
             href={`/staff/${view}`}
@@ -20,7 +20,7 @@ export function StaffFooter({ onNavigate }: { onNavigate: (view: View) => void }
               onNavigate(view);
             }}
           >
-            {view === 'auctions' ? 'Auctions' : 'Settings'}
+            {view === 'auctions' ? 'Auctions' : view === 'sellers' ? 'Sellers' : 'Settings'}
           </Link>
         ))}
       </nav>
@@ -81,12 +81,13 @@ export function StaffLayout({
             activeHref={`/staff/${view}`}
             items={[
               { type: 'link', text: 'Auctions', href: '/staff/auctions' },
+              { type: 'link', text: 'Sellers', href: '/staff/sellers' },
               { type: 'link', text: 'Settings', href: '/staff/settings' },
             ]}
             onFollow={(event) => {
               event.preventDefault();
               const next = event.detail.href.replace('/staff/', '');
-              if (next === 'auctions' || next === 'settings') onNavigate(next);
+              if (next === 'auctions' || next === 'sellers' || next === 'settings') onNavigate(next);
             }}
           />
         }

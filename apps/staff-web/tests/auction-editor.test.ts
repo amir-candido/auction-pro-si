@@ -53,6 +53,7 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     id: '11111111-1111-1111-1111-111111111111',
     version: 1,
     status: 'draft',
+    sellerId: '22222222-2222-4222-8222-222222222222',
     currency: 'CAD',
     title: 'Original',
     description: null,
@@ -67,7 +68,8 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     depositAmountCents: null,
   };
   let lists = 0;
-  const request = async (_path: string, init?: RequestInit) => {
+  const request = async (path: string, init?: RequestInit) => {
+    if (path === '/staff/sellers') return Response.json([{ id: '22222222-2222-4222-8222-222222222222', name: 'Synthetic seller' }]);
     if (init?.method === 'PUT') return new Response(null, { status: 409 });
     lists++;
     return Response.json([
@@ -152,6 +154,8 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     await click('Fresh version');
     assert.equal((document.querySelector('input') as HTMLInputElement).value, 'Fresh version');
     assert.doesNotMatch(document.body.textContent!, /Reload the list and select an auction again/);
+    assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Create seller'), false);
+    assert.match(document.body.textContent!, /Synthetic seller/);
   } finally {
     if (app) await app.cleanup();
     for (const channel of channels) {

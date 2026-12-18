@@ -3,6 +3,7 @@ import { registrationRoutes, type RegistrationDependencies } from './registratio
 import { auctionRoutes, type AuctionRoutesConfig } from './auctions/routes.ts';
 import { settingsRoutes } from './settings/routes.ts';
 import { lotRoutes } from './lots/routes.ts';
+import { sellerRoutes } from './sellers/routes.ts';
 
 export type AppDependencies = RegistrationDependencies & {
   trustedHosts: readonly string[];
@@ -29,6 +30,7 @@ export function createApp(config: AppDependencies) {
     }),
   );
   if (config.auctions) {
+    app.use(sellerRoutes(config.auctions));
     app.use(lotRoutes(config.auctions));
     app.use(auctionRoutes(config.auctions));
     app.use(settingsRoutes(config.auctions));

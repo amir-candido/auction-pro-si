@@ -2,6 +2,7 @@ import type { StaffAuction } from '../../../../contracts/auctions.ts';
 
 export function publicationProblems(draft: StaffAuction): string[] {
   const missing: string[] = [];
+  if (!draft.sellerId) missing.push('seller');
   if (!draft.title?.trim()) missing.push('title');
   if (!draft.terms?.trim()) missing.push('terms');
   if (

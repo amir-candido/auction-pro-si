@@ -17,11 +17,13 @@ responses received over the network.
 | `DELETE /staff/auctions/:id`       | Staff, `{ "version": 1 }` for a saved draft | 200, `{ "deleted": true }` |
 | `POST /staff/auctions/:id/publish` | Staff, `{ "version": 1 }`       | 200, `{ "version": 2 }`                                |
 
-A save requires exactly these keys, with all editable properties present even for incomplete drafts:
+A save requires these keys, with all existing editable properties present even for incomplete drafts;
+`sellerId` is optional for compatibility with existing callers:
 
 ```json
 {
   "version": 0,
+  "sellerId": null,
   "title": "Synthetic auction",
   "description": "A synthetic collection",
   "startsAt": "2099-01-01T12:00:00Z",
@@ -47,6 +49,12 @@ defaults, but cannot add lots until both are set. Defaults are set together and 
 New draft lot forms start with the saved defaults, which staff may override before saving;
 later default changes do not alter existing lots.
 
+`sellerId` is a seller UUID or null. When omitted on an update, the saved seller is preserved;
+when supplied on a draft, it selects or clears the seller. A draft can be saved without a seller,
+but publishing requires one. Published seller changes return 409. Existing published auctions
+without a seller remain editable, while assigning a seller to them remains deferred. Seller changes
+are audited in the same transaction as the save. The public projection excludes the seller ID.
+
 The path supplies the auction ID. `version` is a non-negative PostgreSQL integer and is checked
 under the database lock. Missing or unknown properties, wrong JSON types and invalid wire formats
 are rejected. Existing auction details can be `null`, including bid defaults for legacy auctions.
@@ -61,7 +69,7 @@ publication range rules. Amount is a signed base-10 integer string in PostgreSQL
 the database applies deposit consistency and positive-amount rules when required. Values are
 strings to preserve numeric precision. No implicit monetary conversion occurs; the unit is the auction currency’s hundredth.
 
-Staff responses contain `id`, `status`, `version`, `currency` and all thirteen editable properties. Draft creation captures the current settings currency; existing auctions retain their currency. `status` is
+Staff responses contain `id`, `status`, `version`, `currency`, `sellerId` and all thirteen existing editable properties. Draft creation captures the current settings currency; existing auctions retain their currency. `status` is
 `draft` or `published`. Public responses contain `id`, `title`, `startsAt`, `timeZone`, `terms`,
 `termsVersion`, `currency`, `buyerPremiumPercent`, `depositRequired`, `depositAmountCents` and
 `publishedAt`. Public responses also contain `description`, `closesAt`, `collectionLocation` and

@@ -5,7 +5,8 @@ This describes the locally implemented interface, not release acceptance. The [p
 To understand the current save or publish behavior, start with the operations and lifecycle tables
 below, then find `auction_app.save_draft`, `auction_app.publish_draft`, and
 `auction_app.validate_publication_details` in the generated schema. The current definitions were
-introduced by [migration 013](../migrations/013_shared_publication_validation.sql); earlier
+updated by [migration 020](../migrations/020_auction_seller.sql) and the preceding auction
+migrations; earlier
 migrations provide history, not necessarily the current bodies. The generated schema also shows
 object ownership, grants and RLS policies. Check [role provisioning](../role-provisioning.sql)
 and [runtime checks](../src/db/runtime-checks.ts) for role membership and effective permissions.
@@ -28,6 +29,7 @@ The API verifies Cognito identity and sets provider, pool and subject transactio
 | Rule | Save draft | Publish | Save published auction |
 | --- | --- | --- | --- |
 | Required fields | May be incomplete | Title and terms nonblank, start, valid named time zone, stored currency, premium 0–100, explicit deposit requirement and consistent positive amount when required | Same, except start need only be present |
+| Seller | Optional, may be selected or changed | Required | Cannot change; a legacy missing seller may remain missing |
 | Start time | May be absent | Must be future at decision time after auction lock | Current implementation permits a past start; the product specification does not settle a separate edit-time rule |
 | Version | Expected version required | Expected version and draft status required | Expected version required |
 | Audit | Edited event | Published event; terms version starts at 1 | Edited event; a terms change increments its version and records prior terms and version |
@@ -35,6 +37,12 @@ The API verifies Cognito identity and sets provider, pool and subject transactio
 All saves require explicit timestamp offsets and premium precision of at most four decimals when provided. Publication and save lock the auction row before checking its version. Publication also checks the clock after acquiring that lock. Changes and audit events are atomic. A missing or stale auction and an attempt to publish a non-draft produce SQLSTATE `40001` (HTTP 409); invalid details produce class `22` (HTTP 400); denied staff access produces `42501` (HTTP 403). Unexpected failures map to 503. Authentication failures are handled before the operation.
 
 The private `validate_publication_details(auction_app.auction)` function checks the shared required details for publication and published edits. It is called within the existing security-definer operations; runtime roles cannot execute it directly. The future-start check remains specific to publication and runs after the lock.
+
+The save wrapper locks the actor and auction, checks seller changes under the same lock, and calls
+the private details operation. A foreign key requires an existing seller; seller changes write a
+separate audit event with prior and new seller references in the same transaction. Only the wrapper
+is executable by staff. Publication checks for a seller separately from shared validation so that
+legacy published auctions without one remain editable.
 
 The owner approved a narrow exception to publication-audit retention for deletion of a draft that
 has never been published. Deletion locks the active staff actor and auction, checks draft status and

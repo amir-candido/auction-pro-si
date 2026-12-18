@@ -78,6 +78,25 @@ END $$;
 ALTER FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) OWNER TO auction_owner;
 
 --
+-- Name: create_seller(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.create_seller(data jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); seller uuid;
+BEGIN
+  INSERT INTO auction_app.seller (name, contact_person, email, phone, mailing_address, notes)
+    VALUES (data->>'name', data->>'contactPerson', data->>'email', data->>'phone', data->>'mailingAddress', data->>'notes') RETURNING id INTO seller;
+  INSERT INTO auction_app.seller_audit (seller_id, actor_id, action) VALUES (seller, actor, 'created');
+  RETURN seller;
+END $$;
+
+
+ALTER FUNCTION auction_app.create_seller(data jsonb) OWNER TO auction_owner;
+
+--
 -- Name: delete_draft(uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -123,6 +142,26 @@ END $$;
 
 
 ALTER FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) OWNER TO auction_owner;
+
+--
+-- Name: edit_seller(uuid, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor();
+BEGIN
+  UPDATE auction_app.seller SET name = data->>'name', contact_person = data->>'contactPerson',
+    email = data->>'email', phone = data->>'phone', mailing_address = data->>'mailingAddress', notes = data->>'notes'
+    WHERE id = seller_key;
+  IF NOT FOUND THEN RAISE EXCEPTION 'seller unavailable' USING ERRCODE = '40001'; END IF;
+  INSERT INTO auction_app.seller_audit (seller_id, actor_id, action) VALUES (seller_key, actor, 'edited');
+END $$;
+
+
+ALTER FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) OWNER TO auction_owner;
 
 --
 -- Name: list_draft_lots(uuid); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -182,7 +221,7 @@ BEGIN
     RAISE EXCEPTION 'draft changed or unavailable' USING ERRCODE = '40001';
   END IF;
   PERFORM auction_app.validate_publication_details(item);
-  IF item.starts_at <= clock_timestamp() THEN
+  IF item.starts_at <= clock_timestamp() OR item.seller_id IS NULL THEN
     RAISE EXCEPTION 'publication details incomplete or invalid' USING ERRCODE = '22023';
   END IF;
   UPDATE auction_app.auction SET status = 'published', terms_version = 1,
@@ -212,6 +251,55 @@ END $$;
 
 
 ALTER FUNCTION auction_app.read_auctioneer_settings() OWNER TO auction_owner;
+
+--
+-- Name: save_auction_details(uuid, integer, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.save_auction_details(draft uuid, expected_version integer, data jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $_$
+DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
+  updated auction_app.auction%ROWTYPE;
+BEGIN
+  IF (NULLIF(data->>'closesAt', '') IS NOT NULL AND data->>'closesAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
+    OR (NULLIF(data->>'startsAt', '') IS NOT NULL AND data->>'startsAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
+    OR (NULLIF(data->>'buyerPremiumPercent', '') IS NOT NULL AND data->>'buyerPremiumPercent' !~ '^[0-9]+(\.[0-9]{1,4})?$') THEN
+    RAISE EXCEPTION 'invalid auction details' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
+  IF NOT FOUND OR previous.version <> expected_version THEN
+    RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
+  END IF;
+  IF previous.default_opening_bid_cents IS NOT NULL AND
+    (NULLIF(data->>'defaultOpeningBidCents', '') IS NULL OR NULLIF(data->>'defaultBidIncrementCents', '') IS NULL) THEN
+    RAISE EXCEPTION 'auction bid defaults required' USING ERRCODE = '22023';
+  END IF;
+  UPDATE auction_app.auction SET description = NULLIF(data->>'description', ''),
+    closes_at = NULLIF(data->>'closesAt', '')::timestamptz,
+    collection_location = NULLIF(data->>'collectionLocation', ''),
+    collection_instructions = NULLIF(data->>'collectionInstructions', ''), title = NULLIF(data->>'title', ''),
+    starts_at = NULLIF(data->>'startsAt', '')::timestamptz,
+    time_zone = NULLIF(data->>'timeZone', ''), terms = NULLIF(data->>'terms', ''),
+    buyer_premium_percent = NULLIF(data->>'buyerPremiumPercent', '')::numeric,
+    deposit_required = NULLIF(data->>'depositRequired', '')::boolean,
+    deposit_amount_cents = NULLIF(data->>'depositAmountCents', '')::bigint,
+    default_opening_bid_cents = NULLIF(data->>'defaultOpeningBidCents', '')::bigint,
+    default_bid_increment_cents = NULLIF(data->>'defaultBidIncrementCents', '')::bigint,
+    terms_version = CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM NULLIF(data->>'terms', '')
+      THEN previous.terms_version + 1 ELSE previous.terms_version END,
+    version = version + 1 WHERE id = draft RETURNING * INTO updated;
+  IF updated.status = 'published' THEN PERFORM auction_app.validate_publication_details(updated); END IF;
+  INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_terms, previous_terms_version)
+    VALUES (draft, actor, 'edited',
+      CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms END,
+      CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms_version END);
+  RETURN updated.version;
+END $_$;
+
+
+ALTER FUNCTION auction_app.save_auction_details(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
 
 --
 -- Name: save_auctioneer_settings(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -279,44 +367,29 @@ ALTER FUNCTION auction_app.save_auctioneer_settings(data jsonb) OWNER TO auction
 CREATE FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data jsonb) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'auction_app'
-    AS $_$
+    AS $$
 DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
-  updated auction_app.auction%ROWTYPE;
+  selected uuid; new_version integer;
 BEGIN
-  IF (NULLIF(data->>'closesAt', '') IS NOT NULL AND data->>'closesAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
-    OR (NULLIF(data->>'startsAt', '') IS NOT NULL AND data->>'startsAt' !~ '(Z|[+-][0-9]{2}:[0-9]{2})$')
-    OR (NULLIF(data->>'buyerPremiumPercent', '') IS NOT NULL AND data->>'buyerPremiumPercent' !~ '^[0-9]+(\.[0-9]{1,4})?$') THEN
-    RAISE EXCEPTION 'invalid auction details' USING ERRCODE = '22023';
-  END IF;
   SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
   IF NOT FOUND OR previous.version <> expected_version THEN
     RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
   END IF;
-  IF previous.default_opening_bid_cents IS NOT NULL AND
-    (NULLIF(data->>'defaultOpeningBidCents', '') IS NULL OR NULLIF(data->>'defaultBidIncrementCents', '') IS NULL) THEN
-    RAISE EXCEPTION 'auction bid defaults required' USING ERRCODE = '22023';
+  selected := CASE WHEN data ? 'sellerId' THEN NULLIF(data->>'sellerId', '')::uuid ELSE previous.seller_id END;
+  IF previous.status = 'published' AND selected IS DISTINCT FROM previous.seller_id THEN
+    RAISE EXCEPTION 'seller change unavailable' USING ERRCODE = '40001';
   END IF;
-  UPDATE auction_app.auction SET description = NULLIF(data->>'description', ''),
-    closes_at = NULLIF(data->>'closesAt', '')::timestamptz,
-    collection_location = NULLIF(data->>'collectionLocation', ''),
-    collection_instructions = NULLIF(data->>'collectionInstructions', ''), title = NULLIF(data->>'title', ''),
-    starts_at = NULLIF(data->>'startsAt', '')::timestamptz,
-    time_zone = NULLIF(data->>'timeZone', ''), terms = NULLIF(data->>'terms', ''),
-    buyer_premium_percent = NULLIF(data->>'buyerPremiumPercent', '')::numeric,
-    deposit_required = NULLIF(data->>'depositRequired', '')::boolean,
-    deposit_amount_cents = NULLIF(data->>'depositAmountCents', '')::bigint,
-    default_opening_bid_cents = NULLIF(data->>'defaultOpeningBidCents', '')::bigint,
-    default_bid_increment_cents = NULLIF(data->>'defaultBidIncrementCents', '')::bigint,
-    terms_version = CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM NULLIF(data->>'terms', '')
-      THEN previous.terms_version + 1 ELSE previous.terms_version END,
-    version = version + 1 WHERE id = draft RETURNING * INTO updated;
-  IF updated.status = 'published' THEN PERFORM auction_app.validate_publication_details(updated); END IF;
-  INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_terms, previous_terms_version)
-    VALUES (draft, actor, 'edited',
-      CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms END,
-      CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms_version END);
-  RETURN updated.version;
-END $_$;
+  IF selected IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auction_app.seller WHERE id = selected) THEN
+    RAISE EXCEPTION 'seller unavailable' USING ERRCODE = '22023';
+  END IF;
+  new_version := auction_app.save_auction_details(draft, expected_version, data);
+  IF selected IS DISTINCT FROM previous.seller_id THEN
+    UPDATE auction_app.auction SET seller_id = selected WHERE id = draft;
+    INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_seller_id, seller_id)
+      VALUES (draft, actor, 'seller_changed', previous.seller_id, selected);
+  END IF;
+  RETURN new_version;
+END $$;
 
 
 ALTER FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
@@ -349,6 +422,7 @@ CREATE TABLE auction_app.auction (
     collection_instructions text,
     default_opening_bid_cents bigint,
     default_bid_increment_cents bigint,
+    seller_id uuid,
     CONSTRAINT auction_bid_defaults_pair CHECK (((default_opening_bid_cents IS NULL) = (default_bid_increment_cents IS NULL))),
     CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
     CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
@@ -555,7 +629,9 @@ CREATE TABLE auction_app.publication_audit (
     action text NOT NULL,
     occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     previous_terms text,
-    previous_terms_version integer
+    previous_terms_version integer,
+    previous_seller_id uuid,
+    seller_id uuid
 );
 
 ALTER TABLE ONLY auction_app.publication_audit FORCE ROW LEVEL SECURITY;
@@ -587,6 +663,43 @@ ALTER TABLE ONLY auction_app.registration FORCE ROW LEVEL SECURITY;
 
 
 ALTER TABLE auction_app.registration OWNER TO auction_owner;
+
+--
+-- Name: seller; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.seller (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    contact_person text,
+    email text,
+    phone text,
+    mailing_address text,
+    notes text,
+    CONSTRAINT seller_name_check CHECK ((btrim(name) <> ''::text))
+);
+
+ALTER TABLE ONLY auction_app.seller FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.seller OWNER TO auction_owner;
+
+--
+-- Name: seller_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.seller_audit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    seller_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    action text NOT NULL,
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+ALTER TABLE ONLY auction_app.seller_audit FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.seller_audit OWNER TO auction_owner;
 
 --
 -- Name: staff_account; Type: TABLE; Schema: auction_app; Owner: auction_owner
@@ -690,6 +803,22 @@ ALTER TABLE ONLY auction_app.registration
 
 
 --
+-- Name: seller_audit seller_audit_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.seller_audit
+    ADD CONSTRAINT seller_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: seller seller_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.seller
+    ADD CONSTRAINT seller_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: staff_account staff_account_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
 --
 
@@ -717,6 +846,14 @@ CREATE INDEX registration_auction_id_idx ON auction_app.registration USING btree
 
 ALTER TABLE ONLY auction_app.account_identity
     ADD CONSTRAINT account_identity_account_id_fkey FOREIGN KEY (account_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: auction auction_seller_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.auction
+    ADD CONSTRAINT auction_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auction_app.seller(id);
 
 
 --
@@ -768,6 +905,22 @@ ALTER TABLE ONLY auction_app.publication_audit
 
 
 --
+-- Name: publication_audit publication_audit_previous_seller_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.publication_audit
+    ADD CONSTRAINT publication_audit_previous_seller_id_fkey FOREIGN KEY (previous_seller_id) REFERENCES auction_app.seller(id);
+
+
+--
+-- Name: publication_audit publication_audit_seller_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.publication_audit
+    ADD CONSTRAINT publication_audit_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auction_app.seller(id);
+
+
+--
 -- Name: registration registration_auction_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
 --
 
@@ -781,6 +934,22 @@ ALTER TABLE ONLY auction_app.registration
 
 ALTER TABLE ONLY auction_app.registration
     ADD CONSTRAINT registration_bidder_account_id_fkey FOREIGN KEY (bidder_account_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: seller_audit seller_audit_actor_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.seller_audit
+    ADD CONSTRAINT seller_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: seller_audit seller_audit_seller_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.seller_audit
+    ADD CONSTRAINT seller_audit_seller_id_fkey FOREIGN KEY (seller_id) REFERENCES auction_app.seller(id);
 
 
 --
@@ -976,6 +1145,44 @@ CREATE POLICY registration_for_owner ON auction_app.registration FOR SELECT TO b
 
 
 --
+-- Name: seller; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.seller ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: seller_audit; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.seller_audit ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: seller_audit seller_audit_owner_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY seller_audit_owner_insert ON auction_app.seller_audit FOR INSERT TO auction_owner WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account
+  WHERE (staff_account.account_id = seller_audit.actor_id))));
+
+
+--
+-- Name: seller seller_owner; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY seller_owner ON auction_app.seller TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account)));
+
+
+--
+-- Name: seller seller_staff_read; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY seller_staff_read ON auction_app.seller FOR SELECT TO staff_runtime USING ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account)));
+
+
+--
 -- Name: auctioneer_settings_audit settings_audit_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1050,6 +1257,14 @@ GRANT ALL ON FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, l
 
 
 --
+-- Name: FUNCTION create_seller(data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.create_seller(data jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.create_seller(data jsonb) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION delete_draft(draft uuid, expected_version integer); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1063,6 +1278,14 @@ GRANT ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version inte
 
 REVOKE ALL ON FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION edit_seller(seller_key uuid, data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) TO staff_runtime;
 
 
 --
@@ -1094,6 +1317,13 @@ GRANT ALL ON FUNCTION auction_app.publish_draft(draft uuid, expected_version int
 
 REVOKE ALL ON FUNCTION auction_app.read_auctioneer_settings() FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.read_auctioneer_settings() TO staff_runtime;
+
+
+--
+-- Name: FUNCTION save_auction_details(draft uuid, expected_version integer, data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.save_auction_details(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
 
 
 --
@@ -1326,6 +1556,13 @@ GRANT SELECT(missing_requirements) ON TABLE auction_app.registration TO bidder_r
 --
 
 GRANT SELECT(next_action) ON TABLE auction_app.registration TO bidder_read;
+
+
+--
+-- Name: TABLE seller; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT ON TABLE auction_app.seller TO staff_runtime;
 
 
 --

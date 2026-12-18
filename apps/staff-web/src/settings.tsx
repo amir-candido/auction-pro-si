@@ -59,11 +59,13 @@ type SettingsData = {
 export function Settings({
   request,
   onBack,
+  onSellers,
   businessName,
   onBusinessName,
 }: {
   request: StaffRequest;
   onBack: () => void;
+  onSellers: () => void;
   businessName: string;
   onBusinessName: (name: string) => void;
 }) {
@@ -143,6 +145,7 @@ export function Settings({
       businessName={businessName}
       onNavigate={(view) => {
         if (view === 'auctions') onBack();
+        if (view === 'sellers') onSellers();
       }}
     >
       <ContentLayout header={<Header variant="h1">Settings</Header>}>
@@ -770,6 +773,7 @@ export function Settings({
         <StaffFooter
           onNavigate={(view) => {
             if (view === 'auctions') onBack();
+            if (view === 'sellers') onSellers();
           }}
         />
       </ContentLayout>

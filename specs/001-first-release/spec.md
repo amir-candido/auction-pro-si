@@ -1,6 +1,6 @@
 # First-release product specification
 
-**Version:** 0.7, 2026-12-06
+**Version:** 0.8, 2026-12-18
 
 **Status:** Product owner accepted version 0.1 on 2026-11-28 and the delivery and environment decisions in version 0.2 on 2026-11-29. The owner accepted the additional critique interview decisions in version 0.3, the frontend tracer hosting decision in version 0.4 and AWS CDK as the infrastructure-as-code tool in version 0.5 on 2026-11-30. On 2026-12-02 the owner removed the cost-review requirement in version 0.6. On 2026-12-06 the owner confirmed the registration identity rule in version 0.7. On 2026-12-07 the owner selected staff and bidder accounts with all staff privileges available to active staff. Implementation, deployment and release acceptance require separate evidence. The proposed product testing seams and issue breakdown remain subject to review.
 
@@ -19,6 +19,14 @@ until the affected product and financial contracts are revised. The agreed direc
 interactions are recorded in the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md). The owner subsequently reaffirmed one seller per auction: lots derive their seller from their auction, and the same seller may have multiple auctions with different seller-specific settings. The detailed seller and settlement contracts remain to be reconciled.
 
 ## Actors and journeys
+
+Seller management decisions accepted on 2026-12-18: active staff maintain reusable sellers with
+a required name and optional contact person, email, phone, mailing address and internal notes.
+Staff can list, create and edit sellers; deletion is deferred. Draft auctions may omit or change
+their seller, and new publication requires one. Existing published auctions without a seller remain
+editable; assigning or changing a seller after publication awaits a reviewed follow-up. Seller
+selection is searchable; staff create sellers on the Sellers page. Seller commission
+is auction-specific; its detailed workflow remains separate.
 
 1. **STORY-001.** As a staff member, I want to manage staff accounts, so that authorized people can act for the business.
 2. **STORY-002.** As a staff member, I want to create a draft auction, set terms, buyer charges, deposit requirements, schedule and lots, so that bidders can understand the auction before participating.

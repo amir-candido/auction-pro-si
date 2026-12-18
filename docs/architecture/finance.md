@@ -56,6 +56,12 @@ the review ran no financial implementation tests.
 
 #### Seller settlement
 
+Each auction has one seller, inherited by its lots; a seller can have multiple auctions with
+different seller-specific terms. Earlier per-lot or multi-seller assignment language is superseded.
+The treatment of existing published auctions without sellers and post-publication seller assignment
+is recorded in the [seller proposal](../../issues/story-003-assign-sellers-and-order-lots/02-seller-management-proposal.md).
+The financial transaction and snapshot contracts still require detailed reconciliation and verification.
+
 The owner accepted the issue #17 design direction with open decisions and verification blockers;
 it is not implemented or verified. Document-correction workflows in its historical proposal are
 outside current first-release scope. Staff manually select a seller's eligible sold lots whose

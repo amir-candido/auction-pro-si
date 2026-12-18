@@ -241,8 +241,9 @@ financial, security, deployment and live-update designs and release evidence rem
   participation, recorded outcomes, invoicing, payment handling and seller settlement. It includes
   staff exception handling and provider operations and recovery. Detailed acceptance scenarios and
   evidence remain to be specified.
-- An auction can contain lots from multiple sellers; the auction business settles with each seller.
-  The detailed settlement workflow remains to be specified.
+- Superseded by the owner's later direction: each auction has one seller, and its lots derive that
+  seller from the auction. A seller may have multiple auctions with different seller-specific terms.
+  The detailed settlement workflow remains to be reconciled with that direction.
 - For first release, the auction business collects payments outside AuctionPro; staff record and
   reconcile them in the application. The detailed workflow remains to be specified. Automatic
   payment capture remains out of scope.
@@ -389,7 +390,8 @@ scheduling, implementation and verification remain open except as decided below.
 - Record the agreed commission rate before finalizing a seller's first auction settlement. Show
   the rate and calculation on draft settlements and seller statements. Later settlements use the
   then-agreed rate; finalized settlements retain the rate actually used.
-- Maintain reusable seller records with contact details and assign each lot to one seller. Keep
+- Maintain reusable seller records with contact details and associate the seller with the auction;
+  lots derive their seller from it. Keep
   seller contact and settlement information available to active staff; sellers do not get
   portal accounts in the first release.
 
