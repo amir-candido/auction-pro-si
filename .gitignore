@@ -8,6 +8,7 @@ coverage/
 .parcel-cache/
 .vite/
 cdk.out/
+/stuff
 
 .env
 .env.*

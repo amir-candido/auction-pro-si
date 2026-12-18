@@ -1,8 +1,9 @@
+import { Notification as Alert } from './notification.tsx';
 import { useId, useState } from 'react';
 import { parse } from 'csv-parse/browser/esm/sync';
 import ReactDOM from 'react-dom/client';
 import {
-  Alert, AppLayout, Box, BreadcrumbGroup, Button, ColumnLayout, Container, ContentLayout,
+  AppLayout, Box, BreadcrumbGroup, Button, ColumnLayout, Container, ContentLayout,
   FormField, Header, Input, Link, Modal, Select, SideNavigation, SpaceBetween, StatusIndicator, Table, Tabs, Textarea, TextFilter, Toggle, TopNavigation,
 } from '@cloudscape-design/components';
 import '@cloudscape-design/global-styles/index.css';
