@@ -27,6 +27,7 @@ import { StaffFooter, StaffLayout } from '../staff-layout.tsx';
 import { useNavigationGuard } from '../use-navigation-guard.ts';
 import { AuctionList } from './auction-list.tsx';
 import { AuctionDatePicker } from './auction-date-picker.tsx';
+import { Lots } from '../lots/lots.tsx';
 
 export function Auctions({
   request,
@@ -42,6 +43,9 @@ export function Auctions({
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft>();
+  const [managingLots, setManagingLots] = useState(false);
+  const [lotDirty, setLotDirty] = useState(false);
+  const [lotBusy, setLotBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [invalidTimes, setInvalidTimes] = useState({ startsAt: false, closesAt: false });
   const [listStatus, setListStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
@@ -65,9 +69,9 @@ export function Auctions({
     setError((error as Error).message);
   }
   function canDiscard() {
-    return !dirty || window.confirm('Discard your unsaved changes?');
+    return (!dirty && !lotDirty) || window.confirm('Discard your unsaved changes?');
   }
-  useNavigationGuard(dirty, busy);
+  useNavigationGuard(dirty || lotDirty, busy || lotBusy);
   function refreshResult(refresh: { status: 'loaded'; value: Draft[] } | { status: 'failed' }) {
     if (refresh.status === 'loaded') {
       setDrafts(refresh.value);
@@ -97,14 +101,14 @@ export function Auctions({
     void load();
   }, []);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !lotDirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, lotDirty]);
   function create() {
     if (busy || !canDiscard()) return;
     setError('');
@@ -128,9 +132,16 @@ export function Auctions({
       buyerPremiumPercent: null,
       depositRequired: null,
       depositAmountCents: null,
+      defaultOpeningBidCents: null,
+      defaultBidIncrementCents: null,
     });
   }
   async function save() {
+    if (draft && (!draft.id || draft.defaultOpeningBidCents || draft.defaultBidIncrementCents) && (!/^(0|[1-9][0-9]*)$/.test(draft.defaultOpeningBidCents ?? '') ||
+        !/^[1-9][0-9]*$/.test(draft.defaultBidIncrementCents ?? ''))) {
+      setError('Enter a nonnegative default opening bid and a positive default bid increment in cents.');
+      return;
+    }
     if (!draft || conflict !== 'none' || invalidTimes.startsAt || invalidTimes.closesAt || !begin())
       return;
     try {
@@ -147,6 +158,8 @@ export function Auctions({
         buyerPremiumPercent,
         depositRequired,
         depositAmountCents,
+        defaultOpeningBidCents,
+        defaultBidIncrementCents,
       } = draft;
       const body: SaveAuctionRequest = {
         version,
@@ -161,6 +174,8 @@ export function Auctions({
         buyerPremiumPercent,
         depositRequired,
         depositAmountCents,
+        defaultOpeningBidCents,
+        defaultBidIncrementCents,
       };
       const outcome = await writeThenRefresh(
         () =>
@@ -234,8 +249,9 @@ export function Auctions({
     }
   }
   function navigate(view: 'auctions' | 'settings') {
-    if (view === 'settings') onSettings();
-    else if (draft && !busy && canDiscard()) {
+    if (view === 'settings') { if (!lotBusy && (!managingLots || canDiscard())) onSettings(); }
+    else if (draft && !busy && !lotBusy && canDiscard()) {
+      setManagingLots(false);
       setDraft(undefined);
       setDirty(false);
     }
@@ -294,7 +310,8 @@ export function Auctions({
                   }}
                 />
               ))}
-            {draft && (
+            {draft && managingLots && <Lots auctionId={draft.id} currency={draft.currency} defaultOpeningBidCents={draft.defaultOpeningBidCents} defaultBidIncrementCents={draft.defaultBidIncrementCents} request={request} onBack={() => setManagingLots(false)} onDirtyChange={setLotDirty} onBusyChange={setLotBusy} />}
+            {draft && !managingLots && (
               <SpaceBetween size="m">
                 <Container
                   header={
@@ -361,6 +378,12 @@ export function Auctions({
                         }}
                       />
                     ))}
+                    <FormField label="Default opening bid (cents)">
+                      <Input disabled={busy} value={draft.defaultOpeningBidCents ?? ''} onChange={({ detail }) => update({ defaultOpeningBidCents: detail.value })} />
+                    </FormField>
+                    <FormField label="Default bid increment (cents)">
+                      <Input disabled={busy} value={draft.defaultBidIncrementCents ?? ''} onChange={({ detail }) => update({ defaultBidIncrementCents: detail.value })} />
+                    </FormField>
                     <FormField label="Collection location">
                       <Input
                         disabled={busy}
@@ -447,6 +470,11 @@ export function Auctions({
                           onClick={() => void publish()}
                         >
                           Publish saved draft
+                        </Button>
+                      )}
+                      {draft.status === 'draft' && draft.id && (
+                        <Button disabled={busy || dirty || conflict !== 'none'} onClick={() => setManagingLots(true)}>
+                          Manage lots
                         </Button>
                       )}
                       {draft.status === 'draft' && draft.id && (

@@ -15,6 +15,8 @@ const fields = [
   'buyerPremiumPercent',
   'depositRequired',
   'depositAmountCents',
+  'defaultOpeningBidCents',
+  'defaultBidIncrementCents',
 ] as const;
 
 function invalid(): never {
@@ -65,6 +67,13 @@ export function parseSave(value: unknown): SaveAuctionRequest {
       BigInt(body.depositAmountCents) > 9223372036854775807n)
   )
     return invalid();
+  for (const [value, positive] of [[body.defaultOpeningBidCents, false], [body.defaultBidIncrementCents, true]] as const) {
+    if (value !== null && value !== '' && (typeof value !== 'string' ||
+      !/^(0|[1-9][0-9]*)$/.test(value) || value.length > 19 ||
+      BigInt(value) > 9223372036854775807n || (positive && BigInt(value) === 0n))) return invalid();
+  }
+  if ((body.defaultOpeningBidCents === null || body.defaultOpeningBidCents === '') !==
+      (body.defaultBidIncrementCents === null || body.defaultBidIncrementCents === '')) return invalid();
   const nullable = (field: Exclude<(typeof fields)[number], 'depositRequired'>) =>
     body[field] === '' ? null : (body[field] as string | null);
   return {
@@ -80,6 +89,8 @@ export function parseSave(value: unknown): SaveAuctionRequest {
     buyerPremiumPercent: nullable('buyerPremiumPercent'),
     depositRequired: body.depositRequired as boolean | null,
     depositAmountCents: nullable('depositAmountCents'),
+    defaultOpeningBidCents: nullable('defaultOpeningBidCents'),
+    defaultBidIncrementCents: nullable('defaultBidIncrementCents'),
   };
 }
 

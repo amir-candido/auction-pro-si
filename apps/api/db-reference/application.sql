@@ -51,6 +51,33 @@ END $$;
 ALTER FUNCTION auction_app.create_draft() OWNER TO auction_owner;
 
 --
+-- Name: create_draft_lot(uuid, text, text, bigint, bigint); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) RETURNS TABLE(id uuid, number integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); lot_id uuid; lot_number integer;
+  default_opening bigint; default_increment bigint;
+BEGIN
+  SELECT a.default_opening_bid_cents, a.default_bid_increment_cents INTO default_opening, default_increment
+    FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  IF default_opening IS NULL OR default_increment IS NULL THEN
+    RAISE EXCEPTION 'auction bid defaults required' USING ERRCODE = '22023';
+  END IF;
+  SELECT COALESCE(MAX(l.number), 0) + 1 INTO lot_number FROM auction_app.lot l WHERE l.auction_id = draft;
+  INSERT INTO auction_app.lot (auction_id, number, title, description, opening_bid_cents, increment_cents)
+    VALUES (draft, lot_number, lot_title, lot_description, opening_bid, increment) RETURNING lot.id INTO lot_id;
+  INSERT INTO auction_app.lot_audit (lot_id, actor_id, action) VALUES (lot_id, actor, 'created');
+  RETURN QUERY SELECT lot_id, lot_number;
+END $$;
+
+
+ALTER FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) OWNER TO auction_owner;
+
+--
 -- Name: delete_draft(uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -74,6 +101,47 @@ END $$;
 
 
 ALTER FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) OWNER TO auction_owner;
+
+--
+-- Name: edit_draft_lot(uuid, uuid, integer, text, text, bigint, bigint); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor();
+BEGIN
+  PERFORM 1 FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot SET title = lot_title, description = lot_description,
+    opening_bid_cents = opening_bid, increment_cents = increment, version = version + 1
+    WHERE id = target_lot AND auction_id = draft AND version = expected_version;
+  IF NOT FOUND THEN RAISE EXCEPTION 'lot unavailable' USING ERRCODE = '40001'; END IF;
+  INSERT INTO auction_app.lot_audit (lot_id, actor_id, action) VALUES (target_lot, actor, 'edited');
+END $$;
+
+
+ALTER FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) OWNER TO auction_owner;
+
+--
+-- Name: list_draft_lots(uuid); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.list_draft_lots(draft uuid) RETURNS TABLE(id uuid, number integer, version integer, title text, description text, opening_bid_cents bigint, increment_cents bigint)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+BEGIN
+  PERFORM auction_app.lock_staff_actor();
+  PERFORM 1 FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  RETURN QUERY SELECT l.id, l.number, l.version, l.title, l.description, l.opening_bid_cents, l.increment_cents
+    FROM auction_app.lot l WHERE l.auction_id = draft ORDER BY l.number;
+END $$;
+
+
+ALTER FUNCTION auction_app.list_draft_lots(draft uuid) OWNER TO auction_owner;
 
 --
 -- Name: lock_staff_actor(); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -224,6 +292,10 @@ BEGIN
   IF NOT FOUND OR previous.version <> expected_version THEN
     RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
   END IF;
+  IF previous.default_opening_bid_cents IS NOT NULL AND
+    (NULLIF(data->>'defaultOpeningBidCents', '') IS NULL OR NULLIF(data->>'defaultBidIncrementCents', '') IS NULL) THEN
+    RAISE EXCEPTION 'auction bid defaults required' USING ERRCODE = '22023';
+  END IF;
   UPDATE auction_app.auction SET description = NULLIF(data->>'description', ''),
     closes_at = NULLIF(data->>'closesAt', '')::timestamptz,
     collection_location = NULLIF(data->>'collectionLocation', ''),
@@ -233,12 +305,12 @@ BEGIN
     buyer_premium_percent = NULLIF(data->>'buyerPremiumPercent', '')::numeric,
     deposit_required = NULLIF(data->>'depositRequired', '')::boolean,
     deposit_amount_cents = NULLIF(data->>'depositAmountCents', '')::bigint,
+    default_opening_bid_cents = NULLIF(data->>'defaultOpeningBidCents', '')::bigint,
+    default_bid_increment_cents = NULLIF(data->>'defaultBidIncrementCents', '')::bigint,
     terms_version = CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM NULLIF(data->>'terms', '')
       THEN previous.terms_version + 1 ELSE previous.terms_version END,
     version = version + 1 WHERE id = draft RETURNING * INTO updated;
-  IF updated.status = 'published' THEN
-    PERFORM auction_app.validate_publication_details(updated);
-  END IF;
+  IF updated.status = 'published' THEN PERFORM auction_app.validate_publication_details(updated); END IF;
   INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_terms, previous_terms_version)
     VALUES (draft, actor, 'edited',
       CASE WHEN previous.status = 'published' AND previous.terms IS DISTINCT FROM updated.terms THEN previous.terms END,
@@ -275,8 +347,13 @@ CREATE TABLE auction_app.auction (
     closes_at timestamp with time zone,
     collection_location text,
     collection_instructions text,
+    default_opening_bid_cents bigint,
+    default_bid_increment_cents bigint,
+    CONSTRAINT auction_bid_defaults_pair CHECK (((default_opening_bid_cents IS NULL) = (default_bid_increment_cents IS NULL))),
     CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
     CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT auction_default_bid_increment_cents_check CHECK ((default_bid_increment_cents > 0)),
+    CONSTRAINT auction_default_opening_bid_cents_check CHECK ((default_opening_bid_cents >= 0)),
     CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
 );
 
@@ -426,6 +503,48 @@ ALTER TABLE ONLY auction_app.auctioneer_settings_audit FORCE ROW LEVEL SECURITY;
 ALTER TABLE auction_app.auctioneer_settings_audit OWNER TO auction_owner;
 
 --
+-- Name: lot; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.lot (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    auction_id uuid NOT NULL,
+    number integer NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    title text NOT NULL,
+    description text,
+    opening_bid_cents bigint NOT NULL,
+    increment_cents bigint NOT NULL,
+    CONSTRAINT lot_increment_cents_check CHECK ((increment_cents > 0)),
+    CONSTRAINT lot_number_check CHECK ((number > 0)),
+    CONSTRAINT lot_opening_bid_cents_check CHECK ((opening_bid_cents >= 0)),
+    CONSTRAINT lot_title_check CHECK ((title ~ '[^[:space:]]'::text)),
+    CONSTRAINT lot_version_check CHECK ((version > 0))
+);
+
+ALTER TABLE ONLY auction_app.lot FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.lot OWNER TO auction_owner;
+
+--
+-- Name: lot_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.lot_audit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    lot_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    action text NOT NULL,
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+);
+
+ALTER TABLE ONLY auction_app.lot_audit FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.lot_audit OWNER TO auction_owner;
+
+--
 -- Name: publication_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
 --
 
@@ -523,6 +642,30 @@ ALTER TABLE ONLY auction_app.auctioneer_settings
 
 
 --
+-- Name: lot lot_auction_id_number_key; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot
+    ADD CONSTRAINT lot_auction_id_number_key UNIQUE (auction_id, number);
+
+
+--
+-- Name: lot_audit lot_audit_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_audit
+    ADD CONSTRAINT lot_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: lot lot_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot
+    ADD CONSTRAINT lot_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: publication_audit publication_audit_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
 --
 
@@ -582,6 +725,30 @@ ALTER TABLE ONLY auction_app.account_identity
 
 ALTER TABLE ONLY auction_app.auctioneer_settings_audit
     ADD CONSTRAINT auctioneer_settings_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: lot lot_auction_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot
+    ADD CONSTRAINT lot_auction_id_fkey FOREIGN KEY (auction_id) REFERENCES auction_app.auction(id);
+
+
+--
+-- Name: lot_audit lot_audit_actor_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_audit
+    ADD CONSTRAINT lot_audit_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES auction_app.account(id);
+
+
+--
+-- Name: lot_audit lot_audit_lot_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_audit
+    ADD CONSTRAINT lot_audit_lot_id_fkey FOREIGN KEY (lot_id) REFERENCES auction_app.lot(id);
 
 
 --
@@ -722,6 +889,36 @@ CREATE POLICY identity_for_context ON auction_app.account_identity FOR SELECT TO
 
 
 --
+-- Name: lot; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.lot ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: lot_audit; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.lot_audit ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: lot_audit lot_audit_owner_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY lot_audit_owner_insert ON auction_app.lot_audit FOR INSERT TO auction_owner WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account s
+  WHERE (s.account_id = lot_audit.actor_id))));
+
+
+--
+-- Name: lot lot_owner_access; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY lot_owner_access ON auction_app.lot TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account)));
+
+
+--
 -- Name: account owner_account; Type: POLICY; Schema: auction_app; Owner: auction_owner
 --
 
@@ -845,11 +1042,35 @@ GRANT ALL ON FUNCTION auction_app.create_draft() TO staff_runtime;
 
 
 --
+-- Name: FUNCTION create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION delete_draft(draft uuid, expected_version integer); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
 REVOKE ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION list_draft_lots(draft uuid); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.list_draft_lots(draft uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.list_draft_lots(draft uuid) TO staff_runtime;
 
 
 --

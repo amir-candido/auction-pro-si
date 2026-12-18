@@ -283,6 +283,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
       buyerPremiumPercent: null,
       depositRequired: null,
       depositAmountCents: null,
+      defaultOpeningBidCents: '1000',
+      defaultBidIncrementCents: '100',
     };
     const firstSave = await fetch(`${base}/staff/auctions`, {
       method: 'POST',
@@ -290,6 +292,14 @@ test('staff and visitors use the publication HTTP journey', async () => {
       body: JSON.stringify(newDetails),
     });
     assert.equal(firstSave.status, 201);
+    for (const defaults of [
+      { defaultOpeningBidCents: null, defaultBidIncrementCents: null },
+      { defaultOpeningBidCents: '-1', defaultBidIncrementCents: '100' },
+      { defaultOpeningBidCents: '1000', defaultBidIncrementCents: '0' },
+      { defaultOpeningBidCents: '9223372036854775808', defaultBidIncrementCents: '1' },
+    ]) {
+      assert.equal((await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body: JSON.stringify({ ...newDetails, ...defaults }) })).status, 400);
+    }
     const saved = (await firstSave.json()) as { id: string; version: number };
     const listed = (await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<{
       id: string;
@@ -443,6 +453,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
         buyerPremiumPercent: null,
         depositRequired: null,
         depositAmountCents: null,
+        defaultOpeningBidCents: null,
+        defaultBidIncrementCents: null,
       },
     );
 
@@ -489,6 +501,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
       buyerPremiumPercent: null,
       depositRequired: null,
       depositAmountCents: null,
+      defaultOpeningBidCents: '1000',
+      defaultBidIncrementCents: '100',
     };
     for (const body of [
       { ...emptyDetails, extra: 'ignored?' },
@@ -543,6 +557,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
         buyerPremiumPercent: '10',
         depositRequired: false,
         depositAmountCents: null,
+        defaultOpeningBidCents: '1000',
+        defaultBidIncrementCents: '100',
       }),
     });
     assert.equal(save.status, 200);
@@ -600,6 +616,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
         buyerPremiumPercent: '15',
         depositRequired: true,
         depositAmountCents: '5000',
+        defaultOpeningBidCents: '1000',
+        defaultBidIncrementCents: '100',
       }),
     });
     assert.equal(edited.status, 200);
@@ -666,6 +684,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
         buyerPremiumPercent: null,
         depositRequired: null,
         depositAmountCents: null,
+        defaultOpeningBidCents: '1000',
+        defaultBidIncrementCents: '100',
       }),
     });
     assert.equal(stale.status, 409);

@@ -6,8 +6,9 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 #### AuctionPro first-release database design
 
-**Reconciliation in progress:** The owner subsequently selected an auction-level seller and one
-auction-wide closing time, and permitted adding and removing lots at any time. References below to
+**Reconciliation in progress:** The owner selected one seller and one closing time per auction,
+permitted adding and removing lots at any time, and reaffirmed that lots derive their seller from
+the auction. A seller may have multiple auctions with different seller-specific settings. References below to
 lot-level seller assignment, staggered or individual deadlines, and restrictions on lot additions
 are historical where they conflict. The revised transaction and financial contracts are not yet
 approved; see the [lot direction](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
@@ -594,6 +595,12 @@ acceptance remain pending.
 PostgreSQL is the durable source of auction truth. The database is being rebuilt. A local
 protected-registration-read slice now has a role manifest, migration, RLS policies and synthetic
 verification; the wider schema and deployed configuration remain unimplemented or unverified.
+
+The draft-lot slice uses narrow active-staff database functions, forced RLS, an auction-row lock
+for lot writes, sequential per-auction numbers, versioned edits and transactional actor-attributed
+audit. Its [interface](../../apps/api/src/lots/README.md) and
+[local evidence](../evidence/draft-auction-lots/local-verification.md) describe the verified scope;
+they do not establish the pending bid and close lock protocol or release audit tamper resistance.
 
 Apply the [identity and protected-read contract](identity-and-proof.md#identity-boundary-and-protected-registration-read)
 to database access. Validate trusted hosts without using a host to select a business.

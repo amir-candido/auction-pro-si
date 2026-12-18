@@ -9,9 +9,17 @@ they are used to implement a feature.
 
 AuctionPro is software for an auction business to prepare and run timed online auctions. Each
 client business has its own provider-operated installation and database; AuctionPro is not a
-shared marketplace. An auction can include lots from multiple sellers. Each lot has a deadline,
-and eligible bidders compete to buy it. Some deadlines may be shared, staggered or extended by
-accepted bids under the auction's soft-close rules.
+shared marketplace. Each auction has one seller, and its lots inherit that seller. One seller may
+have multiple auctions with different seller-specific settings. Eligible bidders compete to buy
+lots using one auction-level closing time shared by all open lots. A qualifying soft-close bid
+extends that closing time for all open lots.
+
+Staff may add lots after publication, including after the deadline. Lots added after the deadline
+are unavailable for bidding until staff set a future auction deadline; lots already closed remain
+closed. Staff may remove lots from the active catalogue while retaining their history. Removing an
+open lot with bids follows withdrawal, releases the leader and notifies affected bidders. The
+detailed seller, deadline, withdrawal and settlement contracts still need reconciliation; see the
+[lot direction](../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
 
 Staff prepare and publish auctions, review bidder registrations and deposit proof, manage auction
 operations, and handle outcomes and financial records. Bidders browse published auctions, register,
@@ -33,6 +41,11 @@ notifications, with email outside the business transaction. The API and database
 protected registration read and auction publication have local implementations and synthetic
 verification, while broader auction behavior and deployed readiness remain subject to the reviews
 and evidence identified below.
+
+The saved-draft lot-management slice has a staff lots module, authenticated HTTP operations and
+transactional PostgreSQL functions. Its [local evidence](evidence/draft-auction-lots/local-verification.md)
+covers the synthetic draft journey and the limits of verification. Published lot access, real-browser
+and deployed verification remain separate.
 
 ## How to use this document
 
@@ -69,7 +82,7 @@ before changing the affected behavior.
 | [Identity and proof](architecture/identity-and-proof.md) | Identity, protected registration access and private proof. |
 | [Database](architecture/database.md) | Approved database design, authorization contract, and transaction and privilege review; remaining reviews are identified in place. |
 | [Bidding and closing](architecture/bidding-and-closing.md) | Auction rules, bid and close contracts, replay and closing worker; detailed transaction protocol remains under review. |
-| [Scheduling](architecture/scheduling.md) | Staggered schedules and soft close; reconcile with the bid and close contracts. |
+| [Scheduling](architecture/scheduling.md) | Historical staggered and individual schedules and soft-close details; reconcile with the agreed auction-level closing direction and bid and close contracts before implementation. |
 | [Live updates](architecture/live-updates.md) | SSE and freshness direction; protocol and verification remain open. |
 | [Finance](architecture/finance.md) | Invoice, payment record and settlement directions; detailed workflows and verification remain open. |
 | [Notifications](architecture/notifications.md) | Email and notification delivery direction and follow-ups. |
@@ -120,8 +133,9 @@ Feature artifacts and evidence distinguish implementation and verification from 
 - **Idempotent bid responses:** The product owner approved separately presenting the original bid
   decision and a current authoritative snapshot, treating uncertain outcomes as unknown and safely
   retrying the same request. Permanent retention of committed request identities and results is agreed. The [recorded decisions](architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30) specify initial response fields and concurrent retry behavior; their detailed protocol and implementation require review.
-- **Auction status and soft close implementation:** The product decisions below are agreed; review
-  concurrent state changes, extension configuration and implementation against them. Review illustrative designs against the reviewed rules.
+- **Auction status and soft close implementation:** The shared auction-level closing direction is
+  agreed; reconcile historical individual and staggered deadline designs, concurrent state changes,
+  extension configuration and implementation with it before use.
 - **Registration state:** The former bid skeleton used registration state read before locking to
   evaluate limits. It was removed; the current limit and count must be read under the reviewed
   locking protocol.

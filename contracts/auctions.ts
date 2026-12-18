@@ -11,6 +11,8 @@ export type AuctionDetails = {
   buyerPremiumPercent: string | null;
   depositRequired: boolean | null;
   depositAmountCents: string | null;
+  defaultOpeningBidCents: string | null;
+  defaultBidIncrementCents: string | null;
 };
 
 export type StaffAuction = AuctionDetails & {

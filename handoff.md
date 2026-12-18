@@ -1,5 +1,30 @@
 # Current handoff
 
+The owner approved required auction opening-bid and fixed-increment defaults for new lots,
+individual lot overrides, unchanged existing lots when defaults change, and requiring defaults
+on existing auctions before creating more lots. The [slice](issues/story-002-prepare-and-publish-an-auction/05-auction-bid-defaults.md)
+is implemented with synthetic local verification; see [evidence](docs/evidence/auction-bid-defaults/local-verification.md).
+Real-browser verification is next. The original synthetic browser database still has an earlier
+migration 014 checksum mismatch; preserve it during separate migration recovery.
+
+The owner reported that new-lot bid amounts were disabled. The form now permits overriding
+prefilled defaults before saving, and migration 018 stores the submitted amounts. Connected
+staff and database regression checks pass; the synthetic browser harness was restarted. See
+the [verification record](docs/evidence/auction-bid-defaults/local-verification.md).
+
+The owner reaffirmed one seller per auction on 2026-12-15. Lots derive their seller from the
+auction; one seller may have multiple auctions with different seller-specific settings. Reconcile
+the seller and settlement contracts and define those settings in the relevant follow-up.
+
+The owner authorized draft auction lot management on 2026-12-15, including required title,
+opening bid and increment, optional description, sequential numbers and later seller, ordering and
+photo work. The [first slice](issues/story-002-prepare-and-publish-an-auction/04-draft-lots.md)
+records acceptance and agreed test seams. The staff, HTTP and database implementation has
+synthetic local evidence for creation, listing, editing, authorization, audit rollback,
+concurrent allocation and stale edits, and fresh and upgrade migrations. Real-browser and
+deployed verification remain open; see the [evidence](docs/evidence/draft-auction-lots/local-verification.md).
+Published lot visibility and seller/settlement reconciliation remain separate.
+
 The legacy empty-body staff auction creation request and unused staff client method are removed.
 Creation requires the full details object and still creates and saves in one transaction. Local
 synthetic API and staff checks pass. The owner confirmed all code is in this repository and
@@ -166,8 +191,8 @@ The auction form now includes optional description, closing time, collection loc
 collection instructions, exposed on the published auction view. These fields are locally verified
 through synthetic database and HTTP tests, frontend checks and builds; browser and deployed checks
 remain outstanding. The closing time is not yet connected to bidding or lot closing.
-The owner requested adding lots to auctions including published auctions, and subsequently rejected
-seller association with auctions and a seller field on the auction screen. Reconcile the implications
+The owner requested adding lots to auctions including published auctions. The later decision above
+reaffirmed one seller per auction after an intervening rejection of that association. Reconcile the implications
 for existing seller and settlement requirements. The owner wants staff to add and delete lots
 at any time, and selected title, description, opening bid and bid increment as the initial fields,
 with Cloudscape staff screens. Reconcile deletion with bid, withdrawal and sale history and determine

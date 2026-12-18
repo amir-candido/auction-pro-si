@@ -7,8 +7,12 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 #### Staff application architecture
 
 The local staff settings screen persists auctioneer identity, contact, pickup and time-zone fields
-through active-staff authenticated operations with transactional PostgreSQL audit. Staff can save a regional default currency with two decimal places; changing it clears monetary defaults. New auctions capture that currency, and existing auctions retain theirs. Public consumption of business settings and applying other defaults to new auctions are separate;
-logo upload scope remains to be resolved.
+through active-staff authenticated operations with transactional PostgreSQL audit. Staff can save a regional default currency with two decimal places; changing it clears monetary defaults. New auctions capture that currency, and existing auctions retain theirs. Public consumption of business settings and applying other defaults to new auctions are separate; logo upload scope remains to be resolved.
+
+Auction staff set an opening-bid and fixed-increment default for new auctions. The new draft lot
+form starts with those values and staff may edit them before or after creating the lot.
+Existing auctions with no defaults remain accessible but require both defaults before creating
+another lot. The auction row lock serializes default changes with lot creation.
 
 Accepted by the owner on 2026-12-07. The staff application owns its sign-in lifecycle in a
 session module: PKCE, callback validation, in-memory access token, authenticated requests,

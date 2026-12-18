@@ -17,6 +17,11 @@ const migrations = [
   '011_bidder_website_settings.sql',
   '012_delete_draft.sql',
   '013_shared_publication_validation.sql',
+  '014_draft_lots.sql',
+  '015_list_draft_lots.sql',
+  '016_edit_draft_lot.sql',
+  '017_auction_bid_defaults.sql',
+  '018_lot_creation_bid_overrides.sql',
 ];
 
 export async function migrate(client: Client) {

@@ -70,6 +70,8 @@ test('a saved browser auction survives a harness restart', async () => {
         buyerPremiumPercent: null,
         depositRequired: null,
         depositAmountCents: null,
+        defaultOpeningBidCents: '1000',
+        defaultBidIncrementCents: '100',
       }),
     });
     assert.equal(response.status, 201);

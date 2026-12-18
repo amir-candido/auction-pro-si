@@ -12,17 +12,17 @@ An auction business needs to run a complete timed online auction and explain its
 
 Each client has a separate provider-operated installation and database. Staff and bidders use separate identities; current account status and bidder ownership determine access. PostgreSQL is the durable source of auction truth.
 
-**Reconciliation in progress:** The owner selected an auction-level seller and a shared auction
+**Reconciliation in progress:** The owner selected a shared auction
 closing time, and permitted staff to add and remove lots at any time. Conflicting references below
 to per-lot sellers, staggered or individual deadlines and restrictions on additions are historical
 until the affected product and financial contracts are revised. The agreed direction and outstanding
-interactions are recorded in the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+interactions are recorded in the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md). The owner subsequently reaffirmed one seller per auction: lots derive their seller from their auction, and the same seller may have multiple auctions with different seller-specific settings. The detailed seller and settlement contracts remain to be reconciled.
 
 ## Actors and journeys
 
 1. **STORY-001.** As a staff member, I want to manage staff accounts, so that authorized people can act for the business.
 2. **STORY-002.** As a staff member, I want to create a draft auction, set terms, buyer charges, deposit requirements, schedule and lots, so that bidders can understand the auction before participating.
-3. **STORY-003.** As a staff member, I want to assign each lot to a reusable seller record and order lots, so that a multi-seller auction can be prepared and settled.
+3. **STORY-003.** As a staff member, I want to associate an auction with one reusable seller record and order lots, so that the seller's auction can be prepared and settled.
 4. **STORY-004.** As a staff member, I want to generate staggered deadlines and adjust individual deadlines or shared-close groups before bidding opens, so that I can review the resulting schedule before publication.
 5. **STORY-005.** As a visitor, I want to browse published auctions, lot descriptions and photos, current bids, deadlines, terms and registration requirements, so that I can decide whether to participate. Drafts remain private.
 6. **STORY-006.** As a bidder, I want to sign in, read and explicitly accept versioned terms, submit registration and any required deposit proof, so that staff can review my eligibility. No proof is requested when no deposit is required.

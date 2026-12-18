@@ -32,16 +32,25 @@ A save requires exactly these keys, with all editable properties present even fo
   "terms": "Synthetic terms",
   "buyerPremiumPercent": "10.25",
   "depositRequired": false,
-  "depositAmountCents": null
+  "depositAmountCents": null,
+  "defaultOpeningBidCents": "1000",
+  "defaultBidIncrementCents": "100"
 }
 ```
 
 For the first save, POST these details with version 0. Creation and saving run in one transaction;
 a rejected save leaves no draft. The staff screen opens a local form until Save draft is selected.
 
+New auctions require `defaultOpeningBidCents` and `defaultBidIncrementCents`: nonnegative and
+positive integer strings respectively, in currency hundredths. Existing auctions may retain null
+defaults, but cannot add lots until both are set. Defaults are set together and cannot be cleared.
+New draft lot forms start with the saved defaults, which staff may override before saving;
+later default changes do not alter existing lots.
+
 The path supplies the auction ID. `version` is a non-negative PostgreSQL integer and is checked
 under the database lock. Missing or unknown properties, wrong JSON types and invalid wire formats
-are rejected. The eleven details accept `null`. Empty strings for string fields normalize to null.
+are rejected. Existing auction details can be `null`, including bid defaults for legacy auctions.
+Empty strings for string fields normalize to null.
 `startsAt` and `closesAt` require an explicit `Z` or numeric offset; database timestamp parsing validates the
 actual value. `timeZone` is a named time zone, validated for publication and published edits.
 When both timestamps are supplied, the close must be later than the start. The additional fields
@@ -52,7 +61,7 @@ publication range rules. Amount is a signed base-10 integer string in PostgreSQL
 the database applies deposit consistency and positive-amount rules when required. Values are
 strings to preserve numeric precision. No implicit monetary conversion occurs; the unit is the auction currency’s hundredth.
 
-Staff responses contain `id`, `status`, `version`, `currency` and the eleven editable properties. Draft creation captures the current settings currency; existing auctions retain their currency. `status` is
+Staff responses contain `id`, `status`, `version`, `currency` and all thirteen editable properties. Draft creation captures the current settings currency; existing auctions retain their currency. `status` is
 `draft` or `published`. Public responses contain `id`, `title`, `startsAt`, `timeZone`, `terms`,
 `termsVersion`, `currency`, `buyerPremiumPercent`, `depositRequired`, `depositAmountCents` and
 `publishedAt`. Public responses also contain `description`, `closesAt`, `collectionLocation` and

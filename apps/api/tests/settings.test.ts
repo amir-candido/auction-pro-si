@@ -101,6 +101,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
       collectionLocation: null, collectionInstructions: null, startsAt: null,
       timeZone: null, terms: null, buyerPremiumPercent: null,
       depositRequired: null, depositAmountCents: null,
+      defaultOpeningBidCents: '1000', defaultBidIncrementCents: '100',
     };
     const originalAuction = (await (
       await fetch(auctionsUrl, { method: 'POST', headers, body: JSON.stringify(draftDetails) })
@@ -175,6 +176,8 @@ test('active staff can save and retrieve auctioneer settings', async () => {
         buyerPremiumPercent: '10',
         depositRequired: true,
         depositAmountCents: '5000',
+        defaultOpeningBidCents: '1000',
+        defaultBidIncrementCents: '100',
       }),
     });
     assert.equal(savedAuction.status, 200);

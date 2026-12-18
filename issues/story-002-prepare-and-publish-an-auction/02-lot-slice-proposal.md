@@ -4,9 +4,10 @@
 implementation or verification is claimed. GitHub issue status remains unconfirmed because the
 tracker was unreachable.
 
-**Update:** The owner subsequently rejected seller association with auctions and a seller field on
-the auction screen. Earlier auction-level seller statements below are superseded. Reconcile the
-implications for existing seller and settlement requirements before implementing them.
+**Update, 2026-12-15:** After previously rejecting the association, the owner reaffirmed one seller
+per auction. Lots derive their seller from the auction; staff do not assign sellers per lot. One
+seller may have multiple auctions with different seller-specific settings. Reconcile the seller and
+settlement requirements and define the settings before implementing those workflows.
 
 The separate auction-details slice adds optional description, closing time, collection location
 and collection instructions to the staff and public publication interfaces. Synthetic local tests

@@ -83,6 +83,11 @@ export function auctionRoutes(config: AuctionRoutesConfig) {
     '/staff/auctions',
     operation(async (client, req) => {
       const body = parseSave(req.body);
+      if (body.defaultOpeningBidCents === null || body.defaultBidIncrementCents === null) {
+        const e = new Error('defaults required') as Error & { code: string };
+        e.code = '22023';
+        throw e;
+      }
       const { id } = await auctions.createDraft(client);
       const { version } = await auctions.saveAuction(client, id, body.version, body);
       return { id, version };
