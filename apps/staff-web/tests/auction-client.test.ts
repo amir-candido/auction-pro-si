@@ -22,6 +22,7 @@ test('first save sends auction details in the creation request', async () => {
   });
   const details = {
     version: 0,
+    sellerId: null,
     title: 'Synthetic first save',
     description: null,
     closesAt: null,
@@ -33,6 +34,8 @@ test('first save sends auction details in the creation request', async () => {
     buyerPremiumPercent: null,
     depositRequired: null,
     depositAmountCents: null,
+    defaultOpeningBidCents: '1000',
+    defaultBidIncrementCents: '100',
   };
   assert.deepEqual(await client.createWithDetails(details), { id: 'new', version: 1 });
   assert.equal(sent?.method, 'POST');
@@ -47,13 +50,20 @@ test('saving sends the full typed details to the selected auction', async () => 
   });
   const details = {
     version: 3,
+    sellerId: null,
     title: 'Synthetic',
+    description: null,
+    closesAt: null,
+    collectionLocation: null,
+    collectionInstructions: null,
     startsAt: null,
     timeZone: null,
     terms: null,
     buyerPremiumPercent: null,
     depositRequired: false,
     depositAmountCents: null,
+    defaultOpeningBidCents: '1000',
+    defaultBidIncrementCents: '100',
   };
   assert.deepEqual(await client.saveAuction('auction-1', details), { version: 4 });
   assert.equal(call?.path, '/staff/auctions/auction-1');

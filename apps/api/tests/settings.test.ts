@@ -97,7 +97,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     assert.deepEqual(await (await fetch(url, { headers })).json(), settings);
     const auctionsUrl = `http://127.0.0.1:${address.port}/staff/auctions`;
     const draftDetails = {
-      version: 0, title: null, description: null, closesAt: null,
+      version: 0, sellerId: null, title: null, description: null, closesAt: null,
       collectionLocation: null, collectionInstructions: null, startsAt: null,
       timeZone: null, terms: null, buyerPremiumPercent: null,
       depositRequired: null, depositAmountCents: null,

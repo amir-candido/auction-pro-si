@@ -274,6 +274,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
     );
     const newDetails = {
       version: 0,
+      sellerId: null,
       title: 'Synthetic first save',
       description: null,
       closesAt: null,
@@ -288,6 +289,11 @@ test('staff and visitors use the publication HTTP journey', async () => {
       defaultOpeningBidCents: '1000',
       defaultBidIncrementCents: '100',
     };
+    const withoutSeller: Partial<typeof newDetails> = { ...newDetails };
+    delete withoutSeller.sellerId;
+    assert.equal((await fetch(`${base}/staff/auctions`, {
+      method: 'POST', headers, body: JSON.stringify(withoutSeller),
+    })).status, 400);
     const firstSave = await fetch(`${base}/staff/auctions`, {
       method: 'POST',
       headers,
@@ -371,21 +377,6 @@ test('staff and visitors use the publication HTTP journey', async () => {
     } finally {
       direct.release();
     }
-    const relatedAuction = (
-      await admin.query('SELECT auction_id FROM auction_app.registration WHERE id = $1', [
-        fixture.registrationId,
-      ])
-    ).rows[0].auction_id;
-    assert.equal(
-      (
-        await fetch(`${base}/staff/auctions/${relatedAuction}`, {
-          method: 'DELETE',
-          headers,
-          body: JSON.stringify({ version: 0 }),
-        })
-      ).status,
-      409,
-    );
     const linkedDraft = await createEmptyFixture();
     await admin.query(
       `INSERT INTO auction_app.registration (id, bidder_account_id, auction_id, review_status)
@@ -400,7 +391,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
           body: JSON.stringify({ version: 0 }),
         })
       ).status,
-      409,
+      200,
     );
     assert.equal(
       (
@@ -409,8 +400,9 @@ test('staff and visitors use the publication HTTP journey', async () => {
           [linkedDraft.id],
         )
       ).rows[0].count,
-      1,
+      0,
     );
+    assert.equal((await admin.query('SELECT count(*)::int AS count FROM auction_app.registration WHERE auction_id = $1', [linkedDraft.id])).rows[0].count, 0);
     const deleteDraft = await fetch(`${base}/staff/auctions/${saved.id}`, {
       method: 'DELETE',
       headers,
@@ -493,6 +485,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
     assert.equal(untouched.title, null);
     const emptyDetails = {
       version: 0,
+      sellerId: null,
       description: null,
       closesAt: null,
       collectionLocation: null,
@@ -567,6 +560,9 @@ test('staff and visitors use the publication HTTP journey', async () => {
       }),
     });
     assert.equal(save.status, 200);
+    assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...withoutSeller, version: 1 }),
+    })).status, 400);
     assert.equal(
       (
         await fetch(`${base}/staff/auctions/${id}/publish`, {
@@ -610,6 +606,7 @@ test('staff and visitors use the publication HTTP journey', async () => {
       headers,
       body: JSON.stringify({
         version: 2,
+        sellerId,
         title: 'Changed',
         description: 'Updated description',
         closesAt: '2099-01-03T12:00:00Z',

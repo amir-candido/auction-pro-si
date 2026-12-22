@@ -7,9 +7,14 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createFixture } from '../../api/tests/support.ts';
 import { createApp } from '../../api/src/app.ts';
+import { localImageStorage } from '../../api/src/image-storage.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('staff manage lots on a saved draft through the real API and database', async () => {
   const fixture = await createFixture({ seedRegistrationData: false });
+  const imageDirectory = await mkdtemp(join(tmpdir(), 'staff-lot-photos-'));
   const admin = await fixture.adminConnection();
   const staffPool = new pg.Pool({
     connectionString: fixture.adminDatabaseUrl.replace('postgres@', 'staff_runtime@'),
@@ -28,7 +33,7 @@ test('staff manage lots on a saved draft through the real API and database', asy
   await admin.query('INSERT INTO auction_app.staff_account (account_id) VALUES ($1)', [actor]);
   const server = createApp({
     ...fixture.config,
-    auctions: { ...fixture.config, staffPool, publicPool },
+    auctions: { ...fixture.config, staffPool, publicPool, imageStorage: localImageStorage(imageDirectory) },
   }).listen(0);
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
@@ -42,6 +47,7 @@ test('staff manage lots on a saved draft through the real API and database', asy
     headers,
     body: JSON.stringify({
       version: 0,
+      sellerId: null,
       title: 'Synthetic auction',
       description: null,
       closesAt: null,
@@ -80,6 +86,8 @@ test('staff manage lots on a saved draft through the real API and database', asy
   });
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const channels: MessageChannel[] = [];
+  const NativeRequest = globalThis.Request;
+  const NativeAbortController = globalThis.AbortController;
   for (const [key, value] of Object.entries({
     window: dom.window,
     document: dom.window.document,
@@ -88,9 +96,20 @@ test('staff manage lots on a saved draft through the real API and database', asy
     Element: dom.window.Element,
     Node: dom.window.Node,
     MutationObserver: dom.window.MutationObserver,
-    getComputedStyle: dom.window.getComputedStyle,
     AbortController: dom.window.AbortController,
     AbortSignal: dom.window.AbortSignal,
+    Request: class extends NativeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        if (!init?.signal) { super(input, init); return; }
+        const controller = new NativeAbortController();
+        if (init.signal.aborted) controller.abort(init.signal.reason);
+        else init.signal.addEventListener('abort', () => controller.abort(init.signal?.reason), { once: true });
+        super(input, { ...init, signal: controller.signal });
+      }
+    },
+    File: dom.window.File,
+    FileReader: dom.window.FileReader,
+    getComputedStyle: dom.window.getComputedStyle,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     MessageChannel: class extends MessageChannel {
@@ -118,7 +137,11 @@ test('staff manage lots on a saved draft through the real API and database', asy
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   let stale = false;
   let unknownCreate = false;
+  let photoUploads = 0;
+  let rejectPhotoAt = 0;
   const request = async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/photos') && init?.method === 'POST' && ++photoUploads === rejectPhotoAt)
+      return new Response(null, { status: 400 });
     if (stale && init?.method === 'PUT') return new Response(null, { status: 409 });
     if (unknownCreate && path.endsWith('/lots') && init?.method === 'POST')
       throw new Error('Connection lost');
@@ -129,6 +152,8 @@ test('staff manage lots on a saved draft through the real API and database', asy
         render: (request: typeof request) => Promise<void>;
         cleanup: () => Promise<void>;
         act: (fn: () => void | Promise<void>) => Promise<void>;
+        path: () => string;
+        history: (delta: number) => Promise<void>;
       }
     | undefined;
   try {
@@ -140,7 +165,9 @@ test('staff manage lots on a saved draft through the real API and database', asy
       import { Auctions } from './apps/staff-web/src/auctions/auctions.tsx';
       const root = createRoot(document.getElementById('root')); let router;
       export { act };
-      export async function render(request) { router = createMemoryRouter([{ path: '/staff/auctions', element: <Auctions request={request} businessName="" onSettings={() => {}} /> }], { initialEntries: ['/staff/auctions'] }); await act(async () => root.render(<RouterProvider router={router} />)); }
+      export async function render(request) { router = createMemoryRouter([{ path: '*', element: <Auctions request={request} businessName="" onSettings={() => {}} /> }], { initialEntries: ['/staff/auctions'] }); await act(async () => root.render(<RouterProvider router={router} />)); }
+      export function path() { return router.state.location.pathname; }
+      export async function history(delta) { await act(async () => { await router.navigate(delta); }); }
       export async function cleanup() { await act(async () => root.unmount()); router.dispose(); }`,
         resolveDir: process.cwd(),
         loader: 'tsx',
@@ -172,13 +199,26 @@ test('staff manage lots on a saved draft through the real API and database', asy
     ) as HTMLElement;
     assert.ok(auctionLink);
     await app!.act(async () => auctionLink.click());
+    assert.equal(app!.path(), `/staff/auctions/${id}/edit`);
     const manage = [...document.querySelectorAll('button, a')].find(
       (node) => node.textContent?.trim() === 'Manage lots',
     ) as HTMLElement;
     assert.ok(manage, 'saved drafts offer Manage lots');
     await app!.act(async () => manage.click());
+    assert.equal(app!.path(), `/staff/auctions/${id}/lots`);
     await waitFor(() => document.body.textContent?.includes('Synthetic lot') === true);
     assert.match(document.body.textContent!, /Synthetic lot/);
+    await app!.history(-1);
+    assert.equal(app!.path(), `/staff/auctions/${id}/edit`);
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Manage lots'));
+    await app!.history(1);
+    assert.equal(app!.path(), `/staff/auctions/${id}/lots`);
+    await waitFor(() => document.body.textContent?.includes('Synthetic lot') === true);
+    const breadcrumbs = document.querySelector('nav[aria-label="Breadcrumbs"]');
+    const lotsHeading = [...document.querySelectorAll('h2')].find((heading) => heading.textContent?.trim() === 'Lots');
+    assert.ok(breadcrumbs && lotsHeading);
+    assert.ok(breadcrumbs.compareDocumentPosition(lotsHeading) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'breadcrumbs appear above the lot card');
+    assert.equal([...document.querySelectorAll('h1')].some((heading) => heading.textContent?.trim() === 'Auctions'), false, 'breadcrumbs replace the Auctions title');
     const click = async (text: string) => {
       const button = [...document.querySelectorAll('button')].find(
         (node) => node.textContent?.trim() === text,
@@ -186,6 +226,54 @@ test('staff manage lots on a saved draft through the real API and database', asy
       assert.ok(button, `missing ${text}`);
       await app!.act(async () => button.click());
     };
+    let prompts = 0;
+    dom.window.confirm = () => { prompts++; return false; };
+    const auctionBreadcrumb = async () => {
+      const link = document.querySelector(`nav[aria-label="Breadcrumbs"] a[href="/staff/auctions/${id}/edit"]`) as HTMLAnchorElement;
+      assert.ok(link, 'auction breadcrumb is available');
+      await app!.act(async () => link.click());
+    };
+    await click('Edit Synthetic lot');
+    await auctionBreadcrumb();
+    assert.equal(prompts, 0, 'an unchanged lot does not prompt on return to the auction');
+    assert.equal(app!.path(), `/staff/auctions/${id}/edit`);
+    await click('Manage lots');
+    await waitFor(() => document.body.textContent?.includes('Edit Synthetic lot') === true);
+    await click('Edit Synthetic lot');
+    const editTitle = document.querySelector('input[placeholder="Lot title"]') as HTMLInputElement;
+    const changeTitle = async (value: string) => app!.act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(editTitle, value);
+      editTitle.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    await changeTitle('Changed lot');
+    await app!.history(-1);
+    assert.equal(prompts, 1, 'browser history prompts before discarding an edited lot');
+    assert.ok(document.querySelector('input[placeholder="Lot title"]'));
+    await auctionBreadcrumb();
+    assert.equal(prompts, 2, 'an edited lot still prompts before discarding');
+    assert.ok(document.querySelector('input[placeholder="Lot title"]'));
+    await changeTitle('Synthetic lot');
+    await auctionBreadcrumb();
+    assert.equal(prompts, 2, 'restoring the saved value clears the unsaved warning');
+    await click('Manage lots');
+    await waitFor(() => document.body.textContent?.includes('Edit Synthetic lot') === true);
+    await click('Edit Synthetic lot');
+    const lotsBreadcrumb = document.querySelector(`nav[aria-label="Breadcrumbs"] a[href="/staff/auctions/${id}/lots"]`) as HTMLAnchorElement;
+    assert.ok(lotsBreadcrumb);
+    await app!.act(async () => lotsBreadcrumb.click());
+    assert.equal(app!.path(), `/staff/auctions/${id}/lots`);
+    assert.ok(document.body.textContent?.includes('Edit Synthetic lot'));
+    const auctionsBreadcrumb = document.querySelector('nav[aria-label="Breadcrumbs"] a[href="/staff/auctions"]') as HTMLAnchorElement;
+    assert.ok(auctionsBreadcrumb);
+    await app!.act(async () => auctionsBreadcrumb.click());
+    assert.equal(app!.path(), '/staff/auctions');
+    const reopenedAuction = [...document.querySelectorAll('a')].find((node) => node.textContent?.trim() === 'Synthetic auction');
+    assert.ok(reopenedAuction);
+    await app!.act(async () => reopenedAuction.click());
+    await click('Manage lots');
+    await waitFor(() => document.body.textContent?.includes('Edit Synthetic lot') === true);
+    assert.equal(document.querySelector('input[type="file"]'), null);
+    assert.doesNotMatch(document.body.textContent!, /Photos for Synthetic lot/);
     await click('Add lot');
     assert.equal((document.querySelector('input[placeholder="Opening bid in cents"]') as HTMLInputElement).value, '1000');
     assert.equal((document.querySelector('input[placeholder="Increment in cents"]') as HTMLInputElement).value, '100');
@@ -213,6 +301,29 @@ test('staff manage lots on a saved draft through the real API and database', asy
     assert.match(document.body.textContent!, /Second lot/);
     const createdLots = await (await fetch(`${base}/staff/auctions/${id}/lots`, { headers })).json() as Array<{ title: string; openingBidCents: string; incrementCents: string }>;
     assert.deepEqual(createdLots.filter((lot) => lot.title === 'Second lot').map(({ openingBidCents, incrementCents }) => ({ openingBidCents, incrementCents })), [{ openingBidCents: '1500', incrementCents: '150' }]);
+    await click('Edit Synthetic lot');
+    assert.match(app!.path(), new RegExp(`^/staff/auctions/${id}/lots/[0-9a-f-]+/edit$`));
+    assert.doesNotMatch(document.body.textContent!, /Edit Second lot|Photos for Second lot/);
+    const photoInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    assert.ok(photoInput);
+    assert.equal(photoInput.multiple, true);
+    const photo = new dom.window.File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'first.png', { type: 'image/png' });
+    const secondPhoto = new dom.window.File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'second.png', { type: 'image/png' });
+    Object.defineProperty(photoInput, 'files', { configurable: true, value: [photo, secondPhoto] });
+    await app!.act(async () => { photoInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    await waitFor(() => document.body.textContent?.includes('Photo 2') === true);
+    assert.match(document.body.textContent!, /Photo 1 \(main\)/);
+    rejectPhotoAt = photoUploads + 2;
+    Object.defineProperty(photoInput, 'files', { configurable: true, value: [photo, secondPhoto] });
+    await app!.act(async () => { photoInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    await waitFor(() => document.body.textContent?.includes('1 of 2 photos uploaded') === true);
+    await waitFor(() => document.body.textContent?.includes('Photo 3') === true);
+    await waitFor(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Save lot' && !button.disabled));
+    await click('Remove photo');
+    await waitFor(() => document.body.textContent?.includes('Photo 3') === false);
+    await waitFor(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Save lot' && !button.disabled));
+    await click('Save lot');
+    await waitFor(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Edit Second lot' && !button.disabled));
     await click('Edit Second lot');
     const titleInput = document.querySelector('input[placeholder="Lot title"]') as HTMLInputElement;
     await app!.act(async () => {
@@ -258,8 +369,13 @@ test('staff manage lots on a saved draft through the real API and database', asy
       return !!add && !add.disabled;
     });
     await click('Add lot');
+    const newTitle = document.querySelector('input[placeholder="Lot title"]') as HTMLInputElement;
+    await app!.act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(newTitle, 'Uncertain lot');
+      newTitle.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
     dom.window.confirm = () => false;
-    await click('Back to auction');
+    await auctionBreadcrumb();
     assert.ok(
       document.querySelector('input[placeholder="Lot title"]'),
       'lot editor remains open when discard is declined',
@@ -308,5 +424,6 @@ test('staff manage lots on a saved draft through the real API and database', asy
     await publicPool.end();
     await admin.end();
     await fixture.close();
+    await rm(imageDirectory, { recursive: true, force: true });
   }
 });

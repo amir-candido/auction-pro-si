@@ -150,9 +150,6 @@ export function Settings({
     >
       <ContentLayout header={<Header variant="h1">Settings</Header>}>
         <SpaceBetween size="l">
-          <Button disabled={busy} onClick={onBack}>
-            Back to auctions
-          </Button>
           {error && (
             <Alert type="error" onDismiss={() => setError('')}>
               {error}
@@ -246,6 +243,14 @@ export function Settings({
                             </FormField>
                           </SpaceBetween>
                         </Container>
+                      </SpaceBetween>
+                    ),
+                  },
+                  {
+                    id: 'auction',
+                    label: 'Auctions',
+                    content: (
+                      <SpaceBetween size="l">
                         <Container header={<Header variant="h2">Regional defaults</Header>}>
                           <SpaceBetween size="l">
                             <FormField
@@ -313,19 +318,11 @@ export function Settings({
                             </FormField>
                           </SpaceBetween>
                         </Container>
-                      </SpaceBetween>
-                    ),
-                  },
-                  {
-                    id: 'auction',
-                    label: 'Auctions',
-                    content: (
-                      <SpaceBetween size="l">
                         <Container
                           header={
                             <Header
                               variant="h2"
-                              description="Saved for future use when setting up auctions and lots."
+                              description="Used to prefill new auctions; each auction can be edited."
                             >
                               Auction defaults
                             </Header>

@@ -4,13 +4,15 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { MessageChannel } from 'node:worker_threads';
 
-test('a stale save preserves edits until a fresh auction is selected', async () => {
+test('staff recover a stale edit and delete a draft without an unavailable error', async () => {
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
     url: 'http://localhost/staff/auctions',
     pretendToBeVisual: true,
   });
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const channels: MessageChannel[] = [];
+  const NativeRequest = globalThis.Request;
+  const NativeAbortController = globalThis.AbortController;
   for (const [key, value] of Object.entries({
     window: dom.window,
     document: dom.window.document,
@@ -19,9 +21,19 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     Element: dom.window.Element,
     Node: dom.window.Node,
     MutationObserver: dom.window.MutationObserver,
-    getComputedStyle: dom.window.getComputedStyle,
     AbortController: dom.window.AbortController,
     AbortSignal: dom.window.AbortSignal,
+    Request: class extends NativeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        if (!init?.signal) { super(input, init); return; }
+        const controller = new NativeAbortController();
+        if (init.signal.aborted) controller.abort(init.signal.reason);
+        else init.signal.addEventListener('abort', () => controller.abort(init.signal?.reason), { once: true });
+        super(input, { ...init, signal: controller.signal });
+      }
+    },
+    FileReader: dom.window.FileReader,
+    getComputedStyle: dom.window.getComputedStyle,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     MessageChannel: class extends MessageChannel {
@@ -68,11 +80,27 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     depositAmountCents: null,
   };
   let lists = 0;
+  let deleted = false;
+  let created: Record<string, unknown> | undefined;
+  let uploaded: { version: number; image: string } | undefined;
+  let saveConflict = true;
+  let imageFailure = false;
   const request = async (path: string, init?: RequestInit) => {
+    if (path === '/staff/settings') return Response.json({ businessName: 'Synthetic auctioneer', timezone: 'America/Toronto', currency: 'CAD', defaultBuyerPremiumPercent: '12.5', defaultTerms: 'Synthetic terms', defaultDepositRequired: 'yes', defaultDepositAmountCents: '5000', defaultBidIncrementCents: '200', defaultCollectionLocation: 'Synthetic hall' });
     if (path === '/staff/sellers') return Response.json([{ id: '22222222-2222-4222-8222-222222222222', name: 'Synthetic seller' }]);
-    if (init?.method === 'PUT') return new Response(null, { status: 409 });
+    if (path.endsWith('/featured-image')) {
+      if (init?.method === 'PUT') {
+        uploaded = JSON.parse(String(init.body));
+        if (imageFailure) return new Response(null, { status: 503 });
+        return Response.json({ version: 3 });
+      }
+      return new Response(null, { status: 404 });
+    }
+    if (init?.method === 'PUT') return saveConflict ? new Response(null, { status: 409 }) : Response.json({ version: 3 });
+    if (init?.method === 'DELETE') { deleted = true; return Response.json({ deleted: true }); }
+    if (init?.method === 'POST') { created = JSON.parse(String(init.body)); return Response.json({ id: auction.id, version: 1 }); }
     lists++;
-    return Response.json([
+    return Response.json(deleted ? [] : [
       { ...auction, ...(lists > 1 ? { title: 'Fresh version', version: 2 } : {}) },
     ]);
   };
@@ -90,11 +118,17 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
         import { createRoot } from 'react-dom/client';
         import { createMemoryRouter, RouterProvider } from 'react-router-dom';
         import { Auctions } from './apps/staff-web/src/auctions/auctions.tsx';
+        import { Settings } from './apps/staff-web/src/settings.tsx';
         const root = createRoot(document.getElementById('root'));
         let router;
         export { act };
         export async function render(request) {
-          router = createMemoryRouter([{ path: '/staff/auctions', element: <Auctions request={request} businessName="" onSettings={() => {}} /> }], { initialEntries: ['/staff/auctions'] });
+          router = createMemoryRouter([{ path: '*', element: <Auctions request={request} businessName="" onSettings={() => {}} /> }], { initialEntries: ['/staff/auctions'] });
+          await act(async () => { root.render(<RouterProvider router={router} />); });
+        }
+        export async function renderSettings(request) {
+          router.dispose();
+          router = createMemoryRouter([{ path: '*', element: <Settings request={request} businessName="" onBusinessName={() => {}} onBack={() => {}} onSellers={() => {}} /> }], { initialEntries: ['/staff/settings'] });
           await act(async () => { root.render(<RouterProvider router={router} />); });
         }
         export async function cleanup() { await act(async () => root.unmount()); router.dispose(); }`,
@@ -125,6 +159,17 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
       });
     };
     await click('Original');
+    assert.match(document.body.textContent!, /Enter a valid auction time zone to select a date and time/);
+    assert.doesNotMatch(document.body.textContent!, /Synthetic terms/);
+    const breadcrumbs = document.querySelector('nav[aria-label="Breadcrumbs"]');
+    assert.ok(breadcrumbs, 'auction editor has breadcrumbs');
+    assert.match(breadcrumbs.textContent!, /Original/);
+    assert.equal([...document.querySelectorAll('h1')].some((heading) => heading.textContent?.trim() === 'Auctions'), false);
+    const auctionListBreadcrumb = breadcrumbs.querySelector('a[href="/staff/auctions"]') as HTMLAnchorElement;
+    assert.ok(auctionListBreadcrumb);
+    const featuredImage = document.querySelector('input[aria-label="Choose featured image"]') as HTMLInputElement;
+    assert.ok(featuredImage);
+    assert.equal(featuredImage.disabled, false);
     const title = document.querySelector('input') as HTMLInputElement;
     assert.ok(title);
     await app!.act(async () => {
@@ -137,6 +182,7 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     await click('Save draft');
     assert.match(document.body.textContent!, /Reload the list and select an auction again/);
     assert.equal(title.value, 'Unsaved edit');
+    assert.equal(featuredImage.disabled, true);
     assert.equal(
       (
         [...document.querySelectorAll('button')].find(
@@ -147,15 +193,87 @@ test('a stale save preserves edits until a fresh auction is selected', async () 
     );
     await click('Refresh auctions');
     assert.equal(title.value, 'Unsaved edit');
-    await click('Auctions');
+    await app!.act(async () => auctionListBreadcrumb.click());
     assert.equal(title.value, 'Unsaved edit');
     discard = true;
-    await click('Auctions');
+    await app!.act(async () => auctionListBreadcrumb.click());
     await click('Fresh version');
     assert.equal((document.querySelector('input') as HTMLInputElement).value, 'Fresh version');
     assert.doesNotMatch(document.body.textContent!, /Reload the list and select an auction again/);
     assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Create seller'), false);
     assert.match(document.body.textContent!, /Synthetic seller/);
+    const imageInput = document.querySelector('input[aria-label="Choose featured image"]') as HTMLInputElement;
+    const image = new dom.window.File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'synthetic.png', { type: 'image/png' });
+    Object.defineProperty(imageInput, 'files', { configurable: true, value: [image] });
+    await app!.act(async () => {
+      imageInput.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    assert.equal(uploaded, undefined);
+    assert.ok(document.querySelector('img[alt="Selected auction featured image"]'));
+    saveConflict = false;
+    await click('Save draft');
+    assert.equal(uploaded?.version, 3);
+    assert.match(uploaded?.image ?? '', /^data:image\/png;base64,/);
+    assert.match(document.body.textContent!, /Draft saved/);
+    await click('Delete draft');
+    assert.equal(deleted, true);
+    assert.match(document.body.textContent!, /Draft deleted\./);
+    assert.doesNotMatch(document.body.textContent!, /This auction is unavailable\./);
+    await click('Create auction');
+    assert.match(document.querySelector('nav[aria-label="Breadcrumbs"]')?.textContent ?? '', /Create auction/);
+    assert.equal((document.querySelector('input') as HTMLInputElement).value, '');
+    assert.match(document.body.textContent!, /Time zone: America\/Toronto/);
+    assert.equal((document.querySelector('input[type="datetime-local"]') as HTMLInputElement).disabled, false);
+    assert.match(document.body.textContent!, /Deposit required/);
+    assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '12.5'));
+    assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '5000'));
+    assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '200'));
+    assert.ok([...document.querySelectorAll('textarea')].some((input) => input.value === 'Synthetic terms'));
+    assert.ok([...document.querySelectorAll('textarea, input')].some((input) => (input as HTMLInputElement).value === 'Synthetic hall'));
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Save draft'));
+    const newImageInput = document.querySelector('input[aria-label="Choose featured image"]') as HTMLInputElement;
+    assert.equal(newImageInput.disabled, false);
+    Object.defineProperty(newImageInput, 'files', { configurable: true, value: [image] });
+    await app!.act(async () => {
+      newImageInput.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    for (const [label, value] of [['Default opening bid (cents)', '1000'], ['Default bid increment (cents)', '100']]) {
+      const field = [...document.querySelectorAll('input')].find((input) =>
+        [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)),
+      );
+      assert.ok(field, `missing ${label}`);
+      await app!.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+    }
+    imageFailure = true;
+    await click('Save draft');
+    assert.equal(created?.sellerId, null);
+    assert.equal(created?.timeZone, 'America/Toronto');
+    assert.equal(created?.buyerPremiumPercent, '12.5');
+    assert.equal(created?.terms, 'Synthetic terms');
+    assert.equal(created?.depositRequired, true);
+    assert.equal(created?.depositAmountCents, '5000');
+    assert.equal(created?.defaultBidIncrementCents, '100');
+    assert.equal(created?.collectionLocation, 'Synthetic hall');
+    assert.equal(created?.defaultOpeningBidCents, '1000');
+    assert.match(document.body.textContent!, /Auction saved, but the featured image save could not be confirmed/);
+    assert.ok(document.querySelector('img[alt="Selected auction featured image"]'));
+    imageFailure = false;
+    await click('Save draft');
+    assert.match(document.body.textContent!, /Draft saved\./);
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Manage lots'));
+    await (app as typeof app & { renderSettings: (request: typeof request) => Promise<void> }).renderSettings(request);
+    assert.doesNotMatch(document.querySelector('[role="tabpanel"]')?.textContent ?? '', /Regional defaults/);
+    const auctionsTab = [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent?.trim() === 'Auctions') as HTMLElement;
+    assert.ok(auctionsTab);
+    await app!.act(async () => { auctionsTab.click(); await new Promise((resolve) => setTimeout(resolve, 400)); });
+    assert.match(document.body.textContent!, /Regional defaults/);
+    assert.match(document.body.textContent!, /Time zone/);
+    assert.match(document.body.textContent!, /Currency/);
   } finally {
     if (app) await app.cleanup();
     for (const channel of channels) {

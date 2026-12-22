@@ -16,7 +16,7 @@ and [runtime checks](../src/db/runtime-checks.ts) for role membership and effect
 | Operation | Database interface | Caller and result |
 | --- | --- | --- |
 | Create | `create_draft()` | `staff_runtime`; returns ID, creates private draft and `created` audit event. |
-| Delete draft | `delete_draft(uuid, integer)` | `staff_runtime`; permanently removes a current draft and its publication audit history in one transaction. |
+| Delete draft | `delete_draft_with_images(uuid, integer)` | `staff_runtime`; removes a never-published draft and its related data transactionally, returning image keys for post-commit cleanup. The retained `delete_draft` wrapper does not return keys. |
 | Save details | `save_draft(uuid, integer, jsonb)` | `staff_runtime`; returns incremented version, saves draft or published details and writes `edited` audit event. The API calls this operation `saveAuction`; the database name predates published edits. |
 | Publish | `publish_draft(uuid, integer)` | `staff_runtime`; returns incremented version, publishes a draft and writes `published` audit event. |
 | Staff read | `SELECT` on auction | `staff_runtime`; application also checks current staff mapping. |
@@ -44,11 +44,12 @@ separate audit event with prior and new seller references in the same transactio
 is executable by staff. Publication checks for a seller separately from shared validation so that
 legacy published auctions without one remain editable.
 
-The owner approved a narrow exception to publication-audit retention for deletion of a draft that
-has never been published. Deletion locks the active staff actor and auction, checks draft status and
-version, then removes the draft and its publication audit together. Existing foreign keys prevent
-deletion of related records; a conflict rolls the transaction back. Runtime roles have no direct
-table deletion grant. Published auctions and their audit are outside this operation.
+The owner approved an audit-retention exception for deleting a draft that has never been published.
+Deletion locks the active staff actor and auction, checks draft status and version, then removes its
+lots, photos, registrations, auction and lot audit and the auction in one transaction. Unknown
+foreign-key dependencies still cause a conflict and rollback. The API removes returned image files
+after commit on a best-effort basis. Runtime roles have no direct table deletion grant. Published
+auctions and their audit are outside this operation.
 
 ## Verification and changes
 

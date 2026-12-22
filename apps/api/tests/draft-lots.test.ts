@@ -132,12 +132,6 @@ test('active staff can create, list and edit a numbered draft lot', async () => 
       (error: { code?: string }) => error.code === '23514',
     );
     await client.query('ROLLBACK TO SAVEPOINT invalid_lot');
-    await client.query('SAVEPOINT delete_draft');
-    await assert.rejects(
-      client.query('SELECT auction_app.delete_draft($1, 1)', [draft]),
-      (error: { code?: string }) => error.code === '40001',
-    );
-    await client.query('ROLLBACK TO SAVEPOINT delete_draft');
     assert.equal(
       (
         await client.query('SELECT count(*)::int AS count FROM auction_app.list_draft_lots($1)', [
@@ -413,12 +407,17 @@ test('upgrade from the previous schema preserves draft auctions and installs lot
       'Existing synthetic draft',
     ]);
     // This fixture is a newly created disposable synthetic database.
-    await admin.query(`DROP FUNCTION auction_app.edit_draft_lot(uuid, uuid, integer, text, text, bigint, bigint);
+    await admin.query(`DROP FUNCTION auction_app.add_draft_lot_photo(uuid, uuid, integer, uuid, text);
+      DROP FUNCTION auction_app.list_draft_lot_photos(uuid, uuid);
+      DROP FUNCTION auction_app.move_draft_lot_photo(uuid, uuid, integer, uuid, integer);
+      DROP FUNCTION auction_app.remove_draft_lot_photo(uuid, uuid, integer, uuid);
+      DROP TABLE auction_app.lot_photo;
+      DROP FUNCTION auction_app.edit_draft_lot(uuid, uuid, integer, text, text, bigint, bigint);
       DROP FUNCTION auction_app.list_draft_lots(uuid);
       DROP FUNCTION auction_app.create_draft_lot(uuid, text, text, bigint, bigint);
       DROP TABLE auction_app.lot_audit, auction_app.lot;
       ALTER TABLE auction_app.auction DROP COLUMN default_opening_bid_cents, DROP COLUMN default_bid_increment_cents;
-      DELETE FROM auction_migrations.history WHERE name IN ('014_draft_lots.sql', '015_list_draft_lots.sql', '016_edit_draft_lot.sql', '017_auction_bid_defaults.sql', '018_lot_creation_bid_overrides.sql')`);
+      DELETE FROM auction_migrations.history WHERE name IN ('014_draft_lots.sql', '015_list_draft_lots.sql', '016_edit_draft_lot.sql', '017_auction_bid_defaults.sql', '018_lot_creation_bid_overrides.sql', '022_draft_lot_photos.sql')`);
     await migrate(migrator);
     assert.deepEqual(
       (await admin.query('SELECT title FROM auction_app.auction WHERE id = $1', [draft])).rows,
@@ -440,6 +439,30 @@ test('upgrade from the previous schema preserves draft auctions and installs lot
       ).rows[0].relforcerowsecurity,
       true,
     );
+  } finally {
+    await migrator.end();
+    await admin.end();
+    await fixture.close();
+  }
+});
+
+test('draft deletion migration preserves existing draft lots on upgrade', async () => {
+  const fixture = await createFixture({ seedRegistrationData: false });
+  const admin = await fixture.adminConnection();
+  const migrator = await fixture.migratorConnection();
+  const draft = randomUUID();
+  try {
+    await admin.query("INSERT INTO auction_app.auction (id, title, version) VALUES ($1, 'Existing draft', 1)", [draft]);
+    await admin.query("INSERT INTO auction_app.lot (auction_id, number, title, opening_bid_cents, increment_cents) VALUES ($1, 1, 'Existing lot', 750, 50)", [draft]);
+    await admin.query(`DROP FUNCTION auction_app.delete_draft_with_images(uuid, integer);
+      DROP POLICY lot_audit_owner_draft_select ON auction_app.lot_audit;
+      DROP POLICY lot_audit_owner_draft_delete ON auction_app.lot_audit;
+      DROP POLICY registration_owner_draft_select ON auction_app.registration;
+      DROP POLICY registration_owner_draft_delete ON auction_app.registration;
+      DELETE FROM auction_migrations.history WHERE name = '023_delete_draft_contents.sql'`);
+    await migrate(migrator);
+    assert.deepEqual((await admin.query('SELECT title FROM auction_app.lot WHERE auction_id = $1', [draft])).rows, [{ title: 'Existing lot' }]);
+    assert.equal((await admin.query("SELECT has_function_privilege('staff_runtime', 'auction_app.delete_draft_with_images(uuid,integer)', 'EXECUTE') AS allowed")).rows[0].allowed, true);
   } finally {
     await migrator.end();
     await admin.end();

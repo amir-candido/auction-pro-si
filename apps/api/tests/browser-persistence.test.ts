@@ -59,6 +59,7 @@ test('a saved browser auction survives a harness restart', async () => {
       headers,
       body: JSON.stringify({
         version: 0,
+        sellerId: null,
         title: 'Persistent synthetic auction',
         description: null,
         closesAt: null,

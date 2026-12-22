@@ -40,8 +40,8 @@ key is constrained to `true`. The tabs group these values:
 
 | Tab | Stored values |
 | --- | --- |
-| Business | Business name, tagline, legal name, contact details, address, pickup instructions, time zone and currency. |
-| Auctions | Buyer's premium, terms, deposit and amount, bid increment, soft-close defaults and collection location. |
+| Business | Business name, tagline, legal name, contact details, address and pickup instructions. |
+| Auctions | Time zone, currency, buyer's premium, terms, deposit and amount, bid increment, soft-close defaults and collection location. |
 | Bidder Website | Colors, announcement, catalogue order, home-page content and image, about and footer text, and links. |
 | Bidder Registrations | Standard registration instructions. |
 
@@ -177,9 +177,11 @@ is an update, not a SQL `DELETE`.
   changes. The database row lock serializes writes but does not detect a stale submission.
 - **Each successful save is audited.** The record contains the previous values, including when the
   submission is unchanged.
-- **Most defaults are stored for later use.** Currency is captured by new auctions. Other auction
-  defaults, bidder registration instructions and bidder website settings do not yet drive those
-  workflows.
+- **New auction defaults.** The editor loads saved settings and prefills the time zone, buyer's
+  premium, terms, deposit, bid increment and collection location for new auctions. Staff can edit
+  these values before saving; existing auctions retain their saved values. Currency is captured
+  when the new auction is first saved. Soft-close defaults, bidder registration instructions and
+  bidder website settings do not yet drive those workflows.
 - **Local browser data is disposable.** The browser harness creates a synthetic database and drops
   it when stopped. Restart it after API or migration changes to load the updated code.
 - Automated settings tests cover save and reload, validation, authorization, audit and rollback.

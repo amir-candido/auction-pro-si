@@ -40,10 +40,8 @@ function version(value: unknown): number {
 }
 
 export function parseSave(value: unknown): SaveAuctionRequest {
-  const input = value as Record<string, unknown> | null;
-  const hasSeller = !!input && Object.hasOwn(input, 'sellerId');
-  const body = objectWithKeys(value, ['version', ...fields, ...(hasSeller ? ['sellerId'] : [])]);
-  if (hasSeller && body.sellerId !== null && (typeof body.sellerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.sellerId))) return invalid();
+  const body = objectWithKeys(value, ['version', 'sellerId', ...fields]);
+  if (body.sellerId !== null && (typeof body.sellerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.sellerId))) return invalid();
   for (const field of fields) {
     const item = body[field];
     if (item !== null && typeof item !== (field === 'depositRequired' ? 'boolean' : 'string'))
@@ -80,7 +78,7 @@ export function parseSave(value: unknown): SaveAuctionRequest {
   const nullable = (field: Exclude<(typeof fields)[number], 'depositRequired'>) =>
     body[field] === '' ? null : (body[field] as string | null);
   return {
-    ...(hasSeller ? { sellerId: body.sellerId as string | null } : {}),
+    sellerId: body.sellerId as string | null,
     version: version(body.version),
     description: nullable('description'),
     closesAt: nullable('closesAt'),

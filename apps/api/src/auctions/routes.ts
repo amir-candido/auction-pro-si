@@ -5,6 +5,7 @@ import { withIdentity } from '../db/identity-transaction.ts';
 import * as auctions from './queries.ts';
 import { parsePublish, parseSave } from './contract.ts';
 import type { Pool, PoolClient } from 'pg';
+import type { ImageStorage } from '../image-storage.ts';
 
 export type AuctionRoutesConfig = {
   staffPool: Pool;
@@ -12,6 +13,7 @@ export type AuctionRoutesConfig = {
   issuer: string;
   clientId: string;
   getKey: JWTVerifyGetKey;
+  imageStorage?: ImageStorage;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,7 +46,8 @@ export function auctionRoutes(config: AuctionRoutesConfig) {
   });
   router.use('/staff/auctions', express.json({ limit: '64kb' }), authenticate(config));
   const operation =
-    (action: (client: PoolClient, req: express.Request) => Promise<unknown>, status = 200) =>
+    <T>(action: (client: PoolClient, req: express.Request) => Promise<T>, status = 200,
+      finish?: (result: T) => Promise<unknown>) =>
     async (req: express.Request, res: express.Response) => {
       try {
         const result = await withIdentity(
@@ -53,7 +56,7 @@ export function auctionRoutes(config: AuctionRoutesConfig) {
           'write',
           (client) => action(client, req),
         );
-        res.status(status).json(result);
+        res.status(status).json(finish ? await finish(result) : result);
       } catch (error) {
         const code = (error as { code?: string }).code;
         if (code === '42501') {
@@ -113,7 +116,15 @@ export function auctionRoutes(config: AuctionRoutesConfig) {
         e.code = '22023';
         throw e;
       }
-      return auctions.deleteDraft(client, req.params.id, parsePublish(req.body).version);
+      const version = parsePublish(req.body).version;
+      const result = await client.query('SELECT auction_app.delete_draft_with_images($1, $2) AS image_keys', [req.params.id, version]);
+      return { imageKeys: result.rows[0].image_keys as string[] };
+    }, 200, async (result: { imageKeys: string[] }) => {
+      for (const key of result.imageKeys) {
+        try { await config.imageStorage?.remove(key); }
+        catch { console.error(JSON.stringify({ event: 'auction_image_cleanup_failed' })); }
+      }
+      return { deleted: true };
     }),
   );
   router.post(

@@ -4,6 +4,7 @@ import { createApp } from './app.ts';
 import { checkBidderDatabase, checkAuctionDatabases } from './db/runtime-checks.ts';
 import { createSigningKeyResolver } from './auth/cognito.ts';
 import type { readConfig } from './config.ts';
+import { localImageStorage } from './image-storage.ts';
 
 export async function createRuntime(
   config: ReturnType<typeof readConfig>,
@@ -42,6 +43,7 @@ export async function createRuntime(
         issuer: config.auctions.issuer,
         clientId: config.auctions.clientId,
         getKey: createSigningKeyResolver(config.auctions.issuer, fetchKeys),
+        imageStorage: config.imageStorageDirectory ? localImageStorage(config.imageStorageDirectory) : undefined,
       };
     }
     const app = createApp({

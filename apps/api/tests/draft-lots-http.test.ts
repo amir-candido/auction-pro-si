@@ -48,6 +48,7 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
       headers,
       body: JSON.stringify({
         version: 0,
+        sellerId: null,
         title: 'Synthetic auction',
         description: null,
         closesAt: null,

@@ -1,5 +1,99 @@
 # Current handoff
 
+On 2026-12-22, the owner reported that the requested synthetic browser checks passed, including
+auction images and defaults, lot photos and list, navigation, unsaved-change prompts, and draft
+deletion. This supersedes the earlier pending-browser notes below. Deployed verification and release
+acceptance remain separate.
+
+The staff auction editor now stages featured image selection or removal with other form edits.
+Saving persists the auction first, then its image; a failed image request keeps the selection for
+retry. See [evidence](docs/evidence/auction-image-form/local-verification.md). Synthetic browser
+verification of this workflow is next.
+
+Regional defaults now appear under Auctions in Settings. New auction forms prefill the configured
+time zone, premium, terms, deposit, bid increment and collection location; existing auctions retain
+their saved values. Soft-close defaults remain for the reviewed scheduling workflow. See
+[evidence](docs/evidence/auction-settings-defaults/local-verification.md); synthetic browser
+verification of the new settings and creation flow is next.
+
+The synthetic browser harness is running on API port 3000 and sign-in port 3101 against the
+existing `auction_browser_test_8ed9ff72c6a8475aa34699553ae721fa` database. Staff web is on
+`http://127.0.0.1:5173/staff/auctions` and bidder web is on `http://127.0.0.1:5174/auctions`.
+Both pages and their public API proxies returned 200; the synthetic sign-in endpoint returned 302.
+The existing synthetic database was preserved. The owner reported that the requested synthetic
+browser checks passed; see [evidence](docs/evidence/auction-code-quality/local-verification.md).
+
+The owner approved the auction code-quality review recommendations, one slice at a time, while
+retaining the TypeScript explanations in the auction client. The bidder detail message and its
+contract-shaped route test, shared image module, narrower route dependencies, deletion cleanup,
+route-derived staff lot view, removal of the duplicate handled-path state, and explicit HTTP seller
+field are locally implemented and checked. The bidder loading-to-empty state is covered by the
+route test. The editor separation review is complete: keep the current workflow together because
+extracting its form would spread shared state and operations across a broad interface. See
+[evidence](docs/evidence/auction-code-quality/local-verification.md). The owner reported the
+requested synthetic browser checks passed and subsequently confirmed viewing the published
+synthetic Summer Lever Collection auction's detail page in the bidder browser UI.
+
+The Auctions title now appears only on the auction list; auction creation and edit screens have
+breadcrumbs above the form. Staff tests, type checking and targeted lint pass. Browser visual
+verification remains open; see [evidence](docs/evidence/auction-editor-breadcrumbs/local-verification.md).
+
+The lot-screen breadcrumbs now appear above the card in place of the Auctions title, as requested.
+The staff suite, type check and targeted lint pass; browser visual verification is next. See
+[evidence](docs/evidence/staff-lot-breadcrumbs/local-verification.md).
+
+The owner requested removal of remaining Back to auction(s) links. They are removed from staff
+Settings and bidder detail and error views; local checks passed. See
+[evidence](docs/evidence/remove-back-to-auctions/local-verification.md). Browser verification remains open.
+
+The owner requested breadcrumbs in place of Back to auction on the staff lot screens. The
+working-tree implementation and connected staff tests cover navigation and unsaved changes;
+see [evidence](docs/evidence/staff-lot-breadcrumbs/local-verification.md). Browser verification is next.
+
+The owner reported an unnecessary discard prompt when returning from an unchanged lot editor.
+The working-tree fix compares form values with their initial values; the connected staff regression
+passes for unchanged, changed and restored fields. See [evidence](docs/evidence/lot-editor-unsaved-prompt/local-verification.md).
+The owner can verify the behavior in the synthetic browser.
+
+The owner approved a searchable staff lot table with 25 rows per page. It is locally implemented
+with client-side pagination and currency display; see [evidence](docs/evidence/staff-lot-table/local-verification.md).
+Real-browser verification is next. The existing API still loads the full lot list.
+
+The owner successfully deleted synthetic `New Auction` in the browser, but reported an erroneous
+"This auction is unavailable" message alongside success. A staff editor regression reproduced the
+message; the working-tree navigation fix passes that regression. The owner should retry deletion
+with another synthetic draft in the browser to verify the message is gone.
+
+The owner approved deleting a never-published draft together with its lots, photos, registrations,
+and auction and lot audit history. Migration 023 and the staff confirmation implement this in the
+working tree; image files are cleaned up after commit on a best-effort basis. The reported synthetic
+`New Auction` was present with three lots at the time of the earlier check. The HTTP regression first returned 409 and now passes;
+the focused database/HTTP suite passed 26 tests and the updated authorization suite passed 17.
+The migration 023 upgrade test preserves an existing lot. After correcting the Node/jsdom request
+signal boundary in the test setup, all 24 staff tests pass. The synthetic browser harness was
+restarted on the same saved database; its API and staff page return 200, and `New Auction` still
+had three lots before the owner deleted it. See
+[evidence](docs/evidence/delete-auction-draft/local-verification.md).
+
+The owner moved lot photo controls into the selected lot's editor and requested bulk upload. The
+staff editor now hides other lots while editing, supports selecting multiple photos, reports partial
+uploads and keeps the lot version current; see [evidence](docs/evidence/draft-lot-photos/local-verification.md).
+The connected synthetic staff test covers the workflow. Real-browser verification remains open.
+
+The owner agreed to one optional featured image per auction, ordered multiple lot photos, and
+starting with the auction image using local storage and an S3-ready boundary. The featured image
+slice is locally implemented and verified with synthetic tests; see the
+[proposal](issues/story-002-prepare-and-publish-an-auction/06-auction-images-proposal.md) and
+[evidence](docs/evidence/auction-featured-image/local-verification.md). The synthetic harness was
+restarted on the existing browser test database and its public auction endpoint returns 200.
+Draft lot photo upload, ordering and removal are also locally implemented and verified; see
+[evidence](docs/evidence/draft-lot-photos/local-verification.md). The synthetic harness was
+restarted with migration 022. Real-browser verification is next. Public lot photos require the
+accepted lot deadline and closing-group visibility rules, which the current lot schema does not
+yet implement. An S3 adapter and reconciliation of unreferenced files remain follow-ups. The owner asked
+to proceed without interrupting for ordinary command approvals; sandbox enforcement and existing
+stop conditions still apply.
+
 The owner removed seller creation from the auction management page. Staff create sellers on the
 Sellers page and select existing sellers in the auction editor.
 

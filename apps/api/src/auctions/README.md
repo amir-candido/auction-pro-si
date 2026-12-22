@@ -7,6 +7,32 @@ are authoritative for lifecycle, locks, authorization and audit. The TypeScript 
 [contracts/auctions.ts](../../../../contracts/auctions.ts). Types describe JSON; they do not validate
 responses received over the network.
 
+## Featured image
+
+Saved auctions may have one optional featured image. Active staff can replace or remove it;
+each change checks the auction version and records its actor and image keys in publication audit.
+The staff editor lets users select or remove an image along with other edits, then saves the auction
+before sending the image change. If the image request fails, the editor retains the selection and
+reports that the auction was saved separately. PNG, JPEG and WebP files up to 2 MiB
+are accepted; the API validates the declared type and file signature. Draft images are visible
+only through the authenticated staff route. Public reads use the published-auction RLS policy.
+
+Set `AUCTION_IMAGE_DIRECTORY` to a persistent local directory to enable local image storage. The
+synthetic browser harness uses `tmp/browser-images/<database-name>`. Without a configured store
+image writes return 503. This filesystem
+adapter is for local development, not a production storage design. The storage interface supports
+an S3 adapter, but that adapter and migration between stores remain future work.
+
+`PUT /staff/auctions/:id/featured-image` takes `{ "version": 1, "image": "data:image/png;base64,..." }`;
+`DELETE` takes `{ "version": 1 }`. Each returns the new version. Authenticated staff can `GET`
+that path; `GET /auctions/:id/featured-image` serves only a published auction's image. A missing
+image returns 404. Responses use `no-store` and `nosniff`.
+
+The API stores a new file before committing its database reference. It removes replaced files only
+after a confirmed commit and removes a new file on a definite version or authorization rejection.
+An uncertain or unexpected database failure, failed cleanup or interrupted process can leave an unreferenced
+file; storage reconciliation is a follow-up before production. Deleted draft cleanup is best effort.
+
 | Operation                          | Request                         | Success                                                |
 | ---------------------------------- | ------------------------------- | ------------------------------------------------------ |
 | `GET /auctions`                    | Public                          | 200, array of public auctions                          |
@@ -14,11 +40,10 @@ responses received over the network.
 | `GET /staff/auctions`              | Staff                           | 200, array of staff auctions                           |
 | `POST /staff/auctions`             | Staff, full details and version 0 | 201, `{ "id": "uuid", "version": 1 }` |
 | `PUT /staff/auctions/:id`          | Staff, full details and version | 200, `{ "version": 1 }`                                |
-| `DELETE /staff/auctions/:id`       | Staff, `{ "version": 1 }` for a saved draft | 200, `{ "deleted": true }` |
+| `DELETE /staff/auctions/:id`       | Staff, `{ "version": 1 }` for a never-published draft; deletes its lots, photos, registrations and related audit history | 200, `{ "deleted": true }` |
 | `POST /staff/auctions/:id/publish` | Staff, `{ "version": 1 }`       | 200, `{ "version": 2 }`                                |
 
-A save requires these keys, with all existing editable properties present even for incomplete drafts;
-`sellerId` is optional for compatibility with existing callers:
+A save requires these keys, with all existing editable properties present even for incomplete drafts:
 
 ```json
 {
@@ -49,8 +74,7 @@ defaults, but cannot add lots until both are set. Defaults are set together and 
 New draft lot forms start with the saved defaults, which staff may override before saving;
 later default changes do not alter existing lots.
 
-`sellerId` is a seller UUID or null. When omitted on an update, the saved seller is preserved;
-when supplied on a draft, it selects or clears the seller. A draft can be saved without a seller,
+`sellerId` is a seller UUID or null. On a draft, it selects or clears the seller. A draft can be saved without a seller,
 but publishing requires one. Published seller changes return 409. Existing published auctions
 without a seller remain editable, while assigning a seller to them remains deferred. Seller changes
 are audited in the same transaction as the save. The public projection excludes the seller ID.
@@ -85,12 +109,14 @@ and unexpected operation failures 503. The 409 intentionally does not distinguis
 JSON body size is limited to 64 KB. Database error details and submitted content are not returned.
 For a conflict, staff reload the list and reselect the auction before editing again.
 
-Deleting a current draft permanently removes it and its publication audit history as an
-owner-approved exception. A stale, published, missing, or referenced auction returns 409; related
-records are preserved. The staff UI requests confirmation before deletion.
+Deleting a current draft permanently removes its lots, photos, registrations, and related auction
+and lot audit history as an owner-approved exception. A stale, published, or missing auction, or
+one with other related records that prevent deletion, returns 409 and leaves the records intact.
+Image files are removed after commit on a best-effort basis. The staff UI requests confirmation
+before deletion.
 
-The four additional fields change the full-replacement request; all consumers must send them, using
-null when absent. Coordinate independently deployed consumers before deployment. The earlier
+The full-replacement request requires `sellerId` as well as all editable properties; send null for
+an unassigned seller. Coordinate independently deployed consumers before deployment. The earlier
 response projection and full-replacement request also changed previously exposed behavior: the old
 staff response included database column names, and old saves accepted missing and unknown fields.
 Update any independently deployed consumers before deployment. The checked-in staff client uses the

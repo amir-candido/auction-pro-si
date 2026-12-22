@@ -31,6 +31,29 @@ CREATE SCHEMA auction_app;
 ALTER SCHEMA auction_app OWNER TO auction_owner;
 
 --
+-- Name: add_draft_lot_photo(uuid, uuid, integer, uuid, text); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.add_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, content_type text) RETURNS TABLE(new_version integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); next_position integer;
+BEGIN
+  PERFORM 1 FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot SET version = version + 1 WHERE id = target AND auction_id = draft AND version = expected;
+  IF NOT FOUND THEN RAISE EXCEPTION 'lot changed or unavailable' USING ERRCODE = '40001'; END IF;
+  SELECT COALESCE(MAX(ordinal), 0) + 1 INTO next_position FROM auction_app.lot_photo WHERE lot_id = target;
+  INSERT INTO auction_app.lot_photo (id, lot_id, image_type, ordinal) VALUES (photo, target, content_type, next_position);
+  INSERT INTO auction_app.lot_audit (lot_id, actor_id, action, photo_id, photo_ordinal) VALUES (target, actor, 'photo_added', photo, next_position);
+  RETURN QUERY SELECT expected + 1;
+END $$;
+
+
+ALTER FUNCTION auction_app.add_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, content_type text) OWNER TO auction_owner;
+
+--
 -- Name: create_draft(); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -104,22 +127,46 @@ CREATE FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) R
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'auction_app'
     AS $$
+BEGIN
+  PERFORM auction_app.delete_draft_with_images(draft, expected_version);
+END $$;
+
+
+ALTER FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) OWNER TO auction_owner;
+
+--
+-- Name: delete_draft_with_images(uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.delete_draft_with_images(draft uuid, expected_version integer) RETURNS text[]
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
 DECLARE
   actor uuid := auction_app.lock_staff_actor();
   item auction_app.auction%ROWTYPE;
+  image_keys text[];
 BEGIN
   SELECT * INTO item FROM auction_app.auction WHERE id = draft FOR UPDATE;
   IF NOT FOUND OR item.status <> 'draft' OR item.published_at IS NOT NULL OR item.version IS DISTINCT FROM expected_version THEN
     RAISE EXCEPTION 'draft changed or unavailable' USING ERRCODE = '40001';
   END IF;
+  SELECT COALESCE(array_agg(p.id::text), ARRAY[]::text[]) INTO image_keys
+    FROM auction_app.lot_photo p JOIN auction_app.lot l ON l.id = p.lot_id WHERE l.auction_id = draft;
+  IF item.featured_image_key IS NOT NULL THEN image_keys := array_append(image_keys, item.featured_image_key::text); END IF;
+  DELETE FROM auction_app.lot_photo WHERE lot_id IN (SELECT id FROM auction_app.lot WHERE auction_id = draft);
+  DELETE FROM auction_app.lot_audit WHERE lot_id IN (SELECT id FROM auction_app.lot WHERE auction_id = draft);
+  DELETE FROM auction_app.lot WHERE auction_id = draft;
+  DELETE FROM auction_app.registration WHERE auction_id = draft;
   DELETE FROM auction_app.publication_audit WHERE auction_id = draft;
   DELETE FROM auction_app.auction WHERE id = draft;
+  RETURN image_keys;
 EXCEPTION WHEN foreign_key_violation THEN
   RAISE EXCEPTION 'draft has related records' USING ERRCODE = '40001';
 END $$;
 
 
-ALTER FUNCTION auction_app.delete_draft(draft uuid, expected_version integer) OWNER TO auction_owner;
+ALTER FUNCTION auction_app.delete_draft_with_images(draft uuid, expected_version integer) OWNER TO auction_owner;
 
 --
 -- Name: edit_draft_lot(uuid, uuid, integer, text, text, bigint, bigint); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -164,6 +211,25 @@ END $$;
 ALTER FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) OWNER TO auction_owner;
 
 --
+-- Name: list_draft_lot_photos(uuid, uuid); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.list_draft_lot_photos(draft uuid, target uuid) RETURNS TABLE(id uuid, image_type text, ordinal integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+BEGIN
+  PERFORM auction_app.lock_staff_actor();
+  PERFORM 1 FROM auction_app.auction a JOIN auction_app.lot l ON l.auction_id = a.id
+    WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 AND l.id = target;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft lot unavailable' USING ERRCODE = '40001'; END IF;
+  RETURN QUERY SELECT p.id, p.image_type, p.ordinal FROM auction_app.lot_photo p WHERE p.lot_id = target ORDER BY p.ordinal;
+END $$;
+
+
+ALTER FUNCTION auction_app.list_draft_lot_photos(draft uuid, target uuid) OWNER TO auction_owner;
+
+--
 -- Name: list_draft_lots(uuid); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -205,6 +271,33 @@ END $$;
 
 
 ALTER FUNCTION auction_app.lock_staff_actor() OWNER TO auction_owner;
+
+--
+-- Name: move_draft_lot_photo(uuid, uuid, integer, uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.move_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, direction integer) RETURNS TABLE(new_version integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); current_position integer; neighbor uuid;
+BEGIN
+  IF direction NOT IN (-1, 1) THEN RAISE EXCEPTION 'invalid direction' USING ERRCODE = '22023'; END IF;
+  PERFORM 1 FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot SET version = version + 1 WHERE id = target AND auction_id = draft AND version = expected;
+  IF NOT FOUND THEN RAISE EXCEPTION 'lot changed or unavailable' USING ERRCODE = '40001'; END IF;
+  SELECT ordinal INTO current_position FROM auction_app.lot_photo WHERE id = photo AND lot_id = target;
+  SELECT id INTO neighbor FROM auction_app.lot_photo WHERE lot_id = target AND ordinal = current_position + direction;
+  IF neighbor IS NULL THEN RAISE EXCEPTION 'photo unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot_photo SET ordinal = CASE WHEN id = photo THEN current_position + direction ELSE current_position END
+    WHERE id IN (photo, neighbor);
+  INSERT INTO auction_app.lot_audit (lot_id, actor_id, action, photo_id, previous_photo_ordinal, photo_ordinal) VALUES (target, actor, 'photo_moved', photo, current_position, current_position + direction);
+  RETURN QUERY SELECT expected + 1;
+END $$;
+
+
+ALTER FUNCTION auction_app.move_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, direction integer) OWNER TO auction_owner;
 
 --
 -- Name: publish_draft(uuid, integer); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -251,6 +344,30 @@ END $$;
 
 
 ALTER FUNCTION auction_app.read_auctioneer_settings() OWNER TO auction_owner;
+
+--
+-- Name: remove_draft_lot_photo(uuid, uuid, integer, uuid); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.remove_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid) RETURNS TABLE(new_version integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); old_position integer;
+BEGIN
+  PERFORM 1 FROM auction_app.auction a WHERE a.id = draft AND a.status = 'draft' AND a.version > 0 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'draft unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot SET version = version + 1 WHERE id = target AND auction_id = draft AND version = expected;
+  IF NOT FOUND THEN RAISE EXCEPTION 'lot changed or unavailable' USING ERRCODE = '40001'; END IF;
+  DELETE FROM auction_app.lot_photo WHERE id = photo AND lot_id = target RETURNING ordinal INTO old_position;
+  IF NOT FOUND THEN RAISE EXCEPTION 'photo unavailable' USING ERRCODE = '40001'; END IF;
+  UPDATE auction_app.lot_photo SET ordinal = ordinal - 1 WHERE lot_id = target AND ordinal > old_position;
+  INSERT INTO auction_app.lot_audit (lot_id, actor_id, action, photo_id, previous_photo_ordinal) VALUES (target, actor, 'photo_removed', photo, old_position);
+  RETURN QUERY SELECT expected + 1;
+END $$;
+
+
+ALTER FUNCTION auction_app.remove_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid) OWNER TO auction_owner;
 
 --
 -- Name: save_auction_details(uuid, integer, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
@@ -394,6 +511,34 @@ END $$;
 
 ALTER FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
 
+--
+-- Name: set_auction_featured_image(uuid, integer, uuid, text); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.set_auction_featured_image(target uuid, expected_version integer, new_key uuid, new_type text) RETURNS TABLE(new_version integer, previous_key uuid)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
+BEGIN
+  IF (new_key IS NULL) <> (new_type IS NULL) OR
+    (new_type IS NOT NULL AND new_type NOT IN ('image/png', 'image/jpeg', 'image/webp')) THEN
+    RAISE EXCEPTION 'invalid image' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO previous FROM auction_app.auction WHERE id = target FOR NO KEY UPDATE;
+  IF NOT FOUND OR previous.version <> expected_version THEN
+    RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
+  END IF;
+  UPDATE auction_app.auction SET featured_image_key = new_key, featured_image_type = new_type,
+    version = version + 1 WHERE id = target;
+  INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_image_key, image_key)
+    VALUES (target, actor, 'featured_image_changed', previous.featured_image_key, new_key);
+  RETURN QUERY SELECT previous.version + 1, previous.featured_image_key;
+END $$;
+
+
+ALTER FUNCTION auction_app.set_auction_featured_image(target uuid, expected_version integer, new_key uuid, new_type text) OWNER TO auction_owner;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -423,11 +568,14 @@ CREATE TABLE auction_app.auction (
     default_opening_bid_cents bigint,
     default_bid_increment_cents bigint,
     seller_id uuid,
+    featured_image_key uuid,
+    featured_image_type text,
     CONSTRAINT auction_bid_defaults_pair CHECK (((default_opening_bid_cents IS NULL) = (default_bid_increment_cents IS NULL))),
     CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
     CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT auction_default_bid_increment_cents_check CHECK ((default_bid_increment_cents > 0)),
     CONSTRAINT auction_default_opening_bid_cents_check CHECK ((default_opening_bid_cents >= 0)),
+    CONSTRAINT auction_featured_image_pair CHECK ((((featured_image_key IS NULL) AND (featured_image_type IS NULL)) OR ((featured_image_key IS NOT NULL) AND (featured_image_type IS NOT NULL) AND (featured_image_type = ANY (ARRAY['image/png'::text, 'image/jpeg'::text, 'image/webp'::text]))))),
     CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
 );
 
@@ -610,13 +758,34 @@ CREATE TABLE auction_app.lot_audit (
     lot_id uuid NOT NULL,
     actor_id uuid NOT NULL,
     action text NOT NULL,
-    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL
+    occurred_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    photo_id uuid,
+    previous_photo_ordinal integer,
+    photo_ordinal integer
 );
 
 ALTER TABLE ONLY auction_app.lot_audit FORCE ROW LEVEL SECURITY;
 
 
 ALTER TABLE auction_app.lot_audit OWNER TO auction_owner;
+
+--
+-- Name: lot_photo; Type: TABLE; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE TABLE auction_app.lot_photo (
+    id uuid NOT NULL,
+    lot_id uuid NOT NULL,
+    image_type text NOT NULL,
+    ordinal integer NOT NULL,
+    CONSTRAINT lot_photo_image_type_check CHECK ((image_type = ANY (ARRAY['image/png'::text, 'image/jpeg'::text, 'image/webp'::text]))),
+    CONSTRAINT lot_photo_ordinal_check CHECK ((ordinal > 0))
+);
+
+ALTER TABLE ONLY auction_app.lot_photo FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE auction_app.lot_photo OWNER TO auction_owner;
 
 --
 -- Name: publication_audit; Type: TABLE; Schema: auction_app; Owner: auction_owner
@@ -631,7 +800,9 @@ CREATE TABLE auction_app.publication_audit (
     previous_terms text,
     previous_terms_version integer,
     previous_seller_id uuid,
-    seller_id uuid
+    seller_id uuid,
+    previous_image_key uuid,
+    image_key uuid
 );
 
 ALTER TABLE ONLY auction_app.publication_audit FORCE ROW LEVEL SECURITY;
@@ -771,6 +942,22 @@ ALTER TABLE ONLY auction_app.lot_audit
 
 
 --
+-- Name: lot_photo lot_photo_lot_id_ordinal_key; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_photo
+    ADD CONSTRAINT lot_photo_lot_id_ordinal_key UNIQUE (lot_id, ordinal) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: lot_photo lot_photo_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_photo
+    ADD CONSTRAINT lot_photo_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: lot lot_pkey; Type: CONSTRAINT; Schema: auction_app; Owner: auction_owner
 --
 
@@ -886,6 +1073,14 @@ ALTER TABLE ONLY auction_app.lot_audit
 
 ALTER TABLE ONLY auction_app.lot_audit
     ADD CONSTRAINT lot_audit_lot_id_fkey FOREIGN KEY (lot_id) REFERENCES auction_app.lot(id);
+
+
+--
+-- Name: lot_photo lot_photo_lot_id_fkey; Type: FK CONSTRAINT; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE ONLY auction_app.lot_photo
+    ADD CONSTRAINT lot_photo_lot_id_fkey FOREIGN KEY (lot_id) REFERENCES auction_app.lot(id);
 
 
 --
@@ -1070,6 +1265,26 @@ ALTER TABLE auction_app.lot ENABLE ROW LEVEL SECURITY;
 ALTER TABLE auction_app.lot_audit ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: lot_audit lot_audit_owner_draft_delete; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY lot_audit_owner_draft_delete ON auction_app.lot_audit FOR DELETE TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM (auction_app.lot l
+     JOIN auction_app.auction a ON ((a.id = l.auction_id)))
+  WHERE ((l.id = lot_audit.lot_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
+
+
+--
+-- Name: lot_audit lot_audit_owner_draft_select; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY lot_audit_owner_draft_select ON auction_app.lot_audit FOR SELECT TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM (auction_app.lot l
+     JOIN auction_app.auction a ON ((a.id = l.auction_id)))
+  WHERE ((l.id = lot_audit.lot_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
+
+
+--
 -- Name: lot_audit lot_audit_owner_insert; Type: POLICY; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1083,6 +1298,21 @@ CREATE POLICY lot_audit_owner_insert ON auction_app.lot_audit FOR INSERT TO auct
 --
 
 CREATE POLICY lot_owner_access ON auction_app.lot TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM auction_app.staff_account)));
+
+
+--
+-- Name: lot_photo; Type: ROW SECURITY; Schema: auction_app; Owner: auction_owner
+--
+
+ALTER TABLE auction_app.lot_photo ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: lot_photo lot_photo_owner; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY lot_photo_owner ON auction_app.lot_photo TO auction_owner USING ((EXISTS ( SELECT 1
    FROM auction_app.staff_account))) WITH CHECK ((EXISTS ( SELECT 1
    FROM auction_app.staff_account)));
 
@@ -1142,6 +1372,24 @@ ALTER TABLE auction_app.registration ENABLE ROW LEVEL SECURITY;
 CREATE POLICY registration_for_owner ON auction_app.registration FOR SELECT TO bidder_read USING ((EXISTS ( SELECT 1
    FROM auction_app.account active_account
   WHERE (active_account.id = registration.bidder_account_id))));
+
+
+--
+-- Name: registration registration_owner_draft_delete; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY registration_owner_draft_delete ON auction_app.registration FOR DELETE TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.auction a
+  WHERE ((a.id = registration.auction_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
+
+
+--
+-- Name: registration registration_owner_draft_select; Type: POLICY; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE POLICY registration_owner_draft_select ON auction_app.registration FOR SELECT TO auction_owner USING ((EXISTS ( SELECT 1
+   FROM auction_app.auction a
+  WHERE ((a.id = registration.auction_id) AND (a.status = 'draft'::text) AND (a.published_at IS NULL)))));
 
 
 --
@@ -1241,6 +1489,14 @@ GRANT USAGE ON SCHEMA auction_app TO public_read;
 
 
 --
+-- Name: FUNCTION add_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, content_type text); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.add_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, content_type text) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.add_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, content_type text) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION create_draft(); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1273,6 +1529,14 @@ GRANT ALL ON FUNCTION auction_app.delete_draft(draft uuid, expected_version inte
 
 
 --
+-- Name: FUNCTION delete_draft_with_images(draft uuid, expected_version integer); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.delete_draft_with_images(draft uuid, expected_version integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.delete_draft_with_images(draft uuid, expected_version integer) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION edit_draft_lot(draft uuid, target_lot uuid, expected_version integer, lot_title text, lot_description text, opening_bid bigint, increment bigint); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1286,6 +1550,14 @@ GRANT ALL ON FUNCTION auction_app.edit_draft_lot(draft uuid, target_lot uuid, ex
 
 REVOKE ALL ON FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.edit_seller(seller_key uuid, data jsonb) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION list_draft_lot_photos(draft uuid, target uuid); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.list_draft_lot_photos(draft uuid, target uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.list_draft_lot_photos(draft uuid, target uuid) TO staff_runtime;
 
 
 --
@@ -1304,6 +1576,14 @@ REVOKE ALL ON FUNCTION auction_app.lock_staff_actor() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION move_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, direction integer); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.move_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, direction integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.move_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid, direction integer) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION publish_draft(draft uuid, expected_version integer); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1317,6 +1597,14 @@ GRANT ALL ON FUNCTION auction_app.publish_draft(draft uuid, expected_version int
 
 REVOKE ALL ON FUNCTION auction_app.read_auctioneer_settings() FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.read_auctioneer_settings() TO staff_runtime;
+
+
+--
+-- Name: FUNCTION remove_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.remove_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.remove_draft_lot_photo(draft uuid, target uuid, expected integer, photo uuid) TO staff_runtime;
 
 
 --
@@ -1340,6 +1628,14 @@ GRANT ALL ON FUNCTION auction_app.save_auctioneer_settings(data jsonb) TO staff_
 
 REVOKE ALL ON FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION auction_app.save_draft(draft uuid, expected_version integer, data jsonb) TO staff_runtime;
+
+
+--
+-- Name: FUNCTION set_auction_featured_image(target uuid, expected_version integer, new_key uuid, new_type text); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.set_auction_featured_image(target uuid, expected_version integer, new_key uuid, new_type text) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.set_auction_featured_image(target uuid, expected_version integer, new_key uuid, new_type text) TO staff_runtime;
 
 
 --
@@ -1459,6 +1755,20 @@ GRANT SELECT(collection_location) ON TABLE auction_app.auction TO public_read;
 --
 
 GRANT SELECT(collection_instructions) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.featured_image_key; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(featured_image_key) ON TABLE auction_app.auction TO public_read;
+
+
+--
+-- Name: COLUMN auction.featured_image_type; Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+GRANT SELECT(featured_image_type) ON TABLE auction_app.auction TO public_read;
 
 
 --

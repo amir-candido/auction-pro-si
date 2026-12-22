@@ -34,11 +34,6 @@ export async function createDraft(client: PoolClient) {
   return { id: (await client.query('SELECT auction_app.create_draft() AS id')).rows[0].id };
 }
 
-export async function deleteDraft(client: PoolClient, id: string, version: number) {
-  await client.query('SELECT auction_app.delete_draft($1, $2)', [id, version]);
-  return { deleted: true };
-}
-
 export async function saveAuction(
   client: PoolClient,
   id: string,

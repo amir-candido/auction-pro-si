@@ -4,6 +4,7 @@ import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../src/app.ts';
 import { createFixture } from './support.ts';
+import { localImageStorage } from '../src/image-storage.ts';
 
 const fixture = await createFixture({
   seedRegistrationData: false,
@@ -40,6 +41,7 @@ const api = createApp({
     issuer,
     clientId: fixture.config.clientId,
     getKey: fixture.config.getKey,
+    imageStorage: localImageStorage(`tmp/browser-images/${process.env.BROWSER_DATABASE ?? 'auction_browser'}`),
   },
 }).listen(Number(process.env.BROWSER_API_PORT ?? 3000), '127.0.0.1');
 const auth = express();

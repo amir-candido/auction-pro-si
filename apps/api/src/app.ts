@@ -4,6 +4,8 @@ import { auctionRoutes, type AuctionRoutesConfig } from './auctions/routes.ts';
 import { settingsRoutes } from './settings/routes.ts';
 import { lotRoutes } from './lots/routes.ts';
 import { sellerRoutes } from './sellers/routes.ts';
+import { auctionImageRoutes } from './auctions/image-routes.ts';
+import { lotPhotoRoutes } from './lots/photo-routes.ts';
 
 export type AppDependencies = RegistrationDependencies & {
   trustedHosts: readonly string[];
@@ -30,6 +32,8 @@ export function createApp(config: AppDependencies) {
     }),
   );
   if (config.auctions) {
+    app.use(auctionImageRoutes(config.auctions));
+    app.use(lotPhotoRoutes(config.auctions));
     app.use(sellerRoutes(config.auctions));
     app.use(lotRoutes(config.auctions));
     app.use(auctionRoutes(config.auctions));

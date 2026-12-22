@@ -28,6 +28,7 @@ function Auctions() {
       ) : (
         auctions.map((auction) => (
           <article key={auction.id} className="account-card">
+            <img src={`/api/auctions/${encodeURIComponent(auction.id)}/featured-image`} alt="" style={{ maxWidth: '100%', maxHeight: '18rem' }} onError={(event) => { event.currentTarget.hidden = true; }} />
             <h2>
               <a href={`/auctions?auction=${encodeURIComponent(auction.id)}`}>{auction.title}</a>
             </h2>
@@ -77,8 +78,7 @@ function Auctions() {
                 <h3>Terms</h3>
                 <p style={{ whiteSpace: 'pre-wrap' }}>{auction.terms}</p>
                 <h3>Lots</h3>
-                <p>No lots have been added yet.</p>
-                <a href="/auctions">Back to auctions</a>
+                <p>Lot details are not available on this page yet.</p>
               </>
             )}
           </article>

@@ -7,7 +7,7 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 #### Staff application architecture
 
 The local staff settings screen persists auctioneer identity, contact, pickup and time-zone fields
-through active-staff authenticated operations with transactional PostgreSQL audit. Staff can save a regional default currency with two decimal places; changing it clears monetary defaults. New auctions capture that currency, and existing auctions retain theirs. Public consumption of business settings and applying other defaults to new auctions are separate; logo upload scope remains to be resolved.
+through active-staff authenticated operations with transactional PostgreSQL audit. Staff can save a regional default currency with two decimal places; changing it clears monetary defaults. New auctions capture that currency, and existing auctions retain theirs. New auction forms prefill the saved time zone, premium, terms, deposit, bid increment and collection location; staff can edit them. Public consumption of business settings and applying soft-close defaults are separate; logo upload scope remains to be resolved.
 
 Auction staff set an opening-bid and fixed-increment default for new auctions. The new draft lot
 form starts with those values and staff may edit them before or after creating the lot.
@@ -251,10 +251,9 @@ premium and an explicit deposit requirement. An auction may be published without
 see its published details and an empty catalogue. Catalogue, schedules, registration and bidding
 are separate capabilities. Staff may edit auction details after creation, including published terms,
 premium, deposit requirement and time zone, with attribution and retained terms history.
-Active staff may permanently delete a saved, never-published draft and its publication audit
-history after confirmation. The operation checks the current version and preserves related records;
-published auctions cannot use this operation. This owner-approved exception is specific to draft
-publication audit history.
+Active staff may permanently delete a saved, never-published draft, its lots, photos, registrations
+and related auction and lot audit history after confirmation. The operation checks the current
+version; published auctions cannot use it. Image file cleanup follows commit on a best-effort basis.
 
 The publication transaction checks current staff activity and permissions, locks the acting account
 then auction, rereads state and decision time, validates publication requirements and rejects stale

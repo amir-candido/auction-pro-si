@@ -41,5 +41,6 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     }
     auctions = {staffDatabaseUrl, publicDatabaseUrl, issuer:staffIssuer, clientId:staffClientId};
   }
-  return { databaseUrl, issuer, clientId, trustedHosts, port, auctions };
+  const imageStorageDirectory = env.AUCTION_IMAGE_DIRECTORY?.trim() || undefined;
+  return { databaseUrl, issuer, clientId, trustedHosts, port, auctions, imageStorageDirectory };
 }

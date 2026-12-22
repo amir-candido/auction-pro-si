@@ -139,7 +139,7 @@ export function createStaffSession(env: Environment) {
       if (!result.access_token) throw new Error('Sign-in could not be completed.');
       token = result.access_token;
       refreshToken = result.refresh_token ?? '';
-      if (saved.path === '/staff/auctions' || saved.path === '/staff/settings') env.cleanUrl(saved.path);
+      if (typeof saved.path === 'string' && /^\/staff\/(?:settings|sellers|auctions(?:\/new|\/[0-9a-f-]{36}\/edit|\/[0-9a-f-]{36}\/lots(?:\/new|\/[0-9a-f-]{36}\/edit)?)?)$/i.test(saved.path)) env.cleanUrl(saved.path);
       return true;
     },
     async signOut() {

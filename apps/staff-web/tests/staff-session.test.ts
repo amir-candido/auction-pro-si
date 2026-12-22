@@ -139,7 +139,7 @@ test('sign-in returns to the requested staff page after a valid callback', async
     domain: 'https://auth.example', clientId: 'client',
     origin: 'https://app.example',
     storage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => { storage.set(k, v); }, removeItem: (k) => { storage.delete(k); } },
-    search: () => search, currentPath: () => '/staff/settings',
+    search: () => search, currentPath: () => '/staff/auctions/11111111-1111-1111-1111-111111111111/lots/22222222-2222-2222-2222-222222222222/edit',
     cleanUrl: (path: string) => { cleaned = path; }, navigate: (url) => { assert.equal(new URL(url).searchParams.get('redirect_uri'), 'https://app.example/staff/auth/callback'); }, crypto,
     fetch: async (_input, init) => {
       assert.equal((init?.body as URLSearchParams).get('redirect_uri'), 'https://app.example/staff/auth/callback');
@@ -150,7 +150,7 @@ test('sign-in returns to the requested staff page after a valid callback', async
   const stored = JSON.parse(storage.get('auctionpro-signin')!);
   search = `?code=synthetic&state=${stored.state}`;
   assert.equal(await session.finishSignIn(), true);
-  assert.equal(cleaned, '/staff/settings');
+  assert.equal(cleaned, '/staff/auctions/11111111-1111-1111-1111-111111111111/lots/22222222-2222-2222-2222-222222222222/edit');
 });
 
 test('rejects a mismatched callback before exchanging its code and clears the callback', async () => {

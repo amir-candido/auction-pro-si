@@ -82,6 +82,7 @@ test('active staff can create and list a seller', async () => {
     const auctionUrl = `http://127.0.0.1:${address.port}/staff/auctions`;
     const details = {
       version: 0,
+      sellerId: null,
       title: 'Synthetic auction',
       description: null,
       closesAt: null,

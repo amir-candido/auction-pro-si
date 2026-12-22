@@ -5,8 +5,10 @@ confirmation explaining that both the draft and its publication audit history wi
 The owner explicitly approved this exception to audit retention on 2026-12-09.
 
 - Only a current, never-published draft can be deleted; the expected version must match.
-- Published auctions and related records remain protected. A draft with related records cannot be
-  deleted; the entire attempt, including audit removal, rolls back.
+- The owner approved deleting the never-published draft's lots, photos, registrations and related
+  auction and lot audit history. Published auctions remain protected. Unknown related records still
+  prevent deletion and roll back the entire transaction. Image files are removed after commit on a
+  best-effort basis; reconciliation remains a follow-up.
 - A successful delete returns staff to the refreshed auction list. A failed refresh remains visible.
 - Current staff authorization, forced RLS and restricted function access remain in force; runtime
   roles have no direct table-delete permission.

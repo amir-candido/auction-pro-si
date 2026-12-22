@@ -2,6 +2,7 @@ import { Notification as Alert } from '../notification.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   Button,
+  BreadcrumbGroup,
   Container,
   ContentLayout,
   FormField,
@@ -28,6 +29,7 @@ import { useNavigationGuard } from '../use-navigation-guard.ts';
 import { AuctionList } from './auction-list.tsx';
 import { AuctionDatePicker } from './auction-date-picker.tsx';
 import { Lots } from '../lots/lots.tsx';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 export function Auctions({
   request,
@@ -41,12 +43,31 @@ export function Auctions({
   onSellers: () => void;
 }) {
   const client = auctionClient(request);
+  const location = useLocation();
+  const routeNavigate = useNavigate();
+  const allowNavigation = useRef(false);
+  const auctionMatch = /^\/staff\/auctions\/([0-9a-f-]{36})\/(edit|lots(?:\/new|\/[0-9a-f-]{36}\/edit)?)$/i.exec(location.pathname);
+  const auctionId = auctionMatch?.[1];
+  const lotsRoute = !!auctionMatch?.[2].startsWith('lots');
+  function go(path: string, replace = false) {
+    allowNavigation.current = true;
+    void routeNavigate(path, { replace });
+    allowNavigation.current = false;
+  }
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [sellers, setSellers] = useState<Array<{ id: string; name: string }>>([]);
+  const [defaults, setDefaults] = useState<{
+    timezone?: string; defaultBuyerPremiumPercent?: string; defaultTerms?: string;
+    defaultDepositRequired?: string; defaultDepositAmountCents?: string;
+    defaultBidIncrementCents?: string; defaultCollectionLocation?: string;
+  }>({});
+  const [settingsLoading, setSettingsLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>();
-  const [managingLots, setManagingLots] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
+  const [pendingImage, setPendingImage] = useState<string | null | undefined>();
+  const managingLots = lotsRoute;
   const [lotDirty, setLotDirty] = useState(false);
   const [lotBusy, setLotBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -56,10 +77,29 @@ export function Auctions({
   const [conflict, setConflict] = useState<'none' | 'needs-reload' | 'reloaded'>('none');
   const busyRef = useRef(false);
   useEffect(() => {
+    let cancelled = false;
+    let url = '';
+    setImageUrl('');
+    if (draft?.id) {
+      void request(`/staff/auctions/${encodeURIComponent(draft.id)}/featured-image`).then(async (response) => {
+        if (!response.ok) return;
+        const blob = await response.blob();
+        if (!cancelled) { url = URL.createObjectURL(blob); setImageUrl(url); }
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [draft?.id, draft?.version, request]);
+  useEffect(() => {
     void request('/staff/sellers').then(async (response) => {
       if (!response.ok) throw new Error('unavailable');
       setSellers(await response.json() as Array<{ id: string; name: string }>);
     }).catch(() => setError('Could not load sellers.'));
+  }, [request]);
+  useEffect(() => {
+    void request('/staff/settings').then(async (response) => {
+      if (!response.ok) throw new Error('unavailable');
+      setDefaults(await response.json());
+    }).catch(() => setError('Could not load auction defaults.')).finally(() => setSettingsLoading(false));
   }, [request]);
   function begin() {
     if (busyRef.current) return false;
@@ -80,7 +120,7 @@ export function Auctions({
   function canDiscard() {
     return (!dirty && !lotDirty) || window.confirm('Discard your unsaved changes?');
   }
-  useNavigationGuard(dirty || lotDirty, busy || lotBusy);
+  useNavigationGuard(dirty || lotDirty, busy || lotBusy, allowNavigation);
   function refreshResult(refresh: { status: 'loaded'; value: Draft[] } | { status: 'failed' }) {
     if (refresh.status === 'loaded') {
       setDrafts(refresh.value);
@@ -110,6 +150,22 @@ export function Auctions({
     void load();
   }, []);
   useEffect(() => {
+    if (location.pathname === '/staff/auctions') {
+      setDraft(undefined); setDirty(false); setLotDirty(false); setPendingImage(undefined);
+      return;
+    }
+    if (location.pathname === '/staff/auctions/new') {
+      if (!settingsLoading && (!draft || draft.id)) create();
+      return;
+    }
+    if (!auctionId || listStatus !== 'loaded') return;
+    if (draft?.id === auctionId) return;
+    const selected = drafts.find((item) => item.id === auctionId);
+    if (!selected) { setDraft(undefined); setError('This auction is unavailable.'); return; }
+    setDraft(selected); setDirty(false); setConflict('none'); setPendingImage(undefined);
+    // A list refresh alone must not replace or reset the active editor.
+  }, [location.pathname, listStatus, settingsLoading]);
+  useEffect(() => {
     if (!dirty && !lotDirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -124,6 +180,7 @@ export function Auctions({
     setNotice('');
     setConflict('none');
     setDirty(false);
+    setPendingImage(undefined);
     setInvalidTimes({ startsAt: false, closesAt: false });
     setDraft({
       id: '',
@@ -134,16 +191,16 @@ export function Auctions({
       title: null,
       description: null,
       closesAt: null,
-      collectionLocation: null,
+      collectionLocation: defaults.defaultCollectionLocation || null,
       collectionInstructions: null,
       startsAt: null,
-      timeZone: null,
-      terms: null,
-      buyerPremiumPercent: null,
-      depositRequired: null,
-      depositAmountCents: null,
+      timeZone: defaults.timezone || null,
+      terms: defaults.defaultTerms || null,
+      buyerPremiumPercent: defaults.defaultBuyerPremiumPercent || null,
+      depositRequired: defaults.defaultDepositRequired === 'yes' ? true : defaults.defaultDepositRequired === 'no' ? false : null,
+      depositAmountCents: defaults.defaultDepositRequired === 'yes' ? defaults.defaultDepositAmountCents || null : null,
       defaultOpeningBidCents: null,
-      defaultBidIncrementCents: null,
+      defaultBidIncrementCents: defaults.defaultBidIncrementCents || null,
     });
   }
   async function save() {
@@ -200,10 +257,31 @@ export function Auctions({
         outcome.refresh.status === 'loaded'
           ? outcome.refresh.value.find((row) => row.id === outcome.result.id)
           : undefined;
-      setDraft(saved ?? { ...draft, id: outcome.result.id, version: outcome.result.version });
+      let savedDraft = saved ?? { ...draft, id: outcome.result.id, version: outcome.result.version };
+      savedDraft = { ...savedDraft, version: outcome.result.version };
+      setDraft(savedDraft);
       setDirty(false);
+      if (!draft.id) go(`/staff/auctions/${outcome.result.id}/edit`, true);
       setNotice(draft.status === 'draft' ? 'Draft saved.' : 'Auction changes saved.');
       refreshResult(outcome.refresh);
+      if (pendingImage !== undefined) {
+        try {
+          const response = await request(`/staff/auctions/${encodeURIComponent(savedDraft.id)}/featured-image`, {
+            method: pendingImage === null ? 'DELETE' : 'PUT',
+            body: JSON.stringify(pendingImage === null ? { version: savedDraft.version } : { version: savedDraft.version, image: pendingImage }),
+          });
+          if (!response.ok) throw new AuctionError(response.status, response.status === 409 ? 'This auction changed. Reload it before trying again.' : 'Could not save the featured image.');
+          const result = await response.json() as { version: number };
+          setDraft({ ...savedDraft, version: result.version });
+          setDrafts((items) => items.map((item) => item.id === savedDraft.id ? { ...item, version: result.version } : item));
+          setPendingImage(undefined);
+        } catch (imageError) {
+          setDirty(true);
+          if (imageError instanceof AuctionError && imageError.status === 409) setConflict('needs-reload');
+          const retry = imageError instanceof AuctionError && imageError.status === 409 ? '' : ' Save again to retry.';
+          setError(`Auction saved, but the featured image save could not be confirmed. ${(imageError as Error).message}${retry}`);
+        }
+      }
     } catch (e) {
       writeFailed(e);
     } finally {
@@ -223,7 +301,7 @@ export function Auctions({
         () => client.publishAuction(draft.id, draft.version),
         () => client.listAuctions(),
       );
-      setDraft(undefined);
+      go('/staff/auctions');
       setNotice('Auction published.');
       refreshResult(outcome.refresh);
     } catch (e) {
@@ -235,7 +313,7 @@ export function Auctions({
   async function deleteDraft() {
     if (!draft?.id || draft.status !== 'draft' || conflict !== 'none' || busyRef.current) return;
     if (
-      !window.confirm('Permanently delete this draft and its audit history? This cannot be undone.')
+      !window.confirm('Permanently delete this draft, its lots, photos, registrations and all related audit history? This cannot be undone.')
     )
       return;
     if (!begin()) return;
@@ -244,7 +322,7 @@ export function Auctions({
         () => client.deleteDraft(draft.id, draft.version),
         () => client.listAuctions(),
       );
-      setDraft(undefined);
+      go('/staff/auctions');
       setDirty(false);
       setNotice('Draft deleted.');
       refreshResult(outcome.refresh);
@@ -260,18 +338,38 @@ export function Auctions({
       setDirty(true);
     }
   }
+  async function changeImage(file?: File) {
+    if (!draft || conflict !== 'none' || !begin()) return;
+    try {
+      let image: string | null = null;
+      if (file) {
+        if (file.size > 2 * 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          throw new Error('Choose a PNG, JPEG or WebP image of at most 2 MiB.');
+        }
+        image = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error('Could not read the image.'));
+          reader.readAsDataURL(file);
+        });
+      }
+      setPendingImage(image === null && !imageUrl ? undefined : image);
+      setDirty(true);
+      setError('');
+    } catch (error) { writeFailed(error); } finally { end(); }
+  }
   function navigate(view: View) {
     if (view === 'settings') { if (!lotBusy && (!managingLots || canDiscard())) onSettings(); }
     else if (view === 'sellers') { if (!lotBusy && (!managingLots || canDiscard())) onSellers(); }
     else if (draft && !busy && !lotBusy && canDiscard()) {
-      setManagingLots(false);
       setDraft(undefined);
       setDirty(false);
+      go('/staff/auctions');
     }
   }
   return (
     <StaffLayout view="auctions" businessName={businessName} onNavigate={navigate}>
-      <ContentLayout header={<Header variant="h1">Auctions</Header>}>
+      <ContentLayout header={draft ? undefined : <Header variant="h1">Auctions</Header>}>
         <SpaceBetween size="l">
           {error && (
             <Alert type="error" dismissible onDismiss={() => setError('')}>
@@ -295,7 +393,7 @@ export function Auctions({
           <SpaceBetween size="m">
             {!draft && (
               <SpaceBetween direction="horizontal" size="s">
-                <Button disabled={busy} variant="primary" onClick={create}>
+                <Button disabled={busy || settingsLoading} variant="primary" onClick={() => { create(); go('/staff/auctions/new'); }}>
                   Create auction
                 </Button>
               </SpaceBetween>
@@ -317,15 +415,27 @@ export function Auctions({
                   onSelect={(item) => {
                     setConflict('none');
                     setDraft(item);
+                    go(`/staff/auctions/${item.id}/edit`);
                     setDirty(false);
                     setInvalidTimes({ startsAt: false, closesAt: false });
                     setError('');
                   }}
                 />
               ))}
-            {draft && managingLots && <Lots auctionId={draft.id} currency={draft.currency} defaultOpeningBidCents={draft.defaultOpeningBidCents} defaultBidIncrementCents={draft.defaultBidIncrementCents} request={request} onBack={() => setManagingLots(false)} onDirtyChange={setLotDirty} onBusyChange={setLotBusy} />}
+            {draft && managingLots && <Lots auctionId={draft.id} auctionTitle={draft.title || ''} currency={draft.currency} defaultOpeningBidCents={draft.defaultOpeningBidCents} defaultBidIncrementCents={draft.defaultBidIncrementCents} request={request} onBack={() => go(`/staff/auctions/${draft.id}/edit`)} onAuctions={() => { setDraft(undefined); setDirty(false); go('/staff/auctions'); }} onDirtyChange={setLotDirty} onBusyChange={setLotBusy} onRoute={go} />}
             {draft && !managingLots && (
               <SpaceBetween size="m">
+                <BreadcrumbGroup
+                  ariaLabel="Breadcrumbs"
+                  items={[
+                    { text: 'Auctions', href: '/staff/auctions' },
+                    { text: draft.id ? draft.title || 'Untitled draft' : 'Create auction', href: location.pathname },
+                  ]}
+                  onFollow={(event) => {
+                    event.preventDefault();
+                    if (event.detail.href === '/staff/auctions') navigate('auctions');
+                  }}
+                />
                 <Container
                   header={
                     draft.id ? (
@@ -342,6 +452,13 @@ export function Auctions({
                         value={draft.title || ''}
                         onChange={({ detail }) => update({ title: detail.value })}
                       />
+                    </FormField>
+                    <FormField label="Featured image" description="PNG, JPEG or WebP, up to 2 MiB. Saved with the auction.">
+                      <SpaceBetween size="s">
+                        {(pendingImage === undefined ? imageUrl : pendingImage) && <img src={(pendingImage === undefined ? imageUrl : pendingImage) || ''} alt={pendingImage ? 'Selected auction featured image' : 'Current auction featured image'} style={{ maxWidth: '20rem', maxHeight: '15rem' }} />}
+                        <input aria-label="Choose featured image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || conflict !== 'none'} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void changeImage(file); }} />
+                        {(pendingImage === undefined ? imageUrl : pendingImage) && <Button disabled={busy || conflict !== 'none'} onClick={() => void changeImage()}>Remove image</Button>}
+                      </SpaceBetween>
                     </FormField>
                     <FormField label="Seller" description="A seller is required before publishing.">
                       <Select disabled={busy || draft.status === 'published'} filteringType="auto" filteringPlaceholder="Search sellers" placeholder="Select a seller" selectedOption={draft.sellerId ? { value: draft.sellerId, label: sellers.find((seller) => seller.id === draft.sellerId)?.name ?? 'Selected seller' } : null} options={[{ value: '', label: 'No seller' }, ...sellers.map((seller) => ({ value: seller.id, label: seller.name }))]} onChange={({ detail }) => update({ sellerId: detail.selectedOption.value || null })} />
@@ -489,7 +606,7 @@ export function Auctions({
                         </Button>
                       )}
                       {draft.status === 'draft' && draft.id && (
-                        <Button disabled={busy || dirty || conflict !== 'none'} onClick={() => setManagingLots(true)}>
+                        <Button disabled={busy || dirty || conflict !== 'none'} onClick={() => go(`/staff/auctions/${draft.id}/lots`)}>
                           Manage lots
                         </Button>
                       )}
