@@ -243,7 +243,14 @@ feature may need less structure. Workers have separate, narrowly authorized inte
 The local publication slice also accepts an optional description, auction closing time, collection
 location and collection instructions and displays supplied values publicly. When both start and
 close are supplied, close must be later. The closing time is not yet connected to lot visibility,
-bidding or closing; those contracts remain under reconciliation.
+bidding or closing; see the accepted [scheduling contract](scheduling.md).
+
+The staff auction editor can copy soft-close window, duration and optional cap defaults into a
+new auction and save overrides with audit. These are stored configuration, not enforced auction
+rules: bidding and closing are not implemented. Existing auctions keep their saved values when
+business defaults change. Ordinary saves cannot change those settings or the start time after a
+published auction opens. See the [HTTP contract](../../apps/api/src/auctions/README.md) and
+[verification record](../evidence/auction-soft-close-settings/local-verification.md).
 
 An active staff member can save an incomplete draft and explicitly publish an auction; drafts are
 private. Publication requires a title, future bidding start, named time zone, terms, an auction currency, buyer

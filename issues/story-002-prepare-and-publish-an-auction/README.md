@@ -23,7 +23,15 @@ contracts and reconcile open decisions when the slice is selected.
 - [Draft auction lots](04-draft-lots.md).
 - [Auction bid defaults](05-auction-bid-defaults.md).
 - [Auction and lot images proposal](06-auction-images-proposal.md).
+- [Shared-auction closing rules first slice](07-closing-rules.md).
+- [Accepted closing and scheduling rules](../../docs/architecture/scheduling.md).
 - Identify actual GitHub implementation issues, their status and blockers during reconciliation.
   GitHub access was unavailable during this organization; no issue number is implied by the story ID.
 - Record agreed acceptance criteria, verification and any additional implementation tasks before
   considering the full story complete. Link evidence and published issues here.
+
+The closing implementation sequence is: (1) enforce whole-auction soft close with bid and close
+transactions, audit, a narrow worker and concurrency tests; (2) add whole-auction hard close;
+(3) add independent lots with simultaneous and staggered deadlines; (4) add linked groups and
+mixed units. Each subsequent slice builds on the relevant earlier behavior and includes bidder
+visibility and applicable authorization, transaction and concurrency checks.

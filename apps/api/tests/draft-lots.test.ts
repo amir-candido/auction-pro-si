@@ -6,6 +6,31 @@ import { createFixture } from './support.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { checkAuctionDatabases } from '../src/db/runtime-checks.ts';
 
+test('soft-close settings migration preserves an existing auction on upgrade', async () => {
+  const fixture = await createFixture({ seedRegistrationData: false });
+  const admin = await fixture.adminConnection();
+  const migrator = await fixture.migratorConnection();
+  const draft = randomUUID();
+  try {
+    await admin.query(`DROP FUNCTION auction_app.save_draft(uuid, integer, jsonb);
+      ALTER FUNCTION auction_app.save_auction_with_seller(uuid, integer, jsonb) RENAME TO save_draft;
+      GRANT EXECUTE ON FUNCTION auction_app.save_draft(uuid, integer, jsonb) TO staff_runtime;
+      ALTER TABLE auction_app.publication_audit DROP COLUMN previous_soft_close, DROP COLUMN soft_close;
+      ALTER TABLE auction_app.auction DROP CONSTRAINT auction_soft_close_settings_check,
+        DROP COLUMN soft_close_window_seconds, DROP COLUMN soft_close_duration_seconds, DROP COLUMN soft_close_cap;
+      DELETE FROM auction_migrations.history WHERE name = '024_auction_soft_close_settings.sql'`);
+    await admin.query("INSERT INTO auction_app.auction (id, title, version) VALUES ($1, 'Existing draft', 1)", [draft]);
+    await migrate(migrator);
+    assert.deepEqual((await admin.query('SELECT title, soft_close_window_seconds FROM auction_app.auction WHERE id = $1', [draft])).rows,
+      [{ title: 'Existing draft', soft_close_window_seconds: null }]);
+    assert.equal((await admin.query("SELECT has_function_privilege('staff_runtime', 'auction_app.save_auction_with_seller(uuid,integer,jsonb)', 'EXECUTE') AS allowed")).rows[0].allowed, false);
+  } finally {
+    await migrator.end();
+    await admin.end();
+    await fixture.close();
+  }
+});
+
 test('active staff can create, list and edit a numbered draft lot', async () => {
   const fixture = await createFixture({ seedRegistrationData: false });
   const admin = await fixture.adminConnection();

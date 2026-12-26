@@ -1,9 +1,9 @@
 # Bidding And Closing
 
-**Reconciliation in progress:** The owner selected one auction-wide deadline and soft-close
-extension for open lots, and permits lot additions and removal at any time. Older individual and
-shared-group deadline rules below are superseded where they conflict. The detailed transaction and
-closing protocol remains to be reviewed for this direction; see the [lot proposal](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+**Closing model:** On 2026-12-26 the owner accepted hard or soft close, whole-auction or
+independent lot and linked-group deadlines, and independently staggered schedules. The
+[scheduling contract](scheduling.md) defines the product rules. This is an accepted logical
+direction, not a claim that the bid and closing engines are implemented or verified.
 
 Part of the [architecture overview](../Architecture.md). The status and review boundaries stated below apply to each section.
 
@@ -34,7 +34,8 @@ soft-close effects and required audit/outbox effects consistent. Rejections and 
 produce accepted state or extensions. Email is delivered outside the transaction.
 
 Use real concurrent synthetic PostgreSQL transactions to verify lock waits, late bids, concurrent
-bidders and limits, revocation ordering, both closing modes, retries, rollback and response loss.
+bidders and limits, revocation ordering, hard and soft close across the supported deadline scopes,
+retries, rollback and response loss.
 
 See the [accepted critique interview decisions](decisions.md#architecture-critique-interview-decisions---2026-11-30)
 for additional product and design requirements; detailed implementation and verification remain open.
@@ -172,9 +173,9 @@ A bid decided at or after the deadline is rejected. A committed request identity
 result are retained for safe authorized retries; changing the request conflicts and retrying must
 not repeat its effects. An uncertain outcome remains unknown until safely resolved.
 
-The auctioneer chooses individual or shared soft close before bidding opens. A qualifying bid can
-extend the relevant lot or shared group according to the configured window, duration and optional
-cap, subject to the calculated-deadline rule in the product spec. A due lot with an accepted bid
+The auctioneer chooses hard or soft close and the deadline scope before bidding opens. A qualifying
+soft-close bid can extend its auction-wide deadline, individual lot or linked group according to
+the configured window, duration and optional cap. Hard-close bids do not extend deadlines. A due lot with an accepted bid
 becomes sold; a due lot without one becomes passed. Withdrawal,
 postponement and other staff actions require their specified permissions, reasons and audit.
 
@@ -235,7 +236,8 @@ links a proposed selection strategy and its unresolved scan, privilege and capac
 Use narrowly privileged workers. Make failed or stuck finalizing work visible to operators; safely
 retry without duplicate outcomes. Test sold and passed cases, bid-versus-close ordering, lock waits,
 soft-close extensions, rollback, duplicate attempts, worker failure and recovery using synthetic
-data and real concurrent transactions. Both individual and shared close modes are required.
+data and real concurrent transactions. Hard and soft close, auction-wide, individual and linked
+units, and independent staggering are required.
 
 The new closing implementation does not yet exist. See the [product spec](../../specs/001-first-release/spec.md)
 for acceptance requirements.

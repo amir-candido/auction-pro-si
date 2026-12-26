@@ -88,6 +88,17 @@ actual value. `timeZone` is a named time zone, validated for publication and pub
 When both timestamps are supplied, the close must be later than the start. The additional fields
 are optional for existing auctions and publication. The closing value is display data in this slice;
 it does not yet implement bidding, soft close or lot closing.
+Staff auction responses also include nullable `softCloseWindowSeconds`,
+`softCloseDurationSeconds` and `softCloseCap` strings. New forms copy these from settings;
+subsequent settings changes do not affect saved auctions. Saves may include all three fields;
+omitting all three preserves existing values for older clients. Window and duration must both be
+positive integer strings, with duration at least the window; the cap is a positive integer string
+or null for unlimited. All three may be null. Changes are audited. Once a published auction's
+start time has passed, its closing rules and start time cannot be changed through ordinary saves.
+These values are configuration only: the bid and close engines do not yet enforce or publish them.
+The staff editor can fetch the current business defaults and, after confirmation, replace the
+closing fields in the form. The replacement remains an unsaved edit until the auction is saved;
+if defaults cannot be loaded, existing edits remain in place.
 Premium is a non-negative decimal string with up to four fractional digits; the database applies
 publication range rules. Amount is a signed base-10 integer string in PostgreSQL bigint range;
 the database applies deposit consistency and positive-amount rules when required. Values are

@@ -14,6 +14,9 @@ export type AuctionDetails = {
   depositAmountCents: string | null;
   defaultOpeningBidCents: string | null;
   defaultBidIncrementCents: string | null;
+  softCloseWindowSeconds?: string | null;
+  softCloseDurationSeconds?: string | null;
+  softCloseCap?: string | null;
 };
 
 export type StaffAuction = AuctionDetails & {

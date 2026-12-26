@@ -1,5 +1,29 @@
 # Current handoff
 
+The [scheduling](docs/architecture/scheduling.md), [bid and close](docs/architecture/bidding-and-closing.md)
+and [product](specs/001-first-release/spec.md) contracts record hard or soft close, auction-wide
+or independent linked units, independent staggering, and decision-time-plus-duration extensions.
+Next, select a bounded implementation slice; the existing configuration does not enforce bidding
+or closing. Physical database safeguards and implementation remain unverified.
+
+On 2026-12-22, the owner reported completing the synthetic browser check of the shared-auction
+soft-close form and save flow. Resetting closing fields to current business defaults with
+confirmation is locally implemented and verified; its browser check is next. See
+[reset evidence](docs/evidence/auction-closing-default-reset/local-verification.md). Broader
+closing modes require implementation and verification under the accepted contracts.
+
+The local synthetic browser services were started on 2026-12-22 using the preserved
+`auction_browser_test_8ed9ff72c6a8475aa34699553ae721fa` database. Staff web is at
+`http://127.0.0.1:5173/staff/auctions`, bidder web at `http://127.0.0.1:5174/auctions`, API at
+port 3000 and synthetic sign-in at port 3101. Both web pages and their API proxies returned 200;
+the sign-in authorization endpoint returned 302. The harness applies current migrations at startup.
+
+Shared-auction soft-close defaults and editable auction rules are implemented in the working tree;
+the bid and close engines do not yet enforce these values. Other modes need implementation and
+verification against the accepted contracts. See
+[the first-slice task](issues/story-002-prepare-and-publish-an-auction/07-closing-rules.md)
+and [local evidence](docs/evidence/auction-soft-close-settings/local-verification.md).
+
 On 2026-12-22, the owner reported that the requested synthetic browser checks passed, including
 auction images and defaults, lot photos and list, navigation, unsaved-change prompts, and draft
 deletion. This supersedes the earlier pending-browser notes below. Deployed verification and release
@@ -308,16 +332,14 @@ through synthetic database and HTTP tests, frontend checks and builds; browser a
 remain outstanding. The closing time is not yet connected to bidding or lot closing.
 The owner requested adding lots to auctions including published auctions. The later decision above
 reaffirmed one seller per auction after an intervening rejection of that association. Reconcile the implications
-for existing seller and settlement requirements. The owner wants staff to add and delete lots
-at any time, and selected title, description, opening bid and bid increment as the initial fields,
+for existing seller and settlement requirements. The owner wants staff to add and delete lots,
+and selected title, description, opening bid and bid increment as the initial fields,
 with Cloudscape staff screens. Reconcile deletion with bid, withdrawal and sale history and determine
 how new lots acquire deadlines before bidder visibility; these decisions are needed before implementation.
 The owner chose removal from the active catalogue while retaining bid, outcome and audit history;
 removing an open lot with bids follows withdrawal, releases the leader and notifies affected bidders.
-The owner chose a single auction-level closing date and time inherited by open lots; a qualifying
-soft-close extension advances it for all open lots. Staggered and individual deadlines are retired.
-Lots added after the deadline stay unavailable for bidding until staff set a future auction deadline;
-already closed lots remain closed. Reconcile these decisions with the existing schedule, closing,
+The accepted closing direction covers auction-wide and independent, linked and staggered deadlines.
+Reconcile the remaining seller and financial decisions with the existing
 sale and settlement designs before implementation; the [slice proposal](issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md)
 records the current review boundaries. The owner agreed that a later win may be invoiced separately,
 preserving the earlier invoice and its payment history. Reconcile the previous one-invoice rule

@@ -62,6 +62,9 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
         depositAmountCents: null,
         defaultOpeningBidCents: '1000',
         defaultBidIncrementCents: '100',
+        softCloseWindowSeconds: '120',
+        softCloseDurationSeconds: '180',
+        softCloseCap: '3',
       }),
     });
     assert.equal(saved.status, 201);
@@ -70,6 +73,14 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
     const auction = auctions.find((item) => item.id === id);
     assert.equal(auction?.defaultOpeningBidCents, '1000');
     assert.equal(auction?.defaultBidIncrementCents, '100');
+    assert.equal(auction?.softCloseWindowSeconds, '120');
+    assert.equal(auction?.softCloseDurationSeconds, '180');
+    assert.equal(auction?.softCloseCap, '3');
+    await assert.rejects(
+      admin.query('UPDATE auction_app.auction SET soft_close_window_seconds = NULL WHERE id = $1', [id]),
+      (error: { code?: string }) => error.code === '23514',
+    );
+    assert.equal((await admin.query("SELECT has_column_privilege('staff_runtime', 'auction_app.auction', 'soft_close_cap', 'UPDATE') AS allowed")).rows[0].allowed, false);
     const response = await fetch(`${base}/staff/auctions/${id}/lots`, { headers });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), []);
@@ -137,10 +148,34 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
     delete details.id;
     delete details.status;
     delete details.currency;
+    for (const invalid of [
+      { softCloseWindowSeconds: '0' },
+      { softCloseDurationSeconds: '60' },
+      { softCloseCap: '0' },
+      { softCloseWindowSeconds: null },
+    ]) {
+      assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+        method: 'PUT', headers, body: JSON.stringify({ ...details, ...invalid }),
+      })).status, 400);
+    }
     assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
       method: 'PUT', headers,
-      body: JSON.stringify({ ...details, defaultOpeningBidCents: '3000', defaultBidIncrementCents: '300' }),
+      body: JSON.stringify({ ...details, defaultOpeningBidCents: '3000', defaultBidIncrementCents: '300', softCloseDurationSeconds: '240' }),
     })).status, 200);
+    const afterRules = ((await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<Record<string, unknown>>).find((row) => row.id === id)!;
+    assert.equal(afterRules.softCloseDurationSeconds, '240');
+    const audit = await admin.query("SELECT previous_soft_close, soft_close FROM auction_app.publication_audit WHERE auction_id = $1 AND action = 'closing_rules_changed' ORDER BY occurred_at", [id]);
+    assert.equal(audit.rowCount, 2);
+    assert.deepEqual(audit.rows[1].previous_soft_close, { window: '120', duration: '180', cap: '3' });
+    assert.deepEqual(audit.rows[1].soft_close, { window: '120', duration: '240', cap: '3' });
+    await admin.query("ALTER TABLE auction_app.publication_audit ADD CONSTRAINT reject_closing_audit CHECK (action <> 'closing_rules_changed') NOT VALID");
+    assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...details, version: 2, softCloseDurationSeconds: '300' }),
+    })).status, 400);
+    const afterFailedAudit = ((await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<Record<string, unknown>>).find((row) => row.id === id)!;
+    assert.equal(afterFailedAudit.softCloseDurationSeconds, '240');
+    assert.equal(afterFailedAudit.version, 2);
+    await admin.query('ALTER TABLE auction_app.publication_audit DROP CONSTRAINT reject_closing_audit');
     assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
       method: 'PUT', headers,
       body: JSON.stringify({ ...details, version: 2, defaultOpeningBidCents: null, defaultBidIncrementCents: null }),
@@ -224,7 +259,20 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
       ).status,
       409,
     );
+    await admin.query("UPDATE auction_app.auction SET status = 'published', starts_at = '2020-01-01T00:00:00Z' WHERE id = $1", [id]);
+    const opened = ((await (await fetch(`${base}/staff/auctions`, { headers })).json()) as Array<Record<string, unknown>>).find((row) => row.id === id)!;
+    const openedDetails = { ...opened };
+    delete openedDetails.id; delete openedDetails.status; delete openedDetails.currency;
+    assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...openedDetails, softCloseDurationSeconds: '300' }),
+    })).status, 409);
+    assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...openedDetails, startsAt: '2099-01-01T00:00:00Z' }),
+    })).status, 409);
     await admin.query('UPDATE auction_app.account SET is_active = false WHERE id = $1', [actor]);
+    assert.equal((await fetch(`${base}/staff/auctions/${id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...openedDetails, softCloseDurationSeconds: '300' }),
+    })).status, 403);
     assert.equal((await fetch(`${base}/staff/auctions/${id}/lots`, { headers })).status, 403);
     assert.equal(
       (

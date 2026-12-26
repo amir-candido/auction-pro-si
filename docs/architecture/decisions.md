@@ -273,9 +273,10 @@ financial, security, deployment and live-update designs and release evidence rem
   extensions.
 - Both the trigger window and extension duration must be greater than zero.
 
-These decisions add detail to the agreed shared and individual closing directions in the
-[auction rules](bidding-and-closing.md#auction-rules-contract). The detailed interaction with staggered
-scheduling, implementation and verification remain open except as decided below.
+The owner accepted hard and soft close, auction-wide or independent lots and linked groups, and
+independent staggering on 2026-12-26. The [scheduling contract](scheduling.md) sets out how these
+choices interact. The extension calculation is decision time plus duration; adding duration to the
+existing deadline is not offered. The implementation and verification remain outstanding.
 
 ### Staggered scheduling and shared closing
 
@@ -307,8 +308,8 @@ scheduling, implementation and verification remain open except as decided below.
   staff to choose a valid time. Generated stagger intervals represent elapsed time across clock
   changes. Every lot deadline must be later than bidding start; before a pre-opening postponement
   of the start that would violate this, staff must first adjust the affected deadlines.
-- A lot added after publication must have a valid deadline and, in shared-close mode, exactly one
-  group before it becomes visible to bidders. Before bidding opens, moving a lot to another shared
+- A lot added after publication must have a valid open unit and future deadline before it becomes
+  visible to bidders. Before bidding opens, moving a lot to another shared
   group gives it the destination group's deadline.
 - A generated shared-group size is a positive whole number. Staff may edit the auction time zone
   after publication. Reject confirmation
@@ -320,8 +321,8 @@ scheduling, implementation and verification remain open except as decided below.
   group; add the selected interval for each subsequent lot or group. For a published schedule
   edited before bidding opens, show bidders updated deadlines and a visible change notice, and
   audit the staff action. Notification delivery requirements need separate review.
-- Scheduling details, intervention, implementation and verification remain open. This decision
-  does not establish that the behavior is implemented or accepted for release.
+- Ordinary scheduling behavior is specified in the [scheduling contract](scheduling.md). This
+  decision does not establish implementation, verification or release acceptance.
 
 ### Invoicing and payment records
 

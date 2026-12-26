@@ -40,7 +40,20 @@ function version(value: unknown): number {
 }
 
 export function parseSave(value: unknown): SaveAuctionRequest {
-  const body = objectWithKeys(value, ['version', 'sellerId', ...fields]);
+  const closeFields = ['softCloseWindowSeconds', 'softCloseDurationSeconds', 'softCloseCap'] as const;
+  const hasCloseFields = !!value && typeof value === 'object' && closeFields.some((key) => Object.hasOwn(value, key));
+  const body = objectWithKeys(value, ['version', 'sellerId', ...fields, ...(hasCloseFields ? closeFields : [])]);
+  if (hasCloseFields) {
+    for (const key of closeFields) {
+      const item = body[key];
+      if (item !== null && (typeof item !== 'string' || (item !== '' && !/^[1-9][0-9]*$/.test(item)))) return invalid();
+    }
+    const window = body.softCloseWindowSeconds || null;
+    const duration = body.softCloseDurationSeconds || null;
+    const cap = body.softCloseCap || null;
+    if ((!window) !== (!duration) || (!window && cap) ||
+        (typeof window === 'string' && typeof duration === 'string' && BigInt(duration) < BigInt(window))) return invalid();
+  }
   if (body.sellerId !== null && (typeof body.sellerId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.sellerId))) return invalid();
   for (const field of fields) {
     const item = body[field];
@@ -78,6 +91,11 @@ export function parseSave(value: unknown): SaveAuctionRequest {
   const nullable = (field: Exclude<(typeof fields)[number], 'depositRequired'>) =>
     body[field] === '' ? null : (body[field] as string | null);
   return {
+    ...(hasCloseFields ? {
+      softCloseWindowSeconds: (body.softCloseWindowSeconds || null) as string | null,
+      softCloseDurationSeconds: (body.softCloseDurationSeconds || null) as string | null,
+      softCloseCap: (body.softCloseCap || null) as string | null,
+    } : {}),
     sellerId: body.sellerId as string | null,
     version: version(body.version),
     description: nullable('description'),

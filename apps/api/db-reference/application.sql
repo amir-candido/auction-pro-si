@@ -419,6 +419,40 @@ END $_$;
 ALTER FUNCTION auction_app.save_auction_details(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
 
 --
+-- Name: save_auction_with_seller(uuid, integer, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.save_auction_with_seller(draft uuid, expected_version integer, data jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
+  selected uuid; new_version integer;
+BEGIN
+  SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
+  IF NOT FOUND OR previous.version <> expected_version THEN
+    RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
+  END IF;
+  selected := CASE WHEN data ? 'sellerId' THEN NULLIF(data->>'sellerId', '')::uuid ELSE previous.seller_id END;
+  IF previous.status = 'published' AND selected IS DISTINCT FROM previous.seller_id THEN
+    RAISE EXCEPTION 'seller change unavailable' USING ERRCODE = '40001';
+  END IF;
+  IF selected IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auction_app.seller WHERE id = selected) THEN
+    RAISE EXCEPTION 'seller unavailable' USING ERRCODE = '22023';
+  END IF;
+  new_version := auction_app.save_auction_details(draft, expected_version, data);
+  IF selected IS DISTINCT FROM previous.seller_id THEN
+    UPDATE auction_app.auction SET seller_id = selected WHERE id = draft;
+    INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_seller_id, seller_id)
+      VALUES (draft, actor, 'seller_changed', previous.seller_id, selected);
+  END IF;
+  RETURN new_version;
+END $$;
+
+
+ALTER FUNCTION auction_app.save_auction_with_seller(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
+
+--
 -- Name: save_auctioneer_settings(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -486,24 +520,30 @@ CREATE FUNCTION auction_app.save_draft(draft uuid, expected_version integer, dat
     SET search_path TO 'pg_catalog', 'auction_app'
     AS $$
 DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
-  selected uuid; new_version integer;
+  next_window text; next_duration text; next_cap text; new_version integer;
 BEGIN
   SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
   IF NOT FOUND OR previous.version <> expected_version THEN
     RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
   END IF;
-  selected := CASE WHEN data ? 'sellerId' THEN NULLIF(data->>'sellerId', '')::uuid ELSE previous.seller_id END;
-  IF previous.status = 'published' AND selected IS DISTINCT FROM previous.seller_id THEN
-    RAISE EXCEPTION 'seller change unavailable' USING ERRCODE = '40001';
+  next_window := CASE WHEN data ? 'softCloseWindowSeconds' THEN NULLIF(data->>'softCloseWindowSeconds', '') ELSE previous.soft_close_window_seconds END;
+  next_duration := CASE WHEN data ? 'softCloseDurationSeconds' THEN NULLIF(data->>'softCloseDurationSeconds', '') ELSE previous.soft_close_duration_seconds END;
+  next_cap := CASE WHEN data ? 'softCloseCap' THEN NULLIF(data->>'softCloseCap', '') ELSE previous.soft_close_cap END;
+  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp()
+    AND NULLIF(data->>'startsAt', '')::timestamptz IS DISTINCT FROM previous.starts_at THEN
+    RAISE EXCEPTION 'bidding start cannot be changed after opening' USING ERRCODE = '40001';
   END IF;
-  IF selected IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auction_app.seller WHERE id = selected) THEN
-    RAISE EXCEPTION 'seller unavailable' USING ERRCODE = '22023';
+  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp() AND
+    (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
+    RAISE EXCEPTION 'closing rules cannot be changed after opening' USING ERRCODE = '40001';
   END IF;
-  new_version := auction_app.save_auction_details(draft, expected_version, data);
-  IF selected IS DISTINCT FROM previous.seller_id THEN
-    UPDATE auction_app.auction SET seller_id = selected WHERE id = draft;
-    INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_seller_id, seller_id)
-      VALUES (draft, actor, 'seller_changed', previous.seller_id, selected);
+  new_version := auction_app.save_auction_with_seller(draft, expected_version, data);
+  IF (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
+    UPDATE auction_app.auction SET soft_close_window_seconds = next_window, soft_close_duration_seconds = next_duration, soft_close_cap = next_cap WHERE id = draft;
+    INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_soft_close, soft_close)
+      VALUES (draft, actor, 'closing_rules_changed',
+        jsonb_build_object('window', previous.soft_close_window_seconds, 'duration', previous.soft_close_duration_seconds, 'cap', previous.soft_close_cap),
+        jsonb_build_object('window', next_window, 'duration', next_duration, 'cap', next_cap));
   END IF;
   RETURN new_version;
 END $$;
@@ -570,12 +610,16 @@ CREATE TABLE auction_app.auction (
     seller_id uuid,
     featured_image_key uuid,
     featured_image_type text,
+    soft_close_window_seconds text,
+    soft_close_duration_seconds text,
+    soft_close_cap text,
     CONSTRAINT auction_bid_defaults_pair CHECK (((default_opening_bid_cents IS NULL) = (default_bid_increment_cents IS NULL))),
     CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
     CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT auction_default_bid_increment_cents_check CHECK ((default_bid_increment_cents > 0)),
     CONSTRAINT auction_default_opening_bid_cents_check CHECK ((default_opening_bid_cents >= 0)),
     CONSTRAINT auction_featured_image_pair CHECK ((((featured_image_key IS NULL) AND (featured_image_type IS NULL)) OR ((featured_image_key IS NOT NULL) AND (featured_image_type IS NOT NULL) AND (featured_image_type = ANY (ARRAY['image/png'::text, 'image/jpeg'::text, 'image/webp'::text]))))),
+    CONSTRAINT auction_soft_close_settings_check CHECK ((((soft_close_window_seconds IS NULL) AND (soft_close_duration_seconds IS NULL) AND (soft_close_cap IS NULL)) OR ((soft_close_window_seconds IS NOT NULL) AND (soft_close_duration_seconds IS NOT NULL) AND (soft_close_window_seconds ~ '^[1-9][0-9]*$'::text) AND (soft_close_duration_seconds ~ '^[1-9][0-9]*$'::text) AND ((soft_close_duration_seconds)::numeric >= (soft_close_window_seconds)::numeric) AND ((soft_close_cap IS NULL) OR (soft_close_cap ~ '^[1-9][0-9]*$'::text))))),
     CONSTRAINT auction_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text])))
 );
 
@@ -802,7 +846,9 @@ CREATE TABLE auction_app.publication_audit (
     previous_seller_id uuid,
     seller_id uuid,
     previous_image_key uuid,
-    image_key uuid
+    image_key uuid,
+    previous_soft_close jsonb,
+    soft_close jsonb
 );
 
 ALTER TABLE ONLY auction_app.publication_audit FORCE ROW LEVEL SECURITY;
@@ -1612,6 +1658,13 @@ GRANT ALL ON FUNCTION auction_app.remove_draft_lot_photo(draft uuid, target uuid
 --
 
 REVOKE ALL ON FUNCTION auction_app.save_auction_details(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION save_auction_with_seller(draft uuid, expected_version integer, data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.save_auction_with_seller(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
 
 
 --

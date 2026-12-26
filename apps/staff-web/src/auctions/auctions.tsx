@@ -62,6 +62,7 @@ export function Auctions({
     timezone?: string; defaultBuyerPremiumPercent?: string; defaultTerms?: string;
     defaultDepositRequired?: string; defaultDepositAmountCents?: string;
     defaultBidIncrementCents?: string; defaultCollectionLocation?: string;
+    defaultSoftCloseWindowSeconds?: string; defaultSoftCloseDurationSeconds?: string; defaultSoftCloseCap?: string;
   }>({});
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>();
@@ -201,9 +202,25 @@ export function Auctions({
       depositAmountCents: defaults.defaultDepositRequired === 'yes' ? defaults.defaultDepositAmountCents || null : null,
       defaultOpeningBidCents: null,
       defaultBidIncrementCents: defaults.defaultBidIncrementCents || null,
+      softCloseWindowSeconds: defaults.defaultSoftCloseWindowSeconds || null,
+      softCloseDurationSeconds: defaults.defaultSoftCloseDurationSeconds || null,
+      softCloseCap: defaults.defaultSoftCloseCap || null,
     });
   }
   async function save() {
+    if (draft) {
+      const window = draft.softCloseWindowSeconds || '';
+      const duration = draft.softCloseDurationSeconds || '';
+      const cap = draft.softCloseCap || '';
+      if ((window || duration || cap || draft.softCloseCap === '') && (!/^[1-9][0-9]*$/.test(window) || !/^[1-9][0-9]*$/.test(duration) || (draft.softCloseCap != null && !/^[1-9][0-9]*$/.test(cap)))) {
+        setError('Enter positive whole numbers for the trigger window, extension duration and optional limit.');
+        return;
+      }
+      if (window && duration && BigInt(duration) < BigInt(window)) {
+        setError('Extension duration must be at least the trigger window.');
+        return;
+      }
+    }
     if (draft && (!draft.id || draft.defaultOpeningBidCents || draft.defaultBidIncrementCents) && (!/^(0|[1-9][0-9]*)$/.test(draft.defaultOpeningBidCents ?? '') ||
         !/^[1-9][0-9]*$/.test(draft.defaultBidIncrementCents ?? ''))) {
       setError('Enter a nonnegative default opening bid and a positive default bid increment in cents.');
@@ -228,6 +245,9 @@ export function Auctions({
         depositAmountCents,
         defaultOpeningBidCents,
         defaultBidIncrementCents,
+        softCloseWindowSeconds,
+        softCloseDurationSeconds,
+        softCloseCap,
       } = draft;
       const body: SaveAuctionRequest = {
         version,
@@ -245,6 +265,9 @@ export function Auctions({
         depositAmountCents,
         defaultOpeningBidCents,
         defaultBidIncrementCents,
+        softCloseWindowSeconds: softCloseWindowSeconds || null,
+        softCloseDurationSeconds: softCloseDurationSeconds || null,
+        softCloseCap: softCloseCap || null,
       };
       const outcome = await writeThenRefresh(
         () =>
@@ -338,6 +361,29 @@ export function Auctions({
       setDirty(true);
     }
   }
+  async function resetClosingRules() {
+    if (!draft || conflict !== 'none' || busyRef.current ||
+        !window.confirm('Replace the closing rules in this form with the current auction defaults?')) return;
+    if (!begin()) return;
+    try {
+      const response = await request('/staff/settings');
+      if (!response.ok) throw new Error('Could not load the current closing defaults.');
+      const current = await response.json() as {
+        defaultSoftCloseWindowSeconds: string;
+        defaultSoftCloseDurationSeconds: string;
+        defaultSoftCloseCap: string;
+      };
+      setDraft((previous) => previous && ({
+        ...previous,
+        softCloseWindowSeconds: current.defaultSoftCloseWindowSeconds || null,
+        softCloseDurationSeconds: current.defaultSoftCloseDurationSeconds || null,
+        softCloseCap: current.defaultSoftCloseCap || null,
+      }));
+      setDirty(true);
+    } catch {
+      setError('Could not load the current closing defaults. Try again.');
+    } finally { end(); }
+  }
   async function changeImage(file?: File) {
     if (!draft || conflict !== 'none' || !begin()) return;
     try {
@@ -367,6 +413,7 @@ export function Auctions({
       go('/staff/auctions');
     }
   }
+  const closingLocked = draft?.status === 'published' && !!draft.startsAt && Date.parse(draft.startsAt) <= Date.now();
   return (
     <StaffLayout view="auctions" businessName={businessName} onNavigate={navigate}>
       <ContentLayout header={draft ? undefined : <Header variant="h1">Auctions</Header>}>
@@ -503,7 +550,7 @@ export function Auctions({
                         label={field === 'startsAt' ? 'Bidding start' : 'Bidding close'}
                         value={draft[field]}
                         timeZone={draft.timeZone}
-                        disabled={busy}
+                        disabled={busy || (field === 'startsAt' && closingLocked)}
                         onChange={(value) => update({ [field]: value })}
                         onInvalid={(invalid) => {
                           setInvalidTimes((current) => ({ ...current, [field]: invalid }));
@@ -511,6 +558,21 @@ export function Auctions({
                         }}
                       />
                     ))}
+                    <Header variant="h2">Closing rules</Header>
+                    <p>These settings are for a shared auction deadline. Bidding and soft-close enforcement are not yet available.</p>
+                    {draft.softCloseWindowSeconds && draft.softCloseDurationSeconds && <p>Planned rule: a qualifying bid in the final {draft.softCloseWindowSeconds} seconds can extend the shared deadline to {draft.softCloseDurationSeconds} seconds after the bid, if later. {draft.softCloseCap ? `Limit: ${draft.softCloseCap} extensions.` : 'Extensions are unlimited.'}</p>}
+                    {closingLocked && <p>Closing rules and the bidding start cannot be changed after bidding opens.</p>}
+                    <FormField label="Trigger window (seconds)" description="An accepted bid in this period before the deadline can trigger an extension.">
+                      <Input disabled={busy || closingLocked} value={draft.softCloseWindowSeconds ?? ''} onChange={({ detail }) => update({ softCloseWindowSeconds: detail.value })} />
+                    </FormField>
+                    <FormField label="Extension duration (seconds)" description="A qualifying bid can move the deadline to this long after the bid.">
+                      <Input disabled={busy || closingLocked} value={draft.softCloseDurationSeconds ?? ''} onChange={({ detail }) => update({ softCloseDurationSeconds: detail.value })} />
+                    </FormField>
+                    <FormField label="Extensions">
+                      <Select disabled={busy || closingLocked} selectedOption={draft.softCloseCap == null ? { label: 'Unlimited extensions', value: 'unlimited' } : { label: 'Limit extensions', value: 'limited' }} options={[{ label: 'Unlimited extensions', value: 'unlimited' }, { label: 'Limit extensions', value: 'limited' }]} onChange={({ detail }) => update({ softCloseCap: detail.selectedOption.value === 'limited' ? '' : null })} />
+                    </FormField>
+                    {draft.softCloseCap != null && <FormField label="Extension limit"><Input disabled={busy || closingLocked} value={draft.softCloseCap} onChange={({ detail }) => update({ softCloseCap: detail.value })} /></FormField>}
+                    <Button disabled={busy || closingLocked || conflict !== 'none'} onClick={() => void resetClosingRules()}>Reset closing rules to defaults</Button>
                     <FormField label="Default opening bid (cents)">
                       <Input disabled={busy} value={draft.defaultOpeningBidCents ?? ''} onChange={({ detail }) => update({ defaultOpeningBidCents: detail.value })} />
                     </FormField>

@@ -10,15 +10,14 @@ they are used to implement a feature.
 AuctionPro is software for an auction business to prepare and run timed online auctions. Each
 client business has its own provider-operated installation and database; AuctionPro is not a
 shared marketplace. Each auction has one seller, and its lots inherit that seller. One seller may
-have multiple auctions with different seller-specific settings. Eligible bidders compete to buy
-lots using one auction-level closing time shared by all open lots. A qualifying soft-close bid
-extends that closing time for all open lots.
+have multiple auctions with different seller-specific settings. Auctions use hard or soft close,
+with either one auction-wide deadline or independent lots and linked groups. Independent deadlines
+may start together or be staggered. A qualifying soft-close bid extends only its applicable unit.
 
-Staff may add lots after publication, including after the deadline. Lots added after the deadline
-are unavailable for bidding until staff set a future auction deadline; lots already closed remain
-closed. Staff may remove lots from the active catalogue while retaining their history. Removing an
+Staff may add lots after publication. Staff may remove lots from the active catalogue while retaining
+their history. Removing an
 open lot with bids follows withdrawal, releases the leader and notifies affected bidders. The
-detailed seller, deadline, withdrawal and settlement contracts still need reconciliation; see the
+detailed seller and settlement contracts still need reconciliation; see the
 [lot direction](../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
 
 Staff prepare and publish auctions, review bidder registrations and deposit proof, manage auction
@@ -82,7 +81,7 @@ before changing the affected behavior.
 | [Identity and proof](architecture/identity-and-proof.md) | Identity, protected registration access and private proof. |
 | [Database](architecture/database.md) | Approved database design, authorization contract, and transaction and privilege review; remaining reviews are identified in place. |
 | [Bidding and closing](architecture/bidding-and-closing.md) | Auction rules, bid and close contracts, replay and closing worker; detailed transaction protocol remains under review. |
-| [Scheduling](architecture/scheduling.md) | Historical staggered and individual schedules and soft-close details; reconcile with the agreed auction-level closing direction and bid and close contracts before implementation. |
+| [Scheduling](architecture/scheduling.md) | Accepted closing behavior, deadline scopes, schedules and soft-close rules. |
 | [Live updates](architecture/live-updates.md) | SSE and freshness direction; protocol and verification remain open. |
 | [Finance](architecture/finance.md) | Invoice, payment record and settlement directions; detailed workflows and verification remain open. |
 | [Notifications](architecture/notifications.md) | Email and notification delivery direction and follow-ups. |
@@ -133,9 +132,9 @@ Feature artifacts and evidence distinguish implementation and verification from 
 - **Idempotent bid responses:** The product owner approved separately presenting the original bid
   decision and a current authoritative snapshot, treating uncertain outcomes as unknown and safely
   retrying the same request. Permanent retention of committed request identities and results is agreed. The [recorded decisions](architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30) specify initial response fields and concurrent retry behavior; their detailed protocol and implementation require review.
-- **Auction status and soft close implementation:** The shared auction-level closing direction is
-  agreed; reconcile historical individual and staggered deadline designs, concurrent state changes,
-  extension configuration and implementation with it before use.
+- **Closing implementation:** The [accepted closing model](architecture/scheduling.md) covers
+  hard and soft close, whole-auction and independent units, and staggered schedules. Stored
+  settings do not yet enforce bidding or closing; physical concurrency and privileges require verification.
 - **Registration state:** The former bid skeleton used registration state read before locking to
   evaluate limits. It was removed; the current limit and count must be read under the reviewed
   locking protocol.

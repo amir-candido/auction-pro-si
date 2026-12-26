@@ -450,6 +450,9 @@ test('staff and visitors use the publication HTTP journey', async () => {
         depositAmountCents: null,
         defaultOpeningBidCents: null,
         defaultBidIncrementCents: null,
+        softCloseWindowSeconds: null,
+        softCloseDurationSeconds: null,
+        softCloseCap: null,
       },
     );
 

@@ -6,12 +6,11 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 #### AuctionPro first-release database design
 
-**Reconciliation in progress:** The owner selected one seller and one closing time per auction,
-permitted adding and removing lots at any time, and reaffirmed that lots derive their seller from
-the auction. A seller may have multiple auctions with different seller-specific settings. References below to
-lot-level seller assignment, staggered or individual deadlines, and restrictions on lot additions
-are historical where they conflict. The revised transaction and financial contracts are not yet
-approved; see the [lot direction](../../issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md).
+**Current direction:** Each auction has one seller, and lots derive their seller from the auction.
+A seller may have multiple auctions with different settings. The accepted [closing model](scheduling.md)
+supports auction-wide or independent deadlines, including linked groups and independent staggering.
+Staff may add and remove lots subject to that contract. Older conflicting lot-seller and addition
+references are historical; financial contracts still need reconciliation with the seller direction.
 
 **Version 0.6 · Owner-approved direction, 2026-12-06 · Physical reviews and verification pending**
 
@@ -79,8 +78,8 @@ the adapter and test the exact boundary. [PostgreSQL time types](https://www.pos
 **Publication and registration.** Staff publish auctions and may edit the named
 time zone, versioned terms, buyer premium and deposit requirement after publication. Each visible lot needs a seller
 and a valid deadline after bidding starts. Staff may add lots to a published auction before bidding
-opens, with a valid deadline and group before bidder visibility. Post-opening additions require the
-separately specified exception process. Record and disclose later catalogue corrections. Generate
+opens, with a valid deadline and group before bidder visibility. Post-opening additions require a
+valid open unit and future deadline before bidder visibility. Record and disclose catalogue corrections. Generate
 staggered deadlines from the first deadline by positive elapsed intervals. Shared groups take
 consecutive ordered lots, including a smaller final group. Reject nonexistent local times and
 require staff to resolve ambiguous times. Regeneration previews include overwritten manual edits.

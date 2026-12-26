@@ -16,44 +16,38 @@ deployed verification is claimed. Lot addition and removal remain unimplemented.
 
 ## Outcome
 
-Staff prepare an auction's catalogue with Cloudscape screens. They can add and remove lots at any
-time, including after publication. A lot has a title, description, opening bid and bid increment;
-its seller and closing time come from the auction.
+Staff prepare an auction's catalogue with Cloudscape screens. They can add and remove lots,
+including after publication. A lot has a title, description, opening bid and bid increment;
+its seller comes from the auction, and its deadline follows the auction's selected
+[closing rules](../../docs/architecture/scheduling.md).
 
 ## Owner decisions
 
 - Associate the seller with the auction rather than directly with each lot. Reconcile the existing
   multiple-seller and settlement designs with this change.
-- Use one auction closing time for all open lots. A qualifying soft-close extension advances it
-  for all open lots. Retire staggered and individual deadlines.
-- A lot added after the auction deadline is unavailable for bidding until staff set a future auction
-  deadline. Already closed lots and their outcomes remain closed.
+- Use the accepted auction-wide or independent closing units and schedules.
 - Removing a lot removes it from the active catalogue and preserves its bid, outcome and audit
   history. Removing an open lot with bids follows withdrawal: end bidding, release the leading
   position and notify affected bidders.
 - A later win after an invoice has been issued may be invoiced separately. Preserve the issued
   invoice and its payment history.
 
-These decisions supersede conflicting prior product direction. Existing schedule, bid, close,
-seller and settlement contracts still need a coordinated revision; they must not be treated as an
-implementation-ready contract for this new direction.
+Seller and settlement contracts still need reconciliation with the seller and invoice decisions.
 
 ## Proposed review sequence
 
-1. **Reconcile auction closing and seller contracts.** Define the auction-level deadline lifecycle,
-   adding lots after closing, withdrawal and retained outcomes, seller association, and their
-   effects on sale and settlement. Review transaction, authorization and audit boundaries.
-2. **Prepare auction lots.** Staff enter an auction closing time and add and view lots in draft or
-   published auctions through Cloudscape. Newly added lots inherit the auction's seller and closing
-   time; visibility and bidding availability follow the reviewed contract. Demonstrate persistence,
+1. **Reconcile seller and settlement contracts.** Define seller association and its effects on
+   sales and settlements. Review transaction, authorization and audit boundaries.
+2. **Prepare auction lots.** Staff configure closing rules and add and view lots in draft or
+   published auctions through Cloudscape. Newly added lots inherit the auction's seller and acquire
+   a valid closing unit and deadline before bidder visibility. Demonstrate persistence,
    active-staff authorization and attributable audit with synthetic data.
 3. **Remove auction lots.** Staff remove a lot from the active catalogue while history remains
    available. Open lots with bids use the reviewed withdrawal and notification behavior. This
    requires the relevant bid, withdrawal and notification capabilities for a complete demonstration.
 
 The sequence is a proposal, not an approved implementation breakdown. Confirm genuine dependencies
-and split or combine work after the revised contract is reviewed. An auction deadline and seller
-association are not present in the currently verified publication slice.
+and split or combine work as needed. Existing configuration does not enforce bidding or closing.
 
 ## Contract reconciliation in progress
 
