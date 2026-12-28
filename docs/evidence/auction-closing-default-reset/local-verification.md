@@ -15,6 +15,6 @@ settings read. `npm.cmd run test:staff-web` passed all 25 tests; `npm.cmd run
 typecheck:staff-web`, targeted ESLint and `git diff --check` passed. The staff suite reported
 existing React missing-key warnings.
 
-The owner-reported browser check applies to the preceding form and save slice. A synthetic browser
-check of this new reset action remains to be done. Bid and close enforcement and the wider closing
-models remain separate work.
+On 2026-12-28, the owner reported completing the synthetic browser check and confirmed the reset
+workflow works as designed and expected. Bid and close enforcement and the wider closing models
+remain separate work.

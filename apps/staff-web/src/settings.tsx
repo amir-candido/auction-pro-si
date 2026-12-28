@@ -278,7 +278,7 @@ export function Settings({
                             </FormField>
                             <FormField
                               label="Currency"
-                              description="New auctions use this currency. Changing it clears the deposit amount and bid increment defaults; existing auctions keep their currency."
+                              description="New auctions use this currency; existing auctions keep their currency."
                             >
                               <Select
                                 disabled={busy}
@@ -344,52 +344,6 @@ export function Settings({
                                 onChange={({ detail }) => update('defaultTerms', detail.value)}
                               />
                             </FormField>
-                            <FormField
-                              label="Deposit requirement"
-                              description="Choose whether a deposit is required by default, or leave it unconfigured."
-                            >
-                              <Select
-                                disabled={busy}
-                                selectedOption={
-                                  [
-                                    { label: 'No default', value: '' },
-                                    { label: 'Required', value: 'yes' },
-                                    { label: 'Not required', value: 'no' },
-                                  ].find(
-                                    (option) => option.value === values.defaultDepositRequired,
-                                  ) ?? null
-                                }
-                                options={[
-                                  { label: 'No default', value: '' },
-                                  { label: 'Required', value: 'yes' },
-                                  { label: 'Not required', value: 'no' },
-                                ]}
-                                onChange={({ detail }) => {
-                                  const value = detail.selectedOption.value ?? '';
-                                  setValues(
-                                    (current) =>
-                                      current && {
-                                        ...current,
-                                        defaultDepositRequired: value,
-                                        defaultDepositAmountCents:
-                                          value === 'yes' ? current.defaultDepositAmountCents : '',
-                                      },
-                                  );
-                                  setNotice('');
-                                }}
-                              />
-                            </FormField>
-                            {values.defaultDepositRequired === 'yes' &&
-                              input(
-                                'defaultDepositAmountCents',
-                                'Deposit amount (cents)',
-                                'Enter a positive whole number of cents when a deposit is required.',
-                              )}
-                            {input(
-                              'defaultBidIncrementCents',
-                              'Bid increment (cents)',
-                              'Optional positive whole number of cents; leave blank for no default.',
-                            )}
                             {input(
                               'defaultCollectionLocation',
                               'Collection location',

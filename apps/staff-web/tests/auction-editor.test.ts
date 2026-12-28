@@ -227,10 +227,9 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.equal((document.querySelector('input') as HTMLInputElement).value, '');
     assert.match(document.body.textContent!, /Time zone: America\/Toronto/);
     assert.equal((document.querySelector('input[type="datetime-local"]') as HTMLInputElement).disabled, false);
-    assert.match(document.body.textContent!, /Deposit required/);
+    assert.doesNotMatch(document.body.textContent!, /Deposit required/);
     assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '12.5'));
-    assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '5000'));
-    assert.ok([...document.querySelectorAll('input')].some((input) => input.value === '200'));
+    assert.ok(![...document.querySelectorAll('input')].some((input) => input.value === '5000'));
     for (const [label, value] of [['Trigger window (seconds)', '120'], ['Extension duration (seconds)', '180'], ['Extension limit', '3']]) {
       const field = [...document.querySelectorAll('input')].find((input) =>
         [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)),
@@ -270,6 +269,10 @@ test('staff recover a stale edit and delete a draft without an unavailable error
       newImageInput.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
+    const increment = [...document.querySelectorAll('input')].find((input) =>
+      [...(input.labels ?? [])].some((item) => item.textContent?.includes('Default bid increment (cents)')),
+    )!;
+    assert.equal(increment.value, '');
     for (const [label, value] of [['Default opening bid (cents)', '1000'], ['Default bid increment (cents)', '100']]) {
       const field = [...document.querySelectorAll('input')].find((input) =>
         [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)),
@@ -299,8 +302,8 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.equal(created?.timeZone, 'America/Toronto');
     assert.equal(created?.buyerPremiumPercent, '12.5');
     assert.equal(created?.terms, 'Synthetic terms');
-    assert.equal(created?.depositRequired, true);
-    assert.equal(created?.depositAmountCents, '5000');
+    assert.equal(created?.depositRequired, null);
+    assert.equal(created?.depositAmountCents, null);
     assert.equal(created?.defaultBidIncrementCents, '100');
     assert.equal(created?.collectionLocation, 'Synthetic hall');
     assert.equal(created?.defaultOpeningBidCents, '1000');
@@ -321,6 +324,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.match(document.body.textContent!, /Regional defaults/);
     assert.match(document.body.textContent!, /Time zone/);
     assert.match(document.body.textContent!, /Currency/);
+    assert.doesNotMatch(document.body.textContent!, /Deposit requirement|Deposit amount \(cents\)|Bid increment \(cents\)/);
   } finally {
     if (app) await app.cleanup();
     for (const channel of channels) {

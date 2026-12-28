@@ -7,8 +7,8 @@ Next, select a bounded implementation slice; the existing configuration does not
 or closing. Physical database safeguards and implementation remain unverified.
 
 On 2026-12-22, the owner reported completing the synthetic browser check of the shared-auction
-soft-close form and save flow. Resetting closing fields to current business defaults with
-confirmation is locally implemented and verified; its browser check is next. See
+soft-close form and save flow. On 2026-12-28, the owner confirmed the synthetic browser check of
+resetting closing fields to current business defaults works as expected. See
 [reset evidence](docs/evidence/auction-closing-default-reset/local-verification.md). Broader
 closing modes require implementation and verification under the accepted contracts.
 
@@ -35,10 +35,11 @@ retry. See [evidence](docs/evidence/auction-image-form/local-verification.md). S
 verification of this workflow is next.
 
 Regional defaults now appear under Auctions in Settings. New auction forms prefill the configured
-time zone, premium, terms, deposit, bid increment and collection location; existing auctions retain
+time zone, premium, terms and collection location; existing auctions retain
 their saved values. Soft-close defaults remain for the reviewed scheduling workflow. See
 [evidence](docs/evidence/auction-settings-defaults/local-verification.md); synthetic browser
-verification of the new settings and creation flow is next.
+verification of the removal of global deposit and bid increment controls is next. Those values
+are now set per auction, and previously saved global values no longer prefill new auctions.
 
 The synthetic browser harness is running on API port 3000 and sign-in port 3101 against the
 existing `auction_browser_test_8ed9ff72c6a8475aa34699553ae721fa` database. Staff web is on

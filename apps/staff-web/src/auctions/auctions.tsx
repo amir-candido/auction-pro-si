@@ -60,8 +60,7 @@ export function Auctions({
   const [sellers, setSellers] = useState<Array<{ id: string; name: string }>>([]);
   const [defaults, setDefaults] = useState<{
     timezone?: string; defaultBuyerPremiumPercent?: string; defaultTerms?: string;
-    defaultDepositRequired?: string; defaultDepositAmountCents?: string;
-    defaultBidIncrementCents?: string; defaultCollectionLocation?: string;
+    defaultCollectionLocation?: string;
     defaultSoftCloseWindowSeconds?: string; defaultSoftCloseDurationSeconds?: string; defaultSoftCloseCap?: string;
   }>({});
   const [settingsLoading, setSettingsLoading] = useState(true);
@@ -198,10 +197,10 @@ export function Auctions({
       timeZone: defaults.timezone || null,
       terms: defaults.defaultTerms || null,
       buyerPremiumPercent: defaults.defaultBuyerPremiumPercent || null,
-      depositRequired: defaults.defaultDepositRequired === 'yes' ? true : defaults.defaultDepositRequired === 'no' ? false : null,
-      depositAmountCents: defaults.defaultDepositRequired === 'yes' ? defaults.defaultDepositAmountCents || null : null,
+      depositRequired: null,
+      depositAmountCents: null,
       defaultOpeningBidCents: null,
-      defaultBidIncrementCents: defaults.defaultBidIncrementCents || null,
+      defaultBidIncrementCents: null,
       softCloseWindowSeconds: defaults.defaultSoftCloseWindowSeconds || null,
       softCloseDurationSeconds: defaults.defaultSoftCloseDurationSeconds || null,
       softCloseCap: defaults.defaultSoftCloseCap || null,

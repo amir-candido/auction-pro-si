@@ -1,5 +1,15 @@
 # Auction settings defaults - local verification
 
+## Per-auction deposit and increment
+
+On 2026-12-28 the owner requested removing the global deposit and bid increment controls.
+New auctions no longer inherit previously saved values for those fields; staff set them per
+auction. Existing settings data and auction values are retained. Working-tree verification:
+the connected editor test first failed because the new auction inherited increment `200`;
+after the change, `npm.cmd run test:staff-web` passed 25 tests, including the settings form
+and creation flow. `npm.cmd run typecheck:staff-web` and targeted ESLint passed. React emitted
+existing list-key warnings. Synthetic browser verification remains open.
+
 On 2026-12-22, the owner reported that the requested synthetic browser checks passed.
 This supersedes earlier pending-browser notes below.
 
