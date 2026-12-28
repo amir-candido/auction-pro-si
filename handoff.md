@@ -1,5 +1,10 @@
 # Current handoff
 
+The preview CI job now starts the existing synthetic PostgreSQL service before the staff suite
+and removes its container afterward. The staff suite passed locally with PostgreSQL available;
+the updated GitHub Actions job still needs verification. This is the next step before retrying
+the protected `main` update. See [evidence](docs/evidence/preview-ci-postgres/local-verification.md).
+
 The [scheduling](docs/architecture/scheduling.md), [bid and close](docs/architecture/bidding-and-closing.md)
 and [product](specs/001-first-release/spec.md) contracts record hard or soft close, auction-wide
 or independent linked units, independent staggering, and decision-time-plus-duration extensions.

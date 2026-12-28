@@ -32,8 +32,13 @@ jobs:
         run: |
           npm run synth:frontend-infra > /dev/null
           npm run synth:frontend-oac > /dev/null
+      - name: Start disposable PostgreSQL
+        run: docker compose up -d --wait
       - name: Test staff publication
         run: npm run test:staff-web
+      - name: Remove disposable PostgreSQL
+        if: always()
+        run: docker compose down
       - name: Type-check staff preview
         run: npm run typecheck:staff-web
       - name: Build staff preview
