@@ -230,7 +230,7 @@ cadence unless separately reviewed; define single-run/overlap behavior, startup 
 monitoring and role-specific credentials.
 An unavailable close worker must not allow late bids, and overdue open lots must be visible as
 finalizing. Email failure must leave committed auction state intact and produce a visible backlog.
-Invoicing, payment collection, seller settlement and staggered scheduling are required for the first
+Invoicing, payment collection, seller settlement and closing schedules are required for the first
 release, but remain to be specified, implemented as needed, verified and accepted. The business collects payments externally and staff record them; the particular external payment
 methods and detailed workflow remain open. Automatic payment capture remains excluded unless
 separately approved. Keep a reviewed list of integrations and their fallback behavior; investigate the
@@ -239,11 +239,11 @@ historical SES 403 and verify email delivery in the new system.
 ### First-release scope and sequencing
 
 On 2026-11-26 the product owner decided that invoicing, payment collection, seller settlement
-and staggered scheduling are required in the first release. This is a scope decision, not approval
+and closing schedules are required in the first release. This is a scope decision, not approval
 of a detailed design, evidence of implementation, or release acceptance. Payments are collected externally and recorded by staff; the detailed workflow remains open. Automatic payment capture remains excluded pending a separate decision.
 
 Specify and review invoice calculations and corrections, externally collected payment handling and
-reconciliation, and seller settlement and adjustments. Plan staggered scheduling early enough to
+reconciliation, and seller settlement and adjustments. Plan closing schedules early enough to
 inform the bid/close protocol and capacity review. Both selected soft-close modes remain required.
 First-client acceptance must cover these workflows and their operating, security, audit, failure
 and recovery arrangements.
@@ -297,7 +297,7 @@ private document URLs. Assess security of the host, containers and supported adm
 
 ### Capacity
 
-Select instance size only after representative concurrent bidding, live updates, staggered closing
+Select instance size only after representative concurrent bidding, live updates, lot closing
 and backup load tests. Define realistic auction load and an operating envelope before release; do
 not advertise capacity before measurement. Monitor resource pressure and plan increases as needed.
 

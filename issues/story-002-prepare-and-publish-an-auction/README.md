@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Publication spec](../../docs/architecture/frontend-and-api.md#auction-publication), [schedule review](../../docs/architecture/scheduling.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
+[Publication spec](../../docs/architecture/frontend-and-api.md#auction-publication), [schedule review](../../docs/architecture/scheduling.md#closing-schedules-and-soft-close). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker
@@ -32,6 +32,4 @@ contracts and reconcile open decisions when the slice is selected.
 
 The closing implementation sequence is: (1) enforce whole-auction soft close with bid and close
 transactions, audit, a narrow worker and concurrency tests; (2) add whole-auction hard close;
-(3) add independent lots with simultaneous and staggered deadlines; (4) add linked groups and
-mixed units. Each subsequent slice builds on the relevant earlier behavior and includes bidder
-visibility and applicable authorization, transaction and concurrency checks.
+(3) add independent-lot deadlines.

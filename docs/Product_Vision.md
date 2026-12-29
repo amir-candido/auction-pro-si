@@ -72,7 +72,7 @@ outcome and observable acceptance criteria; the vision alone does not authorize 
 AuctionPro is auction management software for an individual auction business, not a shared public
 marketplace. The present focus is timed online auctions and the operational workflows that make
 them trustworthy. First release requires invoicing, payment collection, seller settlement and
-staggered scheduling alongside recorded lot outcomes and operational oversight. Their detailed
+closing schedules alongside recorded lot outcomes and operational oversight. Their detailed
 workflows remain to be specified and reviewed; the payment collection method is undecided, and
 automatic payment capture is excluded. Other post-sale and back-office capabilities require a
 separate scope decision. The product scope and high-risk review rules are maintained in

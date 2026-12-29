@@ -1,13 +1,18 @@
 # Current handoff
 
+On 2026-12-29 the owner accepted the staff and bidder closing experience in the existing
+[scheduling contract](docs/architecture/scheduling.md#closing-experience). Next, review and select
+a bounded implementation slice; acceptance does not establish implementation or verification.
+
+On 2026-12-28 the owner confirmed preview CI and simplified closing: retain hard/soft close and whole-auction or independent-lot scope, with all lots starting at the same auction closing time. Individual extensions may later separate lot deadlines. The [current scheduling contract](docs/architecture/scheduling.md) records the rules. Discuss and review the implementation and bounded slices before starting work; the bid and closing engines remain unimplemented.
+
 The preview CI job now starts the existing synthetic PostgreSQL service before the staff suite
 and removes its container afterward. The staff suite passed locally with PostgreSQL available;
-the updated GitHub Actions job still needs verification. This is the next step before retrying
-the protected `main` update. See [evidence](docs/evidence/preview-ci-postgres/local-verification.md).
+the owner confirmed the updated GitHub Actions job passed. See [evidence](docs/evidence/preview-ci-postgres/local-verification.md).
 
 The [scheduling](docs/architecture/scheduling.md), [bid and close](docs/architecture/bidding-and-closing.md)
 and [product](specs/001-first-release/spec.md) contracts record hard or soft close, auction-wide
-or independent linked units, independent staggering, and decision-time-plus-duration extensions.
+or independent lots with a common initial deadline, and decision-time-plus-duration extensions.
 Next, select a bounded implementation slice; the existing configuration does not enforce bidding
 or closing. Physical database safeguards and implementation remain unverified.
 
@@ -119,7 +124,7 @@ restarted on the existing browser test database and its public auction endpoint 
 Draft lot photo upload, ordering and removal are also locally implemented and verified; see
 [evidence](docs/evidence/draft-lot-photos/local-verification.md). The synthetic harness was
 restarted with migration 022. Real-browser verification is next. Public lot photos require the
-accepted lot deadline and closing-group visibility rules, which the current lot schema does not
+accepted lot visibility rules, which the current lot schema does not
 yet implement. An S3 adapter and reconciliation of unreferenced files remain follow-ups. The owner asked
 to proceed without interrupting for ordinary command approvals; sandbox enforcement and existing
 stop conditions still apply.
@@ -340,11 +345,10 @@ The owner requested adding lots to auctions including published auctions. The la
 reaffirmed one seller per auction after an intervening rejection of that association. Reconcile the implications
 for existing seller and settlement requirements. The owner wants staff to add and delete lots,
 and selected title, description, opening bid and bid increment as the initial fields,
-with Cloudscape staff screens. Reconcile deletion with bid, withdrawal and sale history and determine
-how new lots acquire deadlines before bidder visibility; these decisions are needed before implementation.
+with Cloudscape staff screens. Reconcile deletion with bid, withdrawal and sale history; reconcile these decisions before implementation.
 The owner chose removal from the active catalogue while retaining bid, outcome and audit history;
 removing an open lot with bids follows withdrawal, releases the leader and notifies affected bidders.
-The accepted closing direction covers auction-wide and independent, linked and staggered deadlines.
+The accepted closing direction covers auction-wide and independent-lot deadlines.
 Reconcile the remaining seller and financial decisions with the existing
 sale and settlement designs before implementation; the [slice proposal](issues/story-002-prepare-and-publish-an-auction/02-lot-slice-proposal.md)
 records the current review boundaries. The owner agreed that a later win may be invoiced separately,
@@ -478,7 +482,7 @@ published in the [tracker](https://github.com/amir-candido/auction-pro-si/issues
 the tracker. Notification follow-ups #20 and #21 are published; other implementation proposals remain unpublished and backend work requires separate direction.
 
 The owner requested an issue-breakdown interview. The first round selected separate bid,
-soft-close and closing issues with a shared safety gate; separate postponement and withdrawal;
+soft-close and closing issues with a shared safety gate; withdrawal;
 coordinated financial reviews; and operational issues alongside their journeys. A second
 round split no-win deposits, and seller payments, and assigned each
 email journey its own failure visibility with shared sending and retry. The third round retained
@@ -498,7 +502,7 @@ priority: schedule (#8), transaction protocol (#9), identity (#10), staff access
 (#12), proof (#13), notifications (#14), invoice/payment (#16),
 settlement (#17) and recovery/acceptance (#19). This is a priority, not a chain
 of blockers: schedule and transaction reviews coordinate, as do the financial reviews. The owner
-selected schedule review #8; its [architecture section](docs/architecture/scheduling.md#staggered-schedules-and-soft-close) records accepted
+selected schedule review #8; its [architecture section](docs/architecture/scheduling.md#closing-schedules-and-soft-close) records accepted
 rules, proposed scenarios and follow-up. The owner confirmed it; #8 is closed as a completed design
 review and #9 records its inputs. The owner accepted [transaction review #9](docs/architecture/database.md#transaction-schema-locks-and-privileges) as a completed design review with blockers; #9 is closed and identity inputs were added to #10. The identity and authorization review [#10](https://github.com/amir-candido/auction-pro-si/issues/10) used the [transaction interface findings](docs/architecture/database.md#transaction-schema-locks-and-privileges). Backend work remains unauthorized. The owner confirmed the first protected slice as a bidder
 reading their own registration, and accepted the API identity trust boundary and related
@@ -523,23 +527,9 @@ feature and known implementation work they support. The [review-to-implementatio
 distinguishes published work, local drafts and missing follow-ups. Refine and implement selected
 vertical slices as decisions allow; design reviews are not a mandatory queue before implementation.
 The owner chose
-decision-time-plus-duration, an inclusive trigger start and preserving extension counts on ordinary
-postponement. If the calculated deadline equals the current deadline, neither deadline nor count
+decision-time-plus-duration and an inclusive trigger start. If the calculated deadline equals the current deadline, neither deadline nor count
 changes; the spec and decision record reflect that decision. The schedule-generation review is complete as part of #8.
-The owner also chose generation by consecutive lot count and a review-and-confirm step before
-regeneration replaces deadlines or group assignments, including manual edits. Remaining lots form
-a smaller final group, and the generated stagger interval must be greater than zero. Pre-opening
-manual edits may give different lots or groups the same deadline; each auction has a named time
-zone and staff resolve ambiguous local times before applying a schedule. Nonexistent local times
-are rejected, generated intervals use elapsed time, and deadlines must remain after bidding start.
-Lots added after publication need valid deadlines and shared-group membership before bidder
-visibility; a pre-opening group move uses the destination group's deadline.
-The owner also chose positive whole-number group sizes and configured caps (omitted means unlimited),
-time-zone editing after publication, rejection of stale regeneration previews, bidder-visible
-postponement reasons, and unchanged group deadline/count after a lot is withdrawn.
-The owner chose positive windows/durations, the first-deadline generation rule, and visible
-notice plus audit for pre-opening edits to published schedules. Schedule-change email requirements
-remain for #14. No transaction or capacity checks have run.
+Each auction has a named time zone and staff resolve ambiguous local times before applying a schedule. Deadlines must remain after bidding start. The owner chose configured caps, time-zone editing after publication, positive windows and durations, and visible notice plus audit for pre-opening edits to published schedules. Schedule-change email requirements remain for #14. No transaction or capacity checks have run.
 The proposal folders remain working context; GitHub owns changing issue status and blockers.
 
 The owner selected workflow and context management improvements. The ordered

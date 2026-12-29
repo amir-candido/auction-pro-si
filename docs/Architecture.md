@@ -11,8 +11,7 @@ AuctionPro is software for an auction business to prepare and run timed online a
 client business has its own provider-operated installation and database; AuctionPro is not a
 shared marketplace. Each auction has one seller, and its lots inherit that seller. One seller may
 have multiple auctions with different seller-specific settings. Auctions use hard or soft close,
-with either one auction-wide deadline or independent lots and linked groups. Independent deadlines
-may start together or be staggered. A qualifying soft-close bid extends only its applicable unit.
+with either one auction-wide deadline or independent lot deadlines. All lots start at the same auction closing time. A qualifying soft-close bid extends only its applicable unit.
 
 Staff may add lots after publication. Staff may remove lots from the active catalogue while retaining
 their history. Removing an
@@ -133,7 +132,7 @@ Feature artifacts and evidence distinguish implementation and verification from 
   decision and a current authoritative snapshot, treating uncertain outcomes as unknown and safely
   retrying the same request. Permanent retention of committed request identities and results is agreed. The [recorded decisions](architecture/decisions.md#architecture-critique-interview-decisions---2026-11-30) specify initial response fields and concurrent retry behavior; their detailed protocol and implementation require review.
 - **Closing implementation:** The [accepted closing model](architecture/scheduling.md) covers
-  hard and soft close, whole-auction and independent units, and staggered schedules. Stored
+  hard and soft close and whole-auction and independent-lot deadlines. Stored
   settings do not yet enforce bidding or closing; physical concurrency and privileges require verification.
 - **Registration state:** The former bid skeleton used registration state read before locking to
   evaluate limits. It was removed; the current limit and count must be read under the reviewed
@@ -166,7 +165,7 @@ Older links to sections of this overview continue to land here; follow the corre
 <a id="invoicing-and-external-payment-records"></a><a id="seller-settlement"></a>
 [Finance](architecture/finance.md)
 
-<a id="staggered-schedules-and-soft-close"></a>
+<a id="closing-schedules-and-soft-close"></a>
 [Scheduling](architecture/scheduling.md)
 
 <a id="email-and-notification-delivery"></a><a id="manual-ses-failure-follow-up"></a>
@@ -178,5 +177,5 @@ Older links to sections of this overview continue to land here; follow the corre
 <a id="operations"></a><a id="recovery-and-first-client-acceptance"></a><a id="architecture-single-instance-client-deployment-direction"></a><a id="decision-and-historical-context"></a><a id="product-and-ownership"></a><a id="production-account-and-client-resource-isolation"></a><a id="domains-network-and-deployment-security-direction"></a><a id="proposed-application-boundaries"></a><a id="deployment-topology"></a><a id="correctness-and-worker-operation"></a><a id="first-release-scope-and-sequencing"></a><a id="recovery-and-operations"></a><a id="capacity"></a><a id="release-gates"></a><a id="decisions-still-needed"></a><a id="implementation-planning"></a>
 [Deployment And Operations](architecture/deployment-and-operations.md)
 
-<a id="product-and-architecture-decisions"></a><a id="auction-editing---2026-12-07"></a><a id="staff-and-bidder-access---2026-12-07"></a><a id="first-release-database-design---2026-12-06"></a><a id="registration-identity---2026-12-06"></a><a id="bid-replay-access---2026-12-03"></a><a id="cost-review---2026-12-02"></a><a id="integration-hostnames---2026-12-02"></a><a id="infrastructure-as-code---2026-11-30"></a><a id="frontend-tracer-hosting---2026-11-30"></a><a id="auction-row-locking-direction---2026-11-30"></a><a id="architecture-critique-interview-decisions---2026-11-30"></a><a id="bid-and-close-behavior"></a><a id="recovery-security-and-operations"></a><a id="live-updates-1"></a><a id="currency-and-finance"></a><a id="first-client-acceptance-and-sellers"></a><a id="soft-close-configuration"></a><a id="staggered-scheduling-and-shared-closing"></a><a id="invoicing-and-payment-records"></a><a id="seller-settlement-1"></a><a id="financial-exports"></a><a id="staff-access"></a><a id="bidder-eligibility"></a><a id="bidding-and-outcomes"></a><a id="access-sessions-and-audit"></a>
+<a id="product-and-architecture-decisions"></a><a id="auction-editing---2026-12-07"></a><a id="staff-and-bidder-access---2026-12-07"></a><a id="first-release-database-design---2026-12-06"></a><a id="registration-identity---2026-12-06"></a><a id="bid-replay-access---2026-12-03"></a><a id="cost-review---2026-12-02"></a><a id="integration-hostnames---2026-12-02"></a><a id="infrastructure-as-code---2026-11-30"></a><a id="frontend-tracer-hosting---2026-11-30"></a><a id="auction-row-locking-direction---2026-11-30"></a><a id="architecture-critique-interview-decisions---2026-11-30"></a><a id="bid-and-close-behavior"></a><a id="recovery-security-and-operations"></a><a id="live-updates-1"></a><a id="currency-and-finance"></a><a id="first-client-acceptance-and-sellers"></a><a id="soft-close-configuration"></a><a id="closing-schedules-and-shared-closing"></a><a id="invoicing-and-payment-records"></a><a id="seller-settlement-1"></a><a id="financial-exports"></a><a id="staff-access"></a><a id="bidder-eligibility"></a><a id="bidding-and-outcomes"></a><a id="access-sessions-and-audit"></a>
 [Decisions](architecture/decisions.md)

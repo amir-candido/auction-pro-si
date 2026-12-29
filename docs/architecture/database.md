@@ -8,7 +8,7 @@ Part of the [architecture overview](../Architecture.md). The status and review b
 
 **Current direction:** Each auction has one seller, and lots derive their seller from the auction.
 A seller may have multiple auctions with different settings. The accepted [closing model](scheduling.md)
-supports auction-wide or independent deadlines, including linked groups and independent staggering.
+supports auction-wide or independent-lot deadlines with a common initial closing time.
 Staff may add and remove lots subject to that contract. Older conflicting lot-seller and addition
 references are historical; financial contracts still need reconciliation with the seller direction.
 
@@ -39,15 +39,14 @@ contracts](../Architecture.md) govern this proposal.
 | Account boundary | Use the shared `account` row in the first migration. Keep verified identities in `account_identity` and reference the account from registration. Later staff accounts and bidder profile data can reference the same key. This avoids a bidder-only migration and keeps suspension in one place. |
 | Protected registration read | Use invoker RLS, a small read role and a fixed response projection. Review the exact columns visible under the policy and verify transaction-local context with the real pool. Add indexes for account-side identity and auction-side registration lookups. |
 | Bid idempotency | Claim the bidder's idempotency key before the auction lock, **inside the same transaction** as the decision. A rollback frees the key and a commit retains the original decision, including business rejections. Replay requires current access to the stored resource. |
-| Effective deadlines | Store the current deadline and extension count on the close group. Use one-member groups for individual closing so the same lookup serves both modes. Snapshot the governing deadline for a terminal lot. This makes a group extension one row update even when many lots share its deadline. |
+| Effective deadlines | Store the current deadline and extension count once for the auction-wide scope or each lot, as applicable. Snapshot the governing deadline for a terminal lot. The physical representation requires review. |
 | Sale and payment facts | Freeze hammer price, rounded buyer premium and sale subtotal at close, together with the winning and seller references. Keep the auction lock for invoice issue. Issuance owns taxes, charges and invoice total. Derive paid status from signed entries under the invoice lock for financial decisions. |
 | Winning-lot limits | Store the limit on each auction registration and count leading open lots and won lots in that auction. Use the auction lock for limit checks and changes. The account lock orders global access changes. |
 | Proof receipt | Propose server-observed finalize time after upload and decision locks, conditional on a committed receipt for the exact stored version and digest. Ratify the cutoff edge before implementation. |
 | Live updates | Use authorized invalidations to fetch HTTP snapshots. Review removing ordered checkpoints and renewed delivery evidence as an explicit product change. The accepted freshness safeguard governs until that decision. |
 
 The [bid transaction contract](bidding-and-closing.md#bid-transaction-contract) already proposes
-request-then-auction locking and one shared deadline per group. This revision adopts those
-candidates. The physical review still has to verify lock behavior, effective privileges and
+request-then-auction locking. The deadline representation remains subject to review. The physical review still has to verify lock behavior, effective privileges and
 capacity with the actual SQL.
 
 ##### Records and enforcement
@@ -59,7 +58,7 @@ together before granting runtime access. [PostgreSQL constraints](https://www.po
 | Records | Keys, constraints, RLS or grants | Database command rules |
 | --- | --- | --- |
 | Account and verified identity | The verified tuple is unique and references an account. Registration and staff accounts use the same account key. | Check current account activity, pool and permissions. Preserve immutable online identity bindings. Coordinate global status changes on the affected account. |
-| Auction, lot, seller, terms and close group | Composite foreign keys keep group membership within its auction. The group has one effective deadline and extension count, so its open lots resolve to the same value. | Require a valid group and deadline before bidder visibility. Enforce publication, use one-member groups for individual close, reject stale schedule previews and preserve ordinary edit boundaries. |
+| Auction, lot, seller, terms and closing deadline | Preserve the relationships within the auction and store the applicable deadline and extension count. | Enforce publication and ordinary schedule edit boundaries. |
 | Registration, submission, terms and proof | One registration per bidder account and auction. Child records reference the registration. A unique attempt reference permits at most one published clean proof per attempt. | Retain each submission and attributed review. Bind the exact object version and digest. Check receipt timing and current proof, enforce limit reductions against leading plus won lots, and keep auction state unchanged when approving a registration. |
 | Bid idempotency key, accepted bid and lot outcome | One request per bidder account and key. Same-auction composite references tie accepted bids to their lot and registration. A unique lot outcome prevents a duplicate terminal result. | Complete a new owned key before commit. Keep a replayable business rejection or acceptance. Enforce price, eligibility and time, select one winner and create any extension, outcome, audit and intent atomically. |
 | Sale, invoice and lines | One sale per sold lot and one invoice per winner and auction. Composite references tie the winning bid and registration to that lot/auction and sale lines to the matching invoice and sale. Unique invoice sale lines prevent duplicates. Sale writes are insert-only on the closing path. | Verify the seller and winner at close and freeze the sale facts. Issue only after all lots are terminal and the reviewed invoice covers the winner's complete sale set. Freeze amounts and instructions at issue. |
@@ -76,14 +75,7 @@ the adapter and test the exact boundary. [PostgreSQL time types](https://www.pos
 ##### From publication to a recorded sale
 
 **Publication and registration.** Staff publish auctions and may edit the named
-time zone, versioned terms, buyer premium and deposit requirement after publication. Each visible lot needs a seller
-and a valid deadline after bidding starts. Staff may add lots to a published auction before bidding
-opens, with a valid deadline and group before bidder visibility. Post-opening additions require a
-valid open unit and future deadline before bidder visibility. Record and disclose catalogue corrections. Generate
-staggered deadlines from the first deadline by positive elapsed intervals. Shared groups take
-consecutive ordered lots, including a smaller final group. Reject nonexistent local times and
-require staff to resolve ambiguous times. Regeneration previews include overwritten manual edits.
-Confirmation against a stale schedule revision requires a new preview. [Accepted publication and catalogue rules](decisions.md#bidding-and-outcomes)
+time zone, versioned terms, buyer premium and deposit requirement after publication. Each visible lot needs a seller and a valid deadline after bidding starts. Record and disclose catalogue corrections. Reject nonexistent local times and require staff to resolve ambiguous times. [Accepted publication and catalogue rules](decisions.md#bidding-and-outcomes)
 
 A bidder explicitly accepts the published terms. A configured registration cutoff applies to new
 submissions and resubmissions. Otherwise the last open lot's effective deadline governs. Preserve
@@ -128,23 +120,11 @@ private maxima or bidder identities. The complete increment and proxy algorithm 
 The extension window starts inclusively and ends at the effective deadline, exclusively. Window
 and duration are positive and duration is at least the window. The candidate deadline is decision
 time plus duration. Accepted self-raises and immediately outbid maxima qualify. An omitted cap is
-unlimited. At the cap, bids can still succeed before expiry. An ordinary postponement lengthens an
-open lot or group's deadline, records the actor and bidder-visible reason, and preserves its count.
+unlimited. At the cap, bids can still succeed before expiry.
 Withdrawal ends competition on that lot and releases its leading position in the same transaction.
 Suspension leaves previously accepted bids in history.
 
-**Deadline reads and closing progress.** Resolve every open lot's deadline by joining its
-group on auction and group ID. A qualifying extension or postponement updates the group row.
-The terminal outcome keeps the deadline that governed that lot at its transition. Withdrawal
-leaves the group deadline and extension count intact. For due selection, start with an index on
-`close_group(effective_deadline, auction_id, id)` and an open-lot partial index on
-`lot(auction_id, close_group_id, id)`. Use a bounded candidate batch in deadline, auction and lot
-order, with a per-auction limit so a single large group leaves room for other auctions.
-Recheck each lot's current group deadline after taking its auction lock. Commit each sold or
-passed transition separately. Restart from due open lots after interruption. Track
-oldest overdue age and last failure, and verify progress in another auction when one stays busy.
-An expired group with remaining open lots is finalizing. Benchmark the join and closing backlog
-with staggered and overlapping groups and historical terminal lots.
+**Deadline reads and closing progress.** Resolve the applicable auction-wide or individual-lot deadline from current state. Preserve the governing deadline at each terminal transition. Select due work in bounded deadline, auction and lot order, and recheck current state after taking the auction lock. Commit each sold or passed transition separately; restart from due open lots after interruption. Track oldest overdue age and last failure, and verify progress in another auction when one stays busy. Benchmark the selected schema and closing backlog.
 
 ##### Financial documents and entries
 
@@ -244,7 +224,7 @@ Use Read Committed. Acquire the required account locks in ascending immutable ac
 using `FOR SHARE` for a protected action and `FOR NO KEY UPDATE` for account or role changes.
 Acquire the strongest required account mode at the outset. Check current access after the locks. Finance uses `FOR NO KEY UPDATE`
 for draft, invoice, deposit and allocation coordination on stable keys. Auction writers then take `FOR NO KEY UPDATE` on one auction and reread in subsequent statements.
-For multiple auction children, order writes by group, lot, registration, proof attempt and proof,
+For multiple auction children, order writes by lot, registration, proof attempt and proof,
 then by immutable ID within each type. Keep ordinary keys immutable and foreign keys
 non-cascading. Sample decision time after the locks and fresh state reads, before the related
 writes. Keep lock-taking calls out of read policies. The protected-read slice uses a statement
@@ -266,7 +246,7 @@ transaction. [PostgreSQL function snapshots](https://www.postgresql.org/docs/cur
 
 | Operation | Lock or wait order and boundary |
 | --- | --- |
-| Bid and self-raise | Account → bidder/request unique-index claim → auction → affected group and lot → accepted bid, completed request, audit and intent. The claim can wait on the first transaction before acquiring any auction lock. A replay reads the committed result after the claim wait, with current account and resource access checks and a separate authoritative snapshot. |
+| Bid and self-raise | Account → bidder/request unique-index claim → auction → affected lot → accepted bid, completed request, audit and intent. The claim can wait on the first transaction before acquiring any auction lock. A replay reads the committed result after the claim wait, with current account and resource access checks and a separate authoritative snapshot. |
 | Close one lot | Auction → due lot → terminal outcome and sale as applicable → audit and intent. Candidate selection takes no decision lock. On a short auction-lock timeout roll back that attempt and continue with candidates from other auctions. Recheck the deadline and terminal state on retry. |
 | Publication, schedule edits, withdrawal and registration review or limit changes | Acting account → auction → relevant children in the order above → audit and intent. A registration review reads the bidder's current auction-specific facts under the auction lock. Global bidder activity remains independently enforced on bids. |
 | Account suspension | Actor and target accounts in ascending ID order, with the stronger mode for the target, then audit. This path ends without acquiring auction locks. |
@@ -577,8 +557,8 @@ has had a documentation review. Live SQL and role behavior still need verificati
 | Before | Review and required evidence |
 | --- | --- |
 | Protected read migration | The database reviewer confirms the directly readable policy columns and shared account keys against the approved direction. Review the migration SQL and role manifest, then require the tests above against the pinned server version before accepting the slice. |
-| Bid, proof and closing writers | The auction reviewer and engineer finish the proxy rules and verify the actual lock graph. Force same-key requests for two auctions with a third bidder making progress in the second auction while a duplicate waits. Cover commit, rollback, payload conflict, lost response, access denial, revocation, exact-deadline behavior, one bidder using two independent auction limits, concurrent limit reductions, extension versus close, duplicate workers and restart. Use the same group lookup for one-member and shared groups in bid, HTTP read and close. Compare effective deadlines with the implicit registration cutoff. Exercise proof finalize immediately before, at and after cutoff, against a last-lot transition in both orders, and before cutoff with commit afterward. Verify late recovery, digest or version mismatch and preservation of the current proof after a failed replacement. Confirm the boundary rule and failure/retry outcomes with the owner. |
-| Capacity acceptance | The operator supplies largest close group, total lots and groups, expected concurrent auctions, bid/retry bursts and close bursts. Agree numeric limits for p99 lock wait and bid decision latency, suspension delay and oldest overdue lot. Use representative synthetic counts and separate sessions. Measure group-row writes, due-query plans and scans, queueing and progress while a second auction stays busy. The group-based model is recommended on invariant and write cost grounds. Capacity remains unverified. |
+| Bid, proof and closing writers | The auction reviewer and engineer finish the proxy rules and verify the actual lock graph. Force same-key requests for two auctions with a third bidder making progress in the second auction while a duplicate waits. Cover commit, rollback, payload conflict, lost response, access denial, revocation, exact-deadline behavior, one bidder using two independent auction limits, concurrent limit reductions, extension versus close, duplicate workers and restart. Compare effective deadlines with the implicit registration cutoff. Exercise proof finalize immediately before, at and after cutoff, against a last-lot transition in both orders, and before cutoff with commit afterward. Verify late recovery, digest or version mismatch and preservation of the current proof after a failed replacement. Confirm the boundary rule and failure/retry outcomes with the owner. |
+| Capacity acceptance | The operator supplies total lots, expected concurrent auctions, bid/retry bursts and close bursts. Agree numeric limits for p99 lock wait and bid decision latency, suspension delay and oldest overdue lot. Use representative synthetic counts and separate sessions. Measure deadline writes, due-query plans and scans, queueing and progress while a second auction stays busy. Capacity remains unverified. |
 | Sale, invoice and settlement | Owner and finance ratify the frozen sale facts and formula. Confirm zero-total invoice eligibility. Verify sale mutation grants, complete invoice issuance, rounding, signed balances and refunds. Keep the auction lock on invoice issue unless the review proves a fixed lot set for issuance, immutable terminal outcomes and immutable sales, including the effect of permitted exceptions. Cover pre-opening additions and issue racing the last close. Force overlapping allocations, multi-invoice order and refunds versus finalization in both orders, including an invoice-holding refund inserting a follow-up while finalization holds the draft and waits on the invoice. Force the allocation flag change against the follow-up FK. Prove foreign-key and uniqueness waits and the absence of an invoice-to-draft edge before authorizing the settlement writer and reconsidering its lot locks. |
 | SSE freshness | Owner decides whether to retain the accepted evidence requirement or approve the invalidation-only candidate and its stalled-dispatch UX trade-off. Verify the chosen contract with snapshot races, duplicates, stale responses, missed hints, restart, queue overflow, stalled dispatch, reconnect, authorization changes and browser resume. Measure commit to display and applicable detection and recovery bounds through the actual browser and proxy under representative load. |
 | Release safeguards | Verify proof access, audit tamper-resistance, outbox failure and SSE freshness recovery, and rehearse restore and writer fencing. Record local and deployed evidence separately. |
@@ -645,10 +625,8 @@ not prescribe a final physical schema or direct table access:
 
 - Preserve a stable principal binding to verified provider, pool and subject; auction and lot
   identities; and registrations unique to a bidder and auction. References must preserve the
-  auction and registration relationship, including a lot's membership in a group in the same auction.
-- Each visible lot needs one effective deadline and extension counter, on the lot or its shared
-  group as appropriate. Mode, membership and lifecycle rules need enforcement beyond composite
-  foreign keys. Current registration eligibility and leading/won counts must be checked under the
+  auction and registration relationship.
+- Each visible lot needs an applicable effective deadline and extension counter, stored for the auction or lot as appropriate. Mode and lifecycle rules require enforcement. Current registration eligibility and leading/won counts must be checked under the
   reviewed transaction protocol.
 - A retained bid request is unique by bidder and request key and stores the canonical lot, maximum
   in integer CAD cents and original decision. Enforce that an incomplete claim cannot commit,
@@ -666,22 +644,22 @@ not prescribe a final physical schema or direct table access:
 
 Store deadlines and decision times as unambiguous instants with consistent database precision;
 choose precision and input rounding and test equality at stored precision. Sample decision time
-once after locks and fresh reads. The schedule rules above govern extension and postponement.
+once after locks and fresh reads. The schedule rules above govern extensions.
 
 ##### Candidate lock order and writer inventory
 
 The review's candidate uses READ COMMITTED and fresh statements, a principal lock `P`, a bid
 request-key claim `K` and an auction lock `A`. It proposed `P FOR SHARE` for protected actions,
 ordered principal locks in the strongest required mode for global access changes, and
-`A FOR NO KEY UPDATE`, held until transaction end. Subsequent group, lot and registration writes
+`A FOR NO KEY UPDATE`, held until transaction end. Subsequent lot and registration writes
 follow the auction lock in that class order and ascending immutable ID order. These modes and
 edges require review against actual SQL and later decisions; they are not a proven lock graph.
 
 | Writer | Candidate ordering and boundary |
 | --- | --- |
 | Bid or replay | `P → K`; a new bid then takes `A`, rereads decision state and commits the decision and effects. A conflicting replay uses a fresh authorized read of the original resource without taking `A`. |
-| Close worker | `A → group/lot/registration → outcome and effects`, one lot per transaction; selection is advisory and state and deadline are reread. |
-| Withdrawal, postponement, schedule, publication or start change | Actor `P → A → affected group/lot and effects`; recheck current state, permissions and applicable deadline. |
+| Close worker | `A → lot/registration → outcome and effects`, one lot per transaction; selection is advisory and state and deadline are reread. |
+| Withdrawal, schedule, publication or start change | Actor `P → A → affected lot and effects`; recheck current state, permissions and applicable deadline. |
 | Registration, terms, proof review, limit or auction eligibility | Actor `P → A → registration and effects`; review any target-principal policy or lock dependency. Document transfer stays outside the transaction. |
 | Global account change | Lock actor and target principals in immutable-ID order, strongest mode first, then change status and audit; the candidate does not take an auction lock. |
 | Creation, provisioning, repair and migration | Use separately reviewed paths and inventory their writes and authority. Drain writers and check invariants when migrating decision state. |
@@ -728,7 +706,7 @@ interfaces; do not assume the original review's open inputs remain unresolved or
 satisfied.
 
 Use synthetic data, actual runtime roles and independent PostgreSQL sessions to exercise bid and
-close in both orders, extension, postponement, withdrawal, group caps and equality, competing bids
+close in both orders, extension, withdrawal, extension caps and equality, competing bids
 and cross-lot limits. Force global and auction-specific revocation against bid and replay, including
 a bid waiting for the auction lock while suspension waits for the principal. Check request-key
 conflicts, changed payloads, rollback, timeouts and unknown commits; worker overlap and restart;

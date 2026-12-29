@@ -26,11 +26,11 @@ All capabilities below await release acceptance. For each acceptance, record the
 | C16 | Operational visibility and response | Alerts for application, workers, database, finalizing lots, outbox, storage, backups/WAL and certificates reach a named operator; exercise failure, incident and auction-suspension procedures.  |
 | C17 | Capacity | Define realistic concurrent bidders, connections, auction and backup load; run representative tests including close and SSE recovery; approve instance sizing and operating envelope.  |
 | C19 | Invoicing, payment collection and seller settlement | Review and verify complete financial workflows, permissions, calculations, corrections, reconciliation, audit and recovery against approved requirements; record remaining exceptions and acceptance. |
-| C20 | Staggered scheduling | Review and verify scheduling, visibility and its interaction with both required closing modes, including concurrent bids, extensions, failures and representative load. |
+| C20 | Closing schedules | Review and verify scheduling, visibility and its interaction with both required closing modes, including concurrent bids, extensions, failures and representative load. |
 
 ## Restart planning context
 
-Financial workflows and staggered scheduling are first-release requirements; their detailed designs,
+Financial workflows and closing schedules are first-release requirements; their detailed designs,
 implementation and acceptance remain open. The removed implementation and its historical slice status
 are not evidence for the rebuilt system.
 AI panels are disabled previews and do not authorize an assistant. Preserve the user's UI preferences:
