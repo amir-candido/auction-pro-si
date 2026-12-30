@@ -9,6 +9,10 @@ critique interviews. They are not evidence of implementation, verification or re
 The versioned product spec synthesizes the product outcomes; detailed designs remain subject to
 review.
 
+### Closing scope simplification - 2026-12-28
+
+The owner retained hard and soft close and both whole-auction and independent-lot deadline scopes. All lots start with the same scheduled auction closing time. In independent-lot scope, later extensions affect the individual lot. See the [current scheduling contract](scheduling.md#closing-schedules-and-soft-close). Implementation and verification remain separate.
+
 ### Auction editing - 2026-12-07
 
 The owner directed that active staff may edit an auction after creation, including after publication.
@@ -141,14 +145,9 @@ financial, security, deployment and live-update designs and release evidence rem
   any exception needs a separately specified process. Withdrawal stops proxy bidding and updates
   the affected leading count transactionally. A committed limit increase applies to subsequent
   coordinated decisions.
-- At the effective deadline, including a shared group's deadline, stop accepting bids and show
-  finalizing until each outcome commits. Closing uses fresh locked state after candidate selection;
-  a postponement must be decided while the lot or group is still open. Process due work in a
-  predictable order with independent lot commits where compatible with shared-group rules. Overlap
-  and retries must not duplicate outcomes. Show overdue work, waiting time and last failure to staff,
-  and alert on prolonged finalizing; thresholds and worker design remain open.
+- At the effective deadline, stop accepting bids and show finalizing until each outcome commits. Closing uses fresh locked state after candidate selection. Process due work in a predictable order with independent lot commits. Retries must not duplicate outcomes. Show overdue work, waiting time and last failure to staff, and alert on prolonged finalizing; thresholds and worker design remain open.
 - Capture bid decision time from the database wall clock after required locks, not the transaction
-  start time. Coordinate bids, closing, withdrawal, postponement, eligibility and limit changes
+  start time. Coordinate bids, closing, withdrawal, eligibility and limit changes
   through a reviewed lock graph. Test representative contention and the agreed auction-row locking
   direction. A protected mutation already past its authorization decision may finish before
   revocation completes; subsequent private requests are denied. Handle database concurrency aborts
@@ -267,62 +266,11 @@ financial, security, deployment and live-update designs and release evidence rem
   increment the applicable count once. If the candidate equals the current deadline, leave both
   the deadline and count unchanged. In particular, this equality can occur at the inclusive
   window start when duration equals the window.
-- An ordinary postponement changes the applicable deadline without consuming or resetting its
-  existing extension count.
 - A configured extension cap is a positive whole number; an omitted cap means unlimited
   extensions.
 - Both the trigger window and extension duration must be greater than zero.
 
-The owner accepted hard and soft close, auction-wide or independent lots and linked groups, and
-independent staggering on 2026-12-26. The [scheduling contract](scheduling.md) sets out how these
-choices interact. The extension calculation is decision time plus duration; adding duration to the
-existing deadline is not offered. The implementation and verification remain outstanding.
-
-### Staggered scheduling and shared closing
-
-- Shared closing supports staggered groups of lots. Each group has its own shared deadline;
-  a qualifying bid extends the deadline for all open lots in that group, not other groups.
-- Extensions can cause groups to overlap or finish in a different order. Preserving gaps between
-  groups is not an approved shared-closing rule.
-- After bidding opens, staff may postpone an open lot's deadline or a
-  shared-close group's deadline. They must provide a reason; record who made the change and show
-  the new deadline promptly to bidders. Ordinary schedule edits cannot shorten a deadline or
-  reopen a lot whose deadline has passed. Exceptional intervention remains to be specified.
-- Assign lots to shared-close groups before bidding opens. Ordinary schedule edits cannot move
-  lots between groups after bidding opens; exceptional intervention remains to be specified.
-- Auctioneers can order lots and generate a staggered schedule from a starting deadline and
-  interval. Individual deadlines or shared-group assignments can be adjusted before bidding
-  opens. Show the resulting deadline for each lot before publication and to bidders afterward.
-- In shared-close schedule generation, an auctioneer can specify a number of consecutive ordered
-  lots per group and adjust group assignments before bidding opens. Before applying a regenerated
-  schedule, present its deadline and group-assignment changes for staff review and confirmation;
-  regeneration can replace prior manual edits only after that confirmation.
-- If the chosen group size does not divide the lot count, put the remaining consecutive lots in
-  a final smaller group. The generated stagger interval must be greater than zero.
-- Before bidding opens, staff may manually assign the same deadline to different individual lots
-  or shared-close groups. This does not change the positive generated-interval rule.
-- Each auction has a named time zone for schedule entry and display. Store and compare deadlines
-  as unambiguous instants, show the zone to staff and bidders, and require staff to resolve an
-  ambiguous local time at a daylight-saving transition before applying the schedule.
-- Reject nonexistent local times, such as those skipped by a daylight-saving transition, and ask
-  staff to choose a valid time. Generated stagger intervals represent elapsed time across clock
-  changes. Every lot deadline must be later than bidding start; before a pre-opening postponement
-  of the start that would violate this, staff must first adjust the affected deadlines.
-- A lot added after publication must have a valid open unit and future deadline before it becomes
-  visible to bidders. Before bidding opens, moving a lot to another shared
-  group gives it the destination group's deadline.
-- A generated shared-group size is a positive whole number. Staff may edit the auction time zone
-  after publication. Reject confirmation
-  of a regenerated schedule if the underlying schedule changed since its preview; require a fresh
-  review. Show bidders a postponement's reason and revised deadline; audit the actor and change.
-  Withdrawal of a lot does not change its shared group's deadline or extension count for other
-  open lots.
-- In a generated schedule, the starting deadline applies to the first individual lot or shared
-  group; add the selected interval for each subsequent lot or group. For a published schedule
-  edited before bidding opens, show bidders updated deadlines and a visible change notice, and
-  audit the staff action. Notification delivery requirements need separate review.
-- Ordinary scheduling behavior is specified in the [scheduling contract](scheduling.md). This
-  decision does not establish implementation, verification or release acceptance.
+The owner accepted hard and soft close, with an auction-wide deadline or independent lot deadlines. All lots start at the same auction closing time. The [scheduling contract](scheduling.md) sets out the rules. Implementation and verification remain outstanding.
 
 ### Invoicing and payment records
 
@@ -469,8 +417,6 @@ existing deadline is not offered. The implementation and verification remain out
   registration requirements, and lot descriptions, photos, current bids and deadlines. Drafts are
   hidden. Visitors sign in to register or bid; bids are accepted only after bidding starts.
 - Staff can create and edit drafts and explicitly publish auctions.
-- Staff may add lots after publication but before bidding opens. Adding
-  lots once bidding has opened requires a separately specified exception process.
 - Before bidding begins, staff may postpone a published auction's bidding
   start time with a reason and audit record; show the updated time to bidders. Ordinary edits
   cannot move the published start time earlier.

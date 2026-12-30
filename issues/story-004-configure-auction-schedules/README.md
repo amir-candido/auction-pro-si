@@ -1,6 +1,6 @@
 # STORY-004: Configure auction schedules
 
-As a staff member, I want to generate staggered deadlines and adjust individual deadlines or shared-close groups before bidding opens, so that I can review the resulting schedule before publication.
+As a staff member, I want to set the auction closing time and choose the deadline scope before bidding opens, so that I can review the resulting schedule before publication.
 
 **Status:** Story routing established; full outcome and current tracker status require reconciliation.
 This folder does not authorize implementation. [First-release story](../../specs/001-first-release/spec.md#actors-and-journeys).
@@ -12,7 +12,7 @@ check their acceptance criteria, current evidence and applicable decisions befor
 
 ## Reviewed inputs
 
-[Schedule review](../../docs/architecture/scheduling.md#staggered-schedules-and-soft-close). These are starting points; read the applicable product and architecture
+[Schedule review](../../docs/architecture/scheduling.md#closing-schedules-and-soft-close). These are starting points; read the applicable product and architecture
 contracts and reconcile open decisions when the slice is selected.
 
 ## Tasks and tracker

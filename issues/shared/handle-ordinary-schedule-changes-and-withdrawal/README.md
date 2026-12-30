@@ -9,17 +9,6 @@ These outcomes, acceptance criteria, dependencies and testing seams are proposed
 
 Implementation proposals in this folder remain unpublished.
 
-The owner chose separate postponement and withdrawal issues. Their exact dependencies remain
-proposed for review against the transaction protocol.
-
-## Refined proposal: Postpone an open lot or group
-
-Staff postpone an open lot or group with a reason, audit and bidder-visible effect. Accept when
-shortening and reopening are denied. Proposed blockers: reviewed
-[transaction protocol](../../../docs/architecture/database.md#transaction-schema-locks-and-privileges),
-[schedule](../configure-and-review-an-auction-schedule/README.md) and applicable bid/close
-integration. Seam: database deadline races, authorization and audit tests.
-
 ## Refined proposal: Withdraw an open lot
 
 Staff withdraw an open lot with a reason and audit; winning counts update transactionally and the

@@ -249,5 +249,5 @@ than silently choosing an interpretation.
 
 Use only synthetic data during development and verification. Initial deployments target AWS EC2 through CI/CD. Deployed AWS verification is user-operated by default;
 follow the identity, permission and command restrictions in AGENTS.md. Local completion does not
-imply deployment or release acceptance. The first-release financial workflows remain to be specified; plan staggered scheduling early
+imply deployment or release acceptance. The first-release financial workflows remain to be specified; plan closing schedules early
 enough to inform closing design.

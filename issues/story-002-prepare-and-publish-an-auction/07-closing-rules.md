@@ -6,9 +6,7 @@ auction deadline. Later settings changes must not alter saved auctions. The acce
 is decision time plus duration, advancing only when later; duration is at least the window.
 
 The current API treats the closing time as display data; bidding and closing are not implemented.
-Do not describe stored settings as enforced rules. Hard close, independent and linked units,
-and staggering require implementation and verification before they can be offered as operational
-capabilities. The only accepted extension calculation is decision time plus duration.
+Do not describe stored settings as enforced rules. Hard close and independent-lot deadlines require implementation and verification before they can be offered as operational capabilities. The only accepted extension calculation is decision time plus duration.
 
 Relevant inputs: [auction API](../../apps/api/src/auctions/README.md),
 [scheduling](../../docs/architecture/scheduling.md), [bidding and closing](../../docs/architecture/bidding-and-closing.md),

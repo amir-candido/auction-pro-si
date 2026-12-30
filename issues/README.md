@@ -13,7 +13,6 @@ Story IDs correspond to the [first-release journeys](../specs/001-first-release/
 - [STORY-010: Submit and recover a bid](story-010-submit-and-recover-a-bid/README.md)
 - [STORY-011: Follow bidding and extensions](story-011-follow-bidding-and-extensions/README.md)
 - [STORY-012: Configure soft close](story-012-configure-soft-close/README.md)
-- [STORY-013: Postpone open lots](story-013-postpone-open-lots/README.md)
 - [STORY-014: Withdraw open lots](story-014-withdraw-open-lots/README.md)
 - [STORY-015: Close lots reliably](story-015-close-lots-reliably/README.md)
 - [STORY-016: Issue winner invoices](story-016-issue-winner-invoices/README.md)

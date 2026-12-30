@@ -28,8 +28,7 @@ published catalogue photos, while draft content remains private.
    metadata with the auction. Preserve authorization, version conflict handling and audit.
 2. **Draft lot photos** - staff manage ordered photos through the featured-image storage boundary.
    Implemented and locally verified.
-3. **Published lot gallery** - visitors see lot photos after the accepted deadline and closing-group
-   visibility rules are implemented. Published-lot corrections retain the audit requirement.
+3. **Published lot gallery** - visitors see lot photos after the accepted lot visibility rules are implemented. Published-lot corrections retain the audit requirement.
 4. **S3 storage** - builds on the first slice and requires an available installation-scoped AWS
    integration environment. Configure the S3 adapter, least-privilege access and any required
    migration; verify real S3 behavior separately from local tests.

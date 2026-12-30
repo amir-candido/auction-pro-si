@@ -125,7 +125,7 @@ Do not add the following during the current delivery phase unless the product sp
 - customer-facing AI assistant;
 - internal Copilot/support assistant.
 
-Invoicing, payment collection, seller settlement and staggered scheduling are first-release requirements,
+Invoicing, payment collection, seller settlement are first-release requirements,
 but their detailed workflows remain to be specified and reviewed. The method of payment collection
 is undecided; this scope decision does not authorize automatic payment capture.
 
