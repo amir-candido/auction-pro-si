@@ -67,7 +67,7 @@ design, defect and operational issues describe their own outcomes.
 
 A story ID is separate from a GitHub issue number. GitHub Issues remains the tracker for published
 issue status and dependencies; reconcile both sides when access permits. Story folders and task
-files do not authorize implementation. Review a proposed breakdown before publishing; never infer
+files do not authorize implementation. Apply the review rule below to proposed breakdowns; never infer
 issue completion from an accepted design. Keep shared implementation context linked where it serves
 more than one story under [`issues/shared/`](../issues/shared/README.md). Place story-specific
 implementation context in its story folder; a self-contained task need not have its own folder.
@@ -134,6 +134,15 @@ the following sprint. Keep product feedback and process improvement distinct.
 
 ## From product decisions to delivery
 
+For a selected task with an agreed outcome, choose routine implementation details and sequence work
+autonomously within accepted scope, architecture, contracts and safeguards. Request owner review when
+a decision changes accepted product outcomes or architecture, introduces excluded scope, conflicts
+with an accepted decision, or meets a stop condition. Present the decision and its consequences.
+Review an issue breakdown before publishing when it introduces new product scope or unresolved product
+decisions. A breakdown that only organizes already approved work may be prepared and published without
+another review, subject to tracker rules and existing authorization; it does not itself authorize
+implementation.
+
 When a design needs independent engineering critique, use [critique-proposal](../.agents/skills/critique-proposal/SKILL.md) to prepare a self-contained, proportionate proposal and reconcile feedback. This supports review of the selected work; it does not make an expert critique or a separate proposal mandatory for routine issues, approve product decisions, or authorize implementation.
 
 1. **Prepare and grill.** Read the product vision, relevant architecture, existing code, open
@@ -156,8 +165,8 @@ When a design needs independent engineering critique, use [critique-proposal](..
    or test task does not establish a verified fix.
 4. **Break down the next deliverable group.** Use [to-tickets](../.agents/skills/to-tickets/SKILL.md)
    to propose small issues with a user or operational outcome, observable acceptance criteria,
-   agreed testing seams and genuine blockers. Review the breakdown with the product owner before
-   publishing. Prefer independently demonstrable vertical slices; a database function or privilege
+   agreed testing seams and genuine blockers. Apply the review rule above before publishing.
+   Prefer independently demonstrable vertical slices; a database function or privilege
    boundary can also be an independently verifiable slice. For a mechanical change that cannot
    safely stay green in vertical slices, consider an expand, migrate and contract sequence without
    retiring existing protections prematurely.
@@ -185,7 +194,7 @@ issue. Reuse agreed seams instead of asking for them again for each test.
 
 GitHub Issues in `amir-candido/auction-pro-si` is the intended tracker. Verify the repository and
 access before writing; search for related work, use existing labels where practical, and use native
-dependency links where available or list blockers. Publish the approved breakdown only after review.
+dependency links where available or list blockers. Apply the review rule above before publishing a breakdown.
 Do not close or change existing issues merely because a spec or breakdown was drafted. Keep the
 parent spec distinguishable from issues ready for implementation so automation does not attempt the
 whole spec as one issue.

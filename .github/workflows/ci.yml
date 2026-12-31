@@ -65,6 +65,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Check migration line endings
+        run: node --test apps/api/tests/migration-line-endings.test.ts
       - name: Start disposable PostgreSQL
         run: docker compose up -d --wait
       - name: Check generated schema

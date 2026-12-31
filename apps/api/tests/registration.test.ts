@@ -808,7 +808,7 @@ test('the migration runner refuses a changed migration history', async () => {
     await owner.query(
       "UPDATE auction_migrations.history SET sha256 = 'changed' WHERE name = '001_registration.sql'",
     );
-    await assert.rejects(migrate(migrator), /Applied migration has changed/);
+    await assert.rejects(migrate(migrator), /Applied migration has changed: 001_registration\.sql/);
   } finally {
     await owner.end();
     await migrator.end();

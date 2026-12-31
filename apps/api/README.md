@@ -99,3 +99,18 @@ The PostgreSQL container uses a persistent volume; see [local PostgreSQL](../../
 before replacing an older temporary container. Never use client data in this synthetic environment.
 The synthetic identity provider also supports refresh-token rotation and revocation.
 The real Cognito flow is not verified by this exercise.
+
+If a checksum mismatch prevents startup, investigate the named migration; do not edit the recorded
+checksum. Applied migrations are immutable, and new changes belong in a new migration. Migration
+files use LF line endings, including on Windows. To start with a separate empty synthetic browser
+database while retaining the existing one, run in PowerShell:
+
+```powershell
+$env:BROWSER_DATABASE = 'auction_browser_test_' + [guid]::NewGuid().ToString('N')
+Write-Host "Browser database: $env:BROWSER_DATABASE"
+node apps/api/tests/browser-harness.ts
+```
+
+Keep the generated name to reuse that database in a later session. Its browser data and local images
+are separate from those of the original database; switching databases does not transfer them. Use
+`Remove-Item Env:BROWSER_DATABASE` to use `auction_browser` again.

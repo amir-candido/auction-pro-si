@@ -61,7 +61,8 @@ export async function migrate(client: Client) {
         [name],
       );
       if (applied.rowCount) {
-        if (applied.rows[0].sha256 !== digest) throw new Error('Applied migration has changed');
+        if (applied.rows[0].sha256 !== digest)
+          throw new Error(`Applied migration has changed: ${name}`);
         continue;
       }
       await client.query(sql);
