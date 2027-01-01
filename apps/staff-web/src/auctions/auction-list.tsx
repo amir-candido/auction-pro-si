@@ -64,7 +64,20 @@ export function AuctionList({
               </StatusIndicator>
             ),
           },
-          { id: 'close', header: 'Scheduled close', cell: (item) => item.closesAt || '—' },
+          {
+            id: 'close',
+            header: 'Scheduled close',
+            cell: (item) => {
+              if (!item.closesAt) return '—';
+              const timeZone = item.timeZone || 'UTC';
+              const date = new Intl.DateTimeFormat('en-CA', {
+                dateStyle: 'long',
+                timeStyle: 'short',
+                timeZone,
+              }).format(new Date(item.closesAt));
+              return `${date} (${timeZone})`;
+            },
+          },
         ]}
       />
     </SpaceBetween>

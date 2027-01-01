@@ -8,7 +8,11 @@ test('the auctions screen presents a searchable table of connected auctions', as
       contents: `import React from 'react';
         import { renderToStaticMarkup } from 'react-dom/server';
         import { AuctionList } from './apps/staff-web/src/auctions/auction-list.tsx';
-        export const render = () => renderToStaticMarkup(<AuctionList auctions={[{id: '1', title: 'Synthetic sale', status: 'draft', closesAt: null}]} busy={false} onSelect={() => {}} />);`,
+        export const render = () => renderToStaticMarkup(<AuctionList auctions={[
+          {id: '1', title: 'Synthetic sale', status: 'draft', closesAt: '2027-01-30T06:03:54.000Z', timeZone: 'America/Bogota'},
+          {id: '2', title: 'UTC draft', status: 'draft', closesAt: '2027-01-30T06:03:54.000Z', timeZone: null},
+          {id: '3', title: 'Unscheduled', status: 'draft', closesAt: null, timeZone: null}
+        ]} busy={false} onSelect={() => {}} />);`,
       resolveDir: process.cwd(),
       loader: 'tsx',
     },
@@ -30,4 +34,8 @@ test('the auctions screen presents a searchable table of connected auctions', as
   assert.match(html, /Find auctions/);
   assert.match(html, /Synthetic sale/);
   assert.match(html, /Scheduled close/);
+  assert.match(html, /January 30, 2027 at 1:03 a\.m\. \(America\/Bogota\)/);
+  assert.match(html, /January 30, 2027 at 6:03 a\.m\. \(UTC\)/);
+  assert.doesNotMatch(html, /2027-01-30T06:03:54/);
+  assert.match(html, /—/);
 });
