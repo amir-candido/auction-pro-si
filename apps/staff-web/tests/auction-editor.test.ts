@@ -86,9 +86,10 @@ test('staff recover a stale edit and delete a draft without an unavailable error
   let saveConflict = true;
   let imageFailure = false;
   let defaultWindow = '120';
+  let defaultClosingType = 'soft';
   let defaultsUnavailable = false;
   const request = async (path: string, init?: RequestInit) => {
-    if (path === '/staff/settings') return defaultsUnavailable ? new Response(null, { status: 503 }) : Response.json({ businessName: 'Synthetic auctioneer', timezone: 'America/Toronto', currency: 'CAD', defaultBuyerPremiumPercent: '12.5', defaultTerms: 'Synthetic terms', defaultDepositRequired: 'yes', defaultDepositAmountCents: '5000', defaultBidIncrementCents: '200', defaultCollectionLocation: 'Synthetic hall', defaultSoftCloseWindowSeconds: defaultWindow, defaultSoftCloseDurationSeconds: '180', defaultSoftCloseCap: '3' });
+    if (path === '/staff/settings') return defaultsUnavailable ? new Response(null, { status: 503 }) : Response.json({ businessName: 'Synthetic auctioneer', timezone: 'America/Toronto', currency: 'CAD', defaultBuyerPremiumPercent: '12.5', defaultTerms: 'Synthetic terms', defaultDepositRequired: 'yes', defaultDepositAmountCents: '5000', defaultBidIncrementCents: '200', defaultCollectionLocation: 'Synthetic hall', defaultClosingType, defaultSoftCloseWindowSeconds: defaultWindow, defaultSoftCloseDurationSeconds: '180', defaultSoftCloseCap: '3' });
     if (path === '/staff/sellers') return Response.json([{ id: '22222222-2222-4222-8222-222222222222', name: 'Synthetic seller' }]);
     if (path.endsWith('/featured-image')) {
       if (init?.method === 'PUT') {
@@ -171,6 +172,12 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.ok(auctionListBreadcrumb);
     const featuredImage = document.querySelector('input[aria-label="Choose featured image"]') as HTMLInputElement;
     assert.ok(featuredImage);
+    assert.equal(featuredImage.hidden, true);
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'));
+    let filePickerOpened = false;
+    featuredImage.click = () => { filePickerOpened = true; };
+    await click('Choose file');
+    assert.equal(filePickerOpened, true);
     assert.equal(featuredImage.disabled, false);
     const title = document.querySelector('input') as HTMLInputElement;
     assert.ok(title);
@@ -213,16 +220,32 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     });
     assert.equal(uploaded, undefined);
     assert.ok(document.querySelector('img[alt="Selected auction featured image"]'));
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Replace image'));
+    assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'), false);
+    await click('Remove image');
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'));
+    assert.equal(document.querySelector('img[alt="Selected auction featured image"]'), null);
+    await app!.act(async () => {
+      imageInput.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
     saveConflict = false;
     await click('Save draft');
     assert.equal(uploaded?.version, 3);
     assert.match(uploaded?.image ?? '', /^data:image\/png;base64,/);
     assert.match(document.body.textContent!, /Draft saved/);
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Replace image'));
+    assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'), false);
     await click('Delete draft');
     assert.equal(deleted, true);
     assert.match(document.body.textContent!, /Draft deleted\./);
     assert.doesNotMatch(document.body.textContent!, /This auction is unavailable\./);
     await click('Create auction');
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'No deposit'));
+    const currency = document.querySelector('select[aria-label="Currency"]') as HTMLSelectElement;
+    assert.equal(currency.value, 'CAD');
+    await app!.act(async () => { currency.value = 'USD'; currency.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    assert.doesNotMatch(document.body.textContent!, /Current default at first save/);
     assert.match(document.querySelector('nav[aria-label="Breadcrumbs"]')?.textContent ?? '', /Create auction/);
     assert.equal((document.querySelector('input') as HTMLInputElement).value, '');
     assert.match(document.body.textContent!, /Time zone: America\/Toronto/);
@@ -237,6 +260,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
       assert.equal(field?.value, value, `${label} uses the configured default`);
     }
     assert.match(document.body.textContent!, /final 120 seconds.*180 seconds after the bid.*3 extensions/);
+    assert.match(document.body.textContent!, /Closing type/);
     const trigger = [...document.querySelectorAll('input')].find((input) =>
       [...(input.labels ?? [])].some((item) => item.textContent?.includes('Trigger window (seconds)')),
     )!;
@@ -259,6 +283,13 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     defaultWindow = '120';
     await click('Reset closing rules to defaults');
     assert.equal(trigger.value, '120');
+    defaultClosingType = 'hard';
+    await click('Reset closing rules to defaults');
+    assert.match(document.body.textContent!, /Bids do not extend closing/);
+    assert.doesNotMatch(document.body.textContent!, /Trigger window \(seconds\)/);
+    defaultClosingType = 'soft';
+    await click('Reset closing rules to defaults');
+    assert.match(document.body.textContent!, /Trigger window \(seconds\)/);
     assert.ok([...document.querySelectorAll('textarea')].some((input) => input.value === 'Synthetic terms'));
     assert.ok([...document.querySelectorAll('textarea, input')].some((input) => (input as HTMLInputElement).value === 'Synthetic hall'));
     assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Save draft'));
@@ -269,6 +300,8 @@ test('staff recover a stale edit and delete a draft without an unavailable error
       newImageInput.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Replace image'));
+    assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'), false);
     const increment = [...document.querySelectorAll('input')].find((input) =>
       [...(input.labels ?? [])].some((item) => item.textContent?.includes('Default bid increment (cents)')),
     )!;
@@ -278,6 +311,16 @@ test('staff recover a stale edit and delete a draft without an unavailable error
         [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)),
       );
       assert.ok(field, `missing ${label}`);
+      await app!.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+    }
+    await app!.act(async () => { currency.value = 'CAD'; currency.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    assert.equal(increment.value, '');
+    await app!.act(async () => { currency.value = 'USD'; currency.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    for (const [label, value] of [['Default opening bid (cents)', '1000'], ['Default bid increment (cents)', '100']]) {
+      const field = [...document.querySelectorAll('input')].find((input) => [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)))!;
       await app!.act(async () => {
         Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
         field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
@@ -299,10 +342,11 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     imageFailure = true;
     await click('Save draft');
     assert.equal(created?.sellerId, null);
+    assert.equal(created?.currency, 'USD');
     assert.equal(created?.timeZone, 'America/Toronto');
     assert.equal(created?.buyerPremiumPercent, '12.5');
     assert.equal(created?.terms, 'Synthetic terms');
-    assert.equal(created?.depositRequired, null);
+    assert.equal(created?.depositRequired, false);
     assert.equal(created?.depositAmountCents, null);
     assert.equal(created?.defaultBidIncrementCents, '100');
     assert.equal(created?.collectionLocation, 'Synthetic hall');
@@ -310,11 +354,15 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.equal(created?.softCloseWindowSeconds, '120');
     assert.equal(created?.softCloseDurationSeconds, '180');
     assert.equal(created?.softCloseCap, '3');
+    assert.equal(created?.closingType, 'soft');
+    assert.equal(created?.closingScope, 'auction');
     assert.match(document.body.textContent!, /Auction saved, but the featured image save could not be confirmed/);
     assert.ok(document.querySelector('img[alt="Selected auction featured image"]'));
     imageFailure = false;
     await click('Save draft');
     assert.match(document.body.textContent!, /Draft saved\./);
+    assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Replace image'));
+    assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Choose file'), false);
     assert.ok([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Manage lots'));
     await (app as typeof app & { renderSettings: (request: typeof request) => Promise<void> }).renderSettings(request);
     assert.doesNotMatch(document.querySelector('[role="tabpanel"]')?.textContent ?? '', /Regional defaults/);
@@ -325,6 +373,35 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     assert.match(document.body.textContent!, /Time zone/);
     assert.match(document.body.textContent!, /Currency/);
     assert.doesNotMatch(document.body.textContent!, /Deposit requirement|Deposit amount \(cents\)|Bid increment \(cents\)/);
+    assert.match(document.body.textContent!, /Trigger window \(seconds\)/);
+    defaultClosingType = 'hard';
+    await (app as typeof app & { renderSettings: (request: typeof request) => Promise<void> }).renderSettings(request);
+    await app!.act(async () => { ([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent?.trim() === 'Auctions') as HTMLElement).click(); await new Promise((resolve) => setTimeout(resolve, 400)); });
+    assert.doesNotMatch(document.body.textContent!, /Trigger window \(seconds\)|Extension duration \(seconds\)|Extension cap \(optional\)/);
+    defaultClosingType = 'soft';
+    await (app as typeof app & { renderSettings: (request: typeof request) => Promise<void> }).renderSettings(request);
+    await app!.act(async () => { ([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent?.trim() === 'Auctions') as HTMLElement).click(); await new Promise((resolve) => setTimeout(resolve, 400)); });
+    for (const [label, value] of [['Trigger window (seconds)', '120'], ['Extension duration (seconds)', '180'], ['Extension cap (optional)', '3']]) {
+      const field = [...document.querySelectorAll('input')].find((input) => [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)));
+      assert.equal(field?.value, value, `${label} retains its default`);
+    }
+    defaultClosingType = 'hard';
+    await app!.render(request);
+    await click('Create auction');
+    assert.match(document.body.textContent!, /Bids do not extend closing/);
+    for (const [label, value] of [['Default opening bid (cents)', '1000'], ['Default bid increment (cents)', '100']]) {
+      const field = [...document.querySelectorAll('input')].find((input) => [...(input.labels ?? [])].some((item) => item.textContent?.includes(label)))!;
+      await app!.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+    }
+    await click('Save draft');
+    assert.equal(created?.closingType, 'hard');
+    assert.equal(created?.closingScope, null);
+    assert.equal(created?.softCloseWindowSeconds, null);
+    assert.equal(created?.softCloseDurationSeconds, null);
+    assert.equal(created?.softCloseCap, null);
   } finally {
     if (app) await app.cleanup();
     for (const channel of channels) {

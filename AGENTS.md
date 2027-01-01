@@ -13,6 +13,9 @@ improbable scenarios or out-of-scope concerns unless they are necessary to compl
 safely, required by an accepted contract, or supported by concrete evidence. Respect decisions
 the owner has already made and do not repeatedly raise deferred concerns.
 
+Do not put development-status notices in the UI, such as statements that features are not yet
+implemented or enforced. Track implementation and verification status in project documentation.
+
 ## Golden rules
 
 1. Work one bounded vertical slice at a time within the requested task and approved scope.

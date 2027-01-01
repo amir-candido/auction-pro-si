@@ -18,7 +18,7 @@ import '../prototype.css';
 
 applyMode(Mode.Dark);
 
-import type { StaffAuction as Draft, SaveAuctionRequest } from '../../../../contracts/auctions.ts';
+import type { StaffAuction as Draft, CreateAuctionRequest } from '../../../../contracts/auctions.ts';
 
 import { auctionClient, AuctionError } from './auction-client.ts';
 import type { StaffRequest } from '../staff-session.ts';
@@ -59,14 +59,17 @@ export function Auctions({
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [sellers, setSellers] = useState<Array<{ id: string; name: string }>>([]);
   const [defaults, setDefaults] = useState<{
-    timezone?: string; defaultBuyerPremiumPercent?: string; defaultTerms?: string;
+    timezone?: string; currency?: string; defaultBuyerPremiumPercent?: string; defaultTerms?: string;
     defaultCollectionLocation?: string;
+    defaultClosingType?: 'hard' | 'soft';
     defaultSoftCloseWindowSeconds?: string; defaultSoftCloseDurationSeconds?: string; defaultSoftCloseCap?: string;
   }>({});
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>();
   const [imageUrl, setImageUrl] = useState('');
+  const imageAuctionId = useRef<string | undefined>(undefined);
   const [pendingImage, setPendingImage] = useState<string | null | undefined>();
+  const imageInput = useRef<HTMLInputElement>(null);
   const managingLots = lotsRoute;
   const [lotDirty, setLotDirty] = useState(false);
   const [lotBusy, setLotBusy] = useState(false);
@@ -79,7 +82,10 @@ export function Auctions({
   useEffect(() => {
     let cancelled = false;
     let url = '';
-    setImageUrl('');
+    if (imageAuctionId.current !== draft?.id) {
+      imageAuctionId.current = draft?.id;
+      setImageUrl('');
+    }
     if (draft?.id) {
       void request(`/staff/auctions/${encodeURIComponent(draft.id)}/featured-image`).then(async (response) => {
         if (!response.ok) return;
@@ -187,7 +193,7 @@ export function Auctions({
       sellerId: null,
       version: 0,
       status: 'draft',
-      currency: '',
+      currency: defaults.currency || '',
       title: null,
       description: null,
       closesAt: null,
@@ -197,17 +203,23 @@ export function Auctions({
       timeZone: defaults.timezone || null,
       terms: defaults.defaultTerms || null,
       buyerPremiumPercent: defaults.defaultBuyerPremiumPercent || null,
-      depositRequired: null,
+      depositRequired: false,
       depositAmountCents: null,
       defaultOpeningBidCents: null,
       defaultBidIncrementCents: null,
+      closingType: defaults.defaultClosingType ?? 'soft',
+      closingScope: defaults.defaultClosingType === 'hard' ? null : 'auction',
       softCloseWindowSeconds: defaults.defaultSoftCloseWindowSeconds || null,
       softCloseDurationSeconds: defaults.defaultSoftCloseDurationSeconds || null,
       softCloseCap: defaults.defaultSoftCloseCap || null,
     });
   }
   async function save() {
-    if (draft) {
+    if (draft && !draft.id && !draft.currency) {
+      setError('Select a currency for the auction.');
+      return;
+    }
+    if (draft && draft.closingType !== 'hard') {
       const window = draft.softCloseWindowSeconds || '';
       const duration = draft.softCloseDurationSeconds || '';
       const cap = draft.softCloseCap || '';
@@ -247,8 +259,11 @@ export function Auctions({
         softCloseWindowSeconds,
         softCloseDurationSeconds,
         softCloseCap,
+        closingType,
+        closingScope,
       } = draft;
-      const body: SaveAuctionRequest = {
+      const body: CreateAuctionRequest = {
+        ...(!draft.id ? { currency: draft.currency } : {}),
         version,
         sellerId: sellerId ?? null,
         title,
@@ -264,9 +279,11 @@ export function Auctions({
         depositAmountCents,
         defaultOpeningBidCents,
         defaultBidIncrementCents,
-        softCloseWindowSeconds: softCloseWindowSeconds || null,
-        softCloseDurationSeconds: softCloseDurationSeconds || null,
-        softCloseCap: softCloseCap || null,
+        closingType: closingType ?? null,
+        closingScope: closingType === 'soft' ? closingScope ?? 'auction' : null,
+        softCloseWindowSeconds: closingType === 'hard' ? null : softCloseWindowSeconds || null,
+        softCloseDurationSeconds: closingType === 'hard' ? null : softCloseDurationSeconds || null,
+        softCloseCap: closingType === 'hard' ? null : softCloseCap || null,
       };
       const outcome = await writeThenRefresh(
         () =>
@@ -296,6 +313,8 @@ export function Auctions({
           const result = await response.json() as { version: number };
           setDraft({ ...savedDraft, version: result.version });
           setDrafts((items) => items.map((item) => item.id === savedDraft.id ? { ...item, version: result.version } : item));
+          imageAuctionId.current = savedDraft.id;
+          setImageUrl(pendingImage ?? '');
           setPendingImage(undefined);
         } catch (imageError) {
           setDirty(true);
@@ -368,12 +387,15 @@ export function Auctions({
       const response = await request('/staff/settings');
       if (!response.ok) throw new Error('Could not load the current closing defaults.');
       const current = await response.json() as {
+        defaultClosingType?: 'hard' | 'soft';
         defaultSoftCloseWindowSeconds: string;
         defaultSoftCloseDurationSeconds: string;
         defaultSoftCloseCap: string;
       };
       setDraft((previous) => previous && ({
         ...previous,
+        closingType: current.defaultClosingType ?? 'soft',
+        closingScope: current.defaultClosingType === 'hard' ? null : 'auction',
         softCloseWindowSeconds: current.defaultSoftCloseWindowSeconds || null,
         softCloseDurationSeconds: current.defaultSoftCloseDurationSeconds || null,
         softCloseCap: current.defaultSoftCloseCap || null,
@@ -499,11 +521,14 @@ export function Auctions({
                         onChange={({ detail }) => update({ title: detail.value })}
                       />
                     </FormField>
-                    <FormField label="Featured image" description="PNG, JPEG or WebP, up to 2 MiB. Saved with the auction.">
+                    <FormField label="Featured image" description="PNG, JPEG or WebP, up to 2 MiB.">
                       <SpaceBetween size="s">
                         {(pendingImage === undefined ? imageUrl : pendingImage) && <img src={(pendingImage === undefined ? imageUrl : pendingImage) || ''} alt={pendingImage ? 'Selected auction featured image' : 'Current auction featured image'} style={{ maxWidth: '20rem', maxHeight: '15rem' }} />}
-                        <input aria-label="Choose featured image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || conflict !== 'none'} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void changeImage(file); }} />
-                        {(pendingImage === undefined ? imageUrl : pendingImage) && <Button disabled={busy || conflict !== 'none'} onClick={() => void changeImage()}>Remove image</Button>}
+                        <input ref={imageInput} hidden aria-label="Choose featured image" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || conflict !== 'none'} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void changeImage(file); }} />
+                        <SpaceBetween direction="horizontal" size="s">
+                          <Button disabled={busy || conflict !== 'none'} onClick={() => imageInput.current?.click()}>{(pendingImage === undefined ? imageUrl : pendingImage) ? 'Replace image' : 'Choose file'}</Button>
+                          {(pendingImage === undefined ? imageUrl : pendingImage) && <Button disabled={busy || conflict !== 'none'} onClick={() => void changeImage()}>Remove image</Button>}
+                        </SpaceBetween>
                       </SpaceBetween>
                     </FormField>
                     <FormField label="Seller" description="A seller is required before publishing.">
@@ -558,10 +583,13 @@ export function Auctions({
                       />
                     ))}
                     <Header variant="h2">Closing rules</Header>
-                    <p>These settings are for a shared auction deadline. Bidding and soft-close enforcement are not yet available.</p>
-                    {draft.softCloseWindowSeconds && draft.softCloseDurationSeconds && <p>Planned rule: a qualifying bid in the final {draft.softCloseWindowSeconds} seconds can extend the shared deadline to {draft.softCloseDurationSeconds} seconds after the bid, if later. {draft.softCloseCap ? `Limit: ${draft.softCloseCap} extensions.` : 'Extensions are unlimited.'}</p>}
+                    <p>All lots begin with the same closing time.</p>
+                    <FormField label="Closing type"><Select disabled={busy || closingLocked} placeholder="Select a closing type" selectedOption={draft.closingType ? { value: draft.closingType, label: draft.closingType === 'hard' ? 'Hard close' : 'Soft close' } : null} options={[{ value: 'hard', label: 'Hard close' }, { value: 'soft', label: 'Soft close' }]} onChange={({ detail }) => update({ closingType: detail.selectedOption.value as 'hard' | 'soft', closingScope: detail.selectedOption.value === 'soft' ? draft.closingScope || 'auction' : draft.closingScope })} /></FormField>
+                    {draft.closingType === 'hard' && <p>Bids do not extend closing.</p>}
+                    {draft.closingType === 'soft' && <FormField label="Extension scope" description="Whole auction extends all open lots; individual lot extends only the lot receiving the bid."><Select disabled={busy || closingLocked} selectedOption={{ value: draft.closingScope || 'auction', label: draft.closingScope === 'lot' ? 'Individual lot' : 'Whole auction' }} options={[{ value: 'auction', label: 'Whole auction' }, { value: 'lot', label: 'Individual lot' }]} onChange={({ detail }) => update({ closingScope: detail.selectedOption.value as 'auction' | 'lot' })} /></FormField>}
+                    {draft.closingType !== 'hard' && draft.softCloseWindowSeconds && draft.softCloseDurationSeconds && <p>Planned rule: a qualifying bid in the final {draft.softCloseWindowSeconds} seconds can extend the {draft.closingScope === 'lot' ? 'lot' : 'shared'} deadline to {draft.softCloseDurationSeconds} seconds after the bid, if later. {draft.softCloseCap ? `Limit: ${draft.softCloseCap} extensions.` : 'Extensions are unlimited.'}</p>}
                     {closingLocked && <p>Closing rules and the bidding start cannot be changed after bidding opens.</p>}
-                    <FormField label="Trigger window (seconds)" description="An accepted bid in this period before the deadline can trigger an extension.">
+                    {draft.closingType !== 'hard' && <><FormField label="Trigger window (seconds)" description="An accepted bid in this period before the deadline can trigger an extension.">
                       <Input disabled={busy || closingLocked} value={draft.softCloseWindowSeconds ?? ''} onChange={({ detail }) => update({ softCloseWindowSeconds: detail.value })} />
                     </FormField>
                     <FormField label="Extension duration (seconds)" description="A qualifying bid can move the deadline to this long after the bid.">
@@ -570,8 +598,14 @@ export function Auctions({
                     <FormField label="Extensions">
                       <Select disabled={busy || closingLocked} selectedOption={draft.softCloseCap == null ? { label: 'Unlimited extensions', value: 'unlimited' } : { label: 'Limit extensions', value: 'limited' }} options={[{ label: 'Unlimited extensions', value: 'unlimited' }, { label: 'Limit extensions', value: 'limited' }]} onChange={({ detail }) => update({ softCloseCap: detail.selectedOption.value === 'limited' ? '' : null })} />
                     </FormField>
-                    {draft.softCloseCap != null && <FormField label="Extension limit"><Input disabled={busy || closingLocked} value={draft.softCloseCap} onChange={({ detail }) => update({ softCloseCap: detail.value })} /></FormField>}
+                    {draft.softCloseCap != null && <FormField label="Extension limit"><Input disabled={busy || closingLocked} value={draft.softCloseCap} onChange={({ detail }) => update({ softCloseCap: detail.value })} /></FormField>}</>}
                     <Button disabled={busy || closingLocked || conflict !== 'none'} onClick={() => void resetClosingRules()}>Reset closing rules to defaults</Button>
+                    {draft.id ? <p>Currency: {draft.currency || 'Available after refresh'}</p> : <FormField label="Currency" description="Currency is fixed after the first save. Changing it clears the entered deposit, opening bid and increment amounts.">
+                      <select aria-label="Currency" className="auction-currency-select" disabled={busy} value={draft.currency} onChange={(event) => update({ currency: event.currentTarget.value, depositAmountCents: null, defaultOpeningBidCents: null, defaultBidIncrementCents: null })}>
+                        <option value="">Select a currency</option>
+                        {Intl.supportedValuesOf('currency').filter((currency) => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits === 2).map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                      </select>
+                    </FormField>}
                     <FormField label="Default opening bid (cents)">
                       <Input disabled={busy} value={draft.defaultOpeningBidCents ?? ''} onChange={({ detail }) => update({ defaultOpeningBidCents: detail.value })} />
                     </FormField>
@@ -644,7 +678,6 @@ export function Auctions({
                         />
                       </FormField>
                     )}
-                    <p>Currency: {draft.currency || 'Current default at first save'}</p>
                     <SpaceBetween direction="horizontal" size="s">
                       <Button
                         disabled={

@@ -13,3 +13,13 @@ immediately sent the image request (version 2) instead of keeping it pending.
 The working-tree change was checked with `npm.cmd run test:staff-web`,
 `npm.cmd run typecheck:staff-web`, and targeted ESLint on the editor and its test. Synthetic
 browser verification remains open; these checks do not establish deployed readiness.
+
+## Featured image picker correction
+
+The native file input displayed its empty-file label after a selection because the input is
+cleared to permit reselecting a file. The editor now hides that input and exposes a choose or
+replace button; it retains the selected preview across a successful save. The editor test first
+failed on the visible native input, then failed when the replace control disappeared after saving.
+Both assertions now pass, along with selection, removal and retry checks, on the working tree.
+`npm.cmd run test:staff-web` passed 25 tests; the focused editor test, staff type check and
+targeted ESLint also passed. No new visual browser check or deployed verification was run.

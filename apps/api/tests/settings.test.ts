@@ -4,6 +4,40 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createFixture } from './support.ts';
 import { createApp } from '../src/app.ts';
+import { migrate } from '../src/db/migrate.ts';
+
+test('initial currency migration preserves existing auctions and installs restricted creation', async () => {
+  const fixture = await createFixture();
+  const admin = await fixture.adminConnection();
+  const migrator = await fixture.migratorConnection();
+  const auction = randomUUID();
+  try {
+    await admin.query("INSERT INTO auction_app.auction (id, currency) VALUES ($1, 'USD')", [auction]);
+    await admin.query(`DROP FUNCTION auction_app.create_draft_with_currency(text);
+      DELETE FROM auction_migrations.history WHERE name = '027_auction_initial_currency.sql'`);
+    await migrate(migrator);
+    assert.equal((await admin.query('SELECT currency FROM auction_app.auction WHERE id = $1', [auction])).rows[0].currency, 'USD');
+    assert.equal((await admin.query("SELECT has_function_privilege('public_read', 'auction_app.create_draft_with_currency(text)', 'EXECUTE') AS allowed")).rows[0].allowed, false);
+  } finally {
+    await migrator.end(); await admin.end(); await fixture.close();
+  }
+});
+
+test('closing default migration preserves existing business settings', async () => {
+  const fixture = await createFixture();
+  const admin = await fixture.adminConnection();
+  const migrator = await fixture.migratorConnection();
+  try {
+    await admin.query("UPDATE auction_app.auctioneer_settings SET business_name = 'Synthetic business'");
+    await admin.query(`ALTER TABLE auction_app.auctioneer_settings DROP COLUMN default_closing_type;
+      DELETE FROM auction_migrations.history WHERE name = '025_closing_type_default.sql'`);
+    await migrate(migrator);
+    assert.deepEqual((await admin.query('SELECT business_name, default_closing_type FROM auction_app.auctioneer_settings')).rows,
+      [{ business_name: 'Synthetic business', default_closing_type: 'soft' }]);
+  } finally {
+    await migrator.end(); await admin.end(); await fixture.close();
+  }
+});
 
 test('active staff can save and retrieve auctioneer settings', async () => {
   const fixture = await createFixture();
@@ -50,8 +84,10 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     const initialSettings = (await initial.json()) as {
       defaultBuyerPremiumPercent: string;
       registrationInstructions: string;
+      defaultClosingType: string;
     };
     assert.equal(initialSettings.defaultBuyerPremiumPercent, '');
+    assert.equal(initialSettings.defaultClosingType, 'soft');
     assert.equal(initialSettings.registrationInstructions, '');
     const settings = {
       businessName: 'Synthetic Auction Co.',
@@ -72,6 +108,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
       defaultSoftCloseWindowSeconds: '120',
       defaultSoftCloseDurationSeconds: '180',
       defaultSoftCloseCap: '3',
+      defaultClosingType: 'hard',
       defaultCollectionLocation: 'Synthetic warehouse',
       registrationInstructions: 'Please provide a contact number.',
       siteHeaderColor: '#34473a',
@@ -106,6 +143,22 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     const originalAuction = (await (
       await fetch(auctionsUrl, { method: 'POST', headers, body: JSON.stringify(draftDetails) })
     ).json()) as { id: string };
+    const chosenCurrencyResponse = await fetch(auctionsUrl, {
+      method: 'POST', headers, body: JSON.stringify({ ...draftDetails, currency: 'USD' }),
+    });
+    assert.equal(chosenCurrencyResponse.status, 201);
+    const chosenCurrencyAuction = await chosenCurrencyResponse.json() as { id: string };
+    assert.equal((await fetch(auctionsUrl, {
+      method: 'POST', headers, body: JSON.stringify({ ...draftDetails, currency: 'JPY' }),
+    })).status, 400);
+    assert.equal((await admin.query("SELECT actor_id FROM auction_app.publication_audit WHERE auction_id = $1 AND action = 'created'", [chosenCurrencyAuction.id])).rows[0].actor_id, staffId);
+    const countBeforeFailedAudit = (await admin.query('SELECT count(*) AS count FROM auction_app.auction')).rows[0].count;
+    await admin.query("ALTER TABLE auction_app.publication_audit ADD CONSTRAINT reject_currency_creation CHECK (action <> 'created') NOT VALID");
+    assert.equal((await fetch(auctionsUrl, {
+      method: 'POST', headers, body: JSON.stringify({ ...draftDetails, currency: 'USD' }),
+    })).status, 400);
+    assert.equal((await admin.query('SELECT count(*) AS count FROM auction_app.auction')).rows[0].count, countBeforeFailedAudit);
+    await admin.query('ALTER TABLE auction_app.publication_audit DROP CONSTRAINT reject_currency_creation');
     const reportedSettings = {
       email: '',
       phone: '',
@@ -118,6 +171,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
       businessName: 'Northfield Auction Co.',
       defaultTerms: '',
       defaultSoftCloseCap: '',
+      defaultClosingType: 'soft',
       defaultDepositRequired: '',
       defaultBidIncrementCents: '',
       defaultCollectionLocation: '',
@@ -160,6 +214,19 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     }[];
     assert.equal(auctions.find((item) => item.id === originalAuction.id)?.currency, 'CAD');
     assert.equal(auctions.find((item) => item.id === newAuction.id)?.currency, 'CDF');
+    assert.equal(auctions.find((item) => item.id === chosenCurrencyAuction.id)?.currency, 'USD');
+    assert.equal((await fetch(`${auctionsUrl}/${chosenCurrencyAuction.id}`, {
+      method: 'PUT', headers, body: JSON.stringify({ ...draftDetails, version: 1, currency: 'EUR' }),
+    })).status, 400);
+    assert.equal((await admin.query('SELECT currency FROM auction_app.auction WHERE id = $1', [chosenCurrencyAuction.id])).rows[0].currency, 'USD');
+    assert.equal((await fetch(auctionsUrl, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...draftDetails, currency: 'USD' }),
+    })).status, 401);
+    const chosenCurrencyPrivileges = (await admin.query(`SELECT
+      has_function_privilege('staff_runtime', 'auction_app.create_draft_with_currency(text)', 'EXECUTE') AS staff,
+      has_function_privilege('public_read', 'auction_app.create_draft_with_currency(text)', 'EXECUTE') AS public,
+      has_column_privilege('staff_runtime', 'auction_app.auction', 'currency', 'UPDATE') AS direct_update`)).rows[0];
+    assert.deepEqual(chosenCurrencyPrivileges, { staff: true, public: false, direct_update: false });
     const sellerId = (await admin.query("INSERT INTO auction_app.seller (name) VALUES ('Synthetic seller') RETURNING id")).rows[0].id;
     const savedAuction = await fetch(`${auctionsUrl}/${newAuction.id}`, {
       method: 'PUT',
@@ -247,6 +314,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
       { defaultBidIncrementCents: '0' },
       { defaultSoftCloseDurationSeconds: '60' },
       { defaultSoftCloseCap: '0' },
+      { defaultClosingType: 'unknown' },
       { siteHeaderColor: 'red' },
       { helpUrl: 'javascript:alert(1)' },
       { catalogueSort: 'unknown' },
@@ -306,6 +374,7 @@ test('active staff can save and retrieve auctioneer settings', async () => {
     assert.deepEqual(await (await fetch(url, { headers })).json(), settings);
     await admin.query('UPDATE auction_app.account SET is_active = false WHERE id = $1', [staffId]);
     assert.equal((await fetch(url, { headers })).status, 403);
+    assert.equal((await fetch(auctionsUrl, { method: 'POST', headers, body: JSON.stringify({ ...draftDetails, currency: 'USD' }) })).status, 403);
     assert.equal(
       (await fetch(url, { method: 'PUT', headers, body: JSON.stringify(settings) })).status,
       403,

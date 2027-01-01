@@ -31,3 +31,13 @@ browser database before running `docker compose up`: Compose will replace the co
 temporary storage. Migration requires restoring the synthetic database and provisioning its roles.
 The current local fixture was migrated on 2026-12-12. Its point-in-time backup is at
 `tmp/auction-browser-preservation.dump` and does not include subsequent changes.
+
+## Browser database checksum recovery
+
+On 2026-12-31 the owner approved a one-time correction for synthetic database
+`auction_browser_test_8ed9ff72c6a8475aa34699553ae721fa`. Its first 12 recorded migration
+checksums matched the current migration text with CRLF line endings; the remaining 12 matched the
+current LF files. After a database and image backup, those 12 history entries were updated in one
+transaction. The standard harness then reached ready status with that database. The backup,
+original and corrected checksums, and copied images are under `tmp/browser-recovery-20261231`.
+This does not authorize changing other recorded checksums; investigate each mismatch.

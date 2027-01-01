@@ -25,6 +25,7 @@ const fields = [
   'defaultSoftCloseWindowSeconds',
   'defaultSoftCloseDurationSeconds',
   'defaultSoftCloseCap',
+  'defaultClosingType',
   'defaultCollectionLocation',
   'registrationInstructions',
   'siteHeaderColor',
@@ -123,6 +124,7 @@ function validDefaults(data: Record<string, string>): boolean {
   const window = data.defaultSoftCloseWindowSeconds;
   const duration = data.defaultSoftCloseDurationSeconds;
   return (
+    ['hard', 'soft'].includes(data.defaultClosingType) &&
     (premium === '' || (/^\d+(\.\d{1,4})?$/.test(premium) && Number(premium) <= 100)) &&
     ['', 'yes', 'no'].includes(data.defaultDepositRequired) &&
     positive(data.defaultDepositAmountCents) &&

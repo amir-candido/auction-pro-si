@@ -24,7 +24,7 @@
 // `import type` imports names for type checking only, not runtime values.
 // StaffAuction is a staff-facing response; SaveAuctionRequest is the editable
 // details plus the version sent when creating or saving an auction.
-import type { StaffAuction, SaveAuctionRequest } from '../../../../contracts/auctions.ts';
+import type { StaffAuction, SaveAuctionRequest, CreateAuctionRequest } from '../../../../contracts/auctions.ts';
 
 // A StaffRequest is a function (path, optional RequestInit) => Promise<Response>.
 // Supplying it from outside keeps session handling separate and makes the client
@@ -102,7 +102,7 @@ export function auctionClient(request: StaffRequest) {
       }),
     // The first save sends all editable details and a version to POST. The API
     // creates and saves the draft in one transaction, returning ID and version.
-    createWithDetails: (details: SaveAuctionRequest) =>
+    createWithDetails: (details: CreateAuctionRequest) =>
       operation<{ id: string; version: number }>('/staff/auctions', {
         method: 'POST',
         body: JSON.stringify(details),

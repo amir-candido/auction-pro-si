@@ -33,6 +33,7 @@ type SettingsData = {
   defaultDepositRequired: string;
   defaultDepositAmountCents: string;
   defaultBidIncrementCents: string;
+  defaultClosingType: string;
   defaultSoftCloseWindowSeconds: string;
   defaultSoftCloseDurationSeconds: string;
   defaultSoftCloseCap: string;
@@ -355,14 +356,17 @@ export function Settings({
                           header={
                             <Header
                               variant="h2"
-                              description="Leave blank for no default. Duration must be at least the trigger window."
+                              description={values.defaultClosingType === 'soft' ? 'Leave blank for no default. Duration must be at least the trigger window.' : undefined}
                             >
-                              Soft-close defaults
+                              Closing defaults
                             </Header>
                           }
                         >
                           <SpaceBetween size="l">
-                            {input(
+                            <FormField label="Default closing type" description="New auctions inherit this choice.">
+                              <Select disabled={busy} selectedOption={{ value: values.defaultClosingType, label: values.defaultClosingType === 'hard' ? 'Hard close' : 'Soft close' }} options={[{ value: 'hard', label: 'Hard close' }, { value: 'soft', label: 'Soft close' }]} onChange={({ detail }) => update('defaultClosingType', detail.selectedOption.value || 'soft')} />
+                            </FormField>
+                            {values.defaultClosingType === 'soft' && <>{input(
                               'defaultSoftCloseWindowSeconds',
                               'Trigger window (seconds)',
                               'Time before closing when an accepted bid can trigger an extension.',
@@ -376,7 +380,7 @@ export function Settings({
                               'defaultSoftCloseCap',
                               'Extension cap (optional)',
                               'Maximum number of extensions; leave blank for unlimited.',
-                            )}
+                            )}</>}
                           </SpaceBetween>
                         </Container>
                       </SpaceBetween>

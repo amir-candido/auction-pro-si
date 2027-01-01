@@ -1,6 +1,27 @@
 # Auction settings defaults - local verification
 
+## Per-auction currency before first save
+
+The owner requested a currency selector initialized from the business default. Staff can select
+another supported two-decimal currency before first save; saved auctions keep their currency.
+Changing the selection clears entered deposit, opening-bid and increment amounts rather than
+converting them. Older create requests that omit currency retain the business-default behavior.
+
+The API test first returned 400 for an explicit USD selection, and the editor test first failed
+because no currency selector was present. Both passed after the implementation. Working-tree
+checks with synthetic data: `npm.cmd run test:api` passed 82 tests; `npm.cmd run test:staff-web`
+passed 25; the focused settings and editor tests, API and staff type checks, targeted ESLint and
+database reference check passed. The checks include invalid currencies, authorization, audit
+rollback, retained currency after settings changes, and fresh and upgrade migrations. Existing
+React list-key warnings appeared. No new browser visual check or deployed verification was run.
+
 ## Per-auction deposit and increment
+
+The new-auction form now selects No deposit by default and sends `depositRequired: false` on
+first save. The connected editor test first failed because no deposit option was selected; after
+the change, `node --experimental-strip-types --test apps/staff-web/tests/auction-editor.test.ts`
+and `npm.cmd run typecheck:staff-web` passed. The test uses synthetic data and emitted an existing
+React list-key warning. Browser and deployed verification were not performed.
 
 On 2026-12-28 the owner requested removing the global deposit and bid increment controls.
 New auctions no longer inherit previously saved values for those fields; staff set them per

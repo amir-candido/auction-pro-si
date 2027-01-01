@@ -17,6 +17,8 @@ export type AuctionDetails = {
   softCloseWindowSeconds?: string | null;
   softCloseDurationSeconds?: string | null;
   softCloseCap?: string | null;
+  closingType?: 'hard' | 'soft' | null;
+  closingScope?: 'auction' | 'lot' | null;
 };
 
 export type StaffAuction = AuctionDetails & {
@@ -27,6 +29,7 @@ export type StaffAuction = AuctionDetails & {
 };
 
 export type SaveAuctionRequest = AuctionDetails & { version: number };
+export type CreateAuctionRequest = SaveAuctionRequest & { currency?: string };
 export type PublishAuctionRequest = { version: number };
 
 export type PublicAuction = {

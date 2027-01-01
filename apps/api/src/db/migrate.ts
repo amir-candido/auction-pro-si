@@ -28,6 +28,9 @@ const migrations = [
   '022_draft_lot_photos.sql',
   '023_delete_draft_contents.sql',
   '024_auction_soft_close_settings.sql',
+  '025_closing_type_default.sql',
+  '026_auction_closing_type.sql',
+  '027_auction_initial_currency.sql',
 ];
 
 export async function migrate(client: Client) {

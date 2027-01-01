@@ -25,13 +25,15 @@ export async function listStaff(client: PoolClient) {
   }
   return (
     await client.query(
-      `SELECT id, status, version, currency, seller_id AS "sellerId", title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents", default_opening_bid_cents AS "defaultOpeningBidCents", default_bid_increment_cents AS "defaultBidIncrementCents", soft_close_window_seconds AS "softCloseWindowSeconds", soft_close_duration_seconds AS "softCloseDurationSeconds", soft_close_cap AS "softCloseCap" FROM auction_app.auction ORDER BY id`,
+      `SELECT id, status, version, currency, seller_id AS "sellerId", title, description, closes_at AS "closesAt", collection_location AS "collectionLocation", collection_instructions AS "collectionInstructions", starts_at AS "startsAt", time_zone AS "timeZone", terms, buyer_premium_percent AS "buyerPremiumPercent", deposit_required AS "depositRequired", deposit_amount_cents AS "depositAmountCents", default_opening_bid_cents AS "defaultOpeningBidCents", default_bid_increment_cents AS "defaultBidIncrementCents", soft_close_window_seconds AS "softCloseWindowSeconds", soft_close_duration_seconds AS "softCloseDurationSeconds", soft_close_cap AS "softCloseCap", closing_type AS "closingType", closing_scope AS "closingScope" FROM auction_app.auction ORDER BY id`,
     )
   ).rows;
 }
 
-export async function createDraft(client: PoolClient) {
-  return { id: (await client.query('SELECT auction_app.create_draft() AS id')).rows[0].id };
+export async function createDraft(client: PoolClient, currency?: string) {
+  return { id: currency === undefined
+    ? (await client.query('SELECT auction_app.create_draft() AS id')).rows[0].id
+    : (await client.query('SELECT auction_app.create_draft_with_currency($1) AS id', [currency])).rows[0].id };
 }
 
 export async function saveAuction(

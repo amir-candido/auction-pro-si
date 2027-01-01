@@ -125,9 +125,9 @@ rechecks the registration and selected current proof, then commits its decision,
 together. A stale review fails if replacement wins the race.
 
 Treat proof as received only when the complete upload is durably recorded by the application
-before the registration deadline. Scanning may finish later, but the bidder remains ineligible
+before the last open lot's effective deadline. Scanning may finish later, but the bidder remains ineligible
 until the applicable staff decision. Partial uploads and client-reported time do not qualify.
-Reconcile the exact transaction timestamp and races with deadline changes before implementation.
+Reconcile the exact transaction timestamp and races with lot extensions and closing before implementation.
 Show pending status and alert staff to backlog; exceptions require a separately reviewed process.
 
 Evaluate ClamAV with maintained signatures and independent structural validation as the initial

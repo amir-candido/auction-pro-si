@@ -39,10 +39,15 @@ function version(value: unknown): number {
   return value;
 }
 
-export function parseSave(value: unknown): SaveAuctionRequest {
+export function parseSave(value: unknown, allowCurrency = false): SaveAuctionRequest & { currency?: string } {
   const closeFields = ['softCloseWindowSeconds', 'softCloseDurationSeconds', 'softCloseCap'] as const;
+  const modeFields = ['closingType', 'closingScope'] as const;
+  const hasModeFields = !!value && typeof value === 'object' && modeFields.some((key) => Object.hasOwn(value, key));
   const hasCloseFields = !!value && typeof value === 'object' && closeFields.some((key) => Object.hasOwn(value, key));
-  const body = objectWithKeys(value, ['version', 'sellerId', ...fields, ...(hasCloseFields ? closeFields : [])]);
+  const hasCurrency = !!value && typeof value === 'object' && Object.hasOwn(value, 'currency');
+  const body = objectWithKeys(value, ['version', 'sellerId', ...fields, ...(hasCloseFields ? closeFields : []), ...(hasModeFields ? modeFields : []), ...(hasCurrency && allowCurrency ? ['currency'] : [])]);
+  if (hasCurrency && (typeof body.currency !== 'string' || !Intl.supportedValuesOf('currency').includes(body.currency) || new Intl.NumberFormat('en', { style: 'currency', currency: body.currency }).resolvedOptions().maximumFractionDigits !== 2)) return invalid();
+  if (hasModeFields && (!hasCloseFields || ![null, 'hard', 'soft'].includes(body.closingType as string | null) || ![null, 'auction', 'lot'].includes(body.closingScope as string | null) || (body.closingType === 'soft' ? !body.closingScope : body.closingScope !== null) || (body.closingType === 'hard' && closeFields.some(key => body[key])))) return invalid();
   if (hasCloseFields) {
     for (const key of closeFields) {
       const item = body[key];
@@ -91,6 +96,8 @@ export function parseSave(value: unknown): SaveAuctionRequest {
   const nullable = (field: Exclude<(typeof fields)[number], 'depositRequired'>) =>
     body[field] === '' ? null : (body[field] as string | null);
   return {
+    ...(hasCurrency ? { currency: body.currency as string } : {}),
+    ...(hasModeFields ? { closingType: body.closingType as 'hard' | 'soft' | null, closingScope: body.closingScope as 'auction' | 'lot' | null } : {}),
     ...(hasCloseFields ? {
       softCloseWindowSeconds: (body.softCloseWindowSeconds || null) as string | null,
       softCloseDurationSeconds: (body.softCloseDurationSeconds || null) as string | null,

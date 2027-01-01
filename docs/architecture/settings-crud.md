@@ -121,7 +121,8 @@ For example, to change the Bidder Website announcement:
 
 The database can adjust values. Changing currency clears the deposit amount and bid increment
 defaults; it also clears a required-deposit default. The UI clears these values on selection too.
-Existing auctions retain their currency, and new auctions capture the current default currency.
+Existing auctions retain their currency. New auction forms start with the business default, which
+staff may change before first save; older create requests without a currency use the current default.
 See the [auction currency migration](../../apps/api/migrations/009_auction_currency.sql).
 
 **Discard changes** restores the editable copy to the last loaded or saved values. It makes no API
@@ -182,8 +183,9 @@ is an update, not a SQL `DELETE`.
   these values before saving; existing auctions retain their saved values. Currency is captured
   when the new auction is first saved. Soft-close defaults, bidder registration instructions and
   bidder website settings do not yet drive those workflows.
-- **Local browser data is disposable.** The browser harness creates a synthetic database and drops
-  it when stopped. Restart it after API or migration changes to load the updated code.
+- **Local browser data is synthetic.** The browser database persists across harness restarts; see
+  [local PostgreSQL](../local-postgres.md) for volume and backup details. Restart the harness after
+  API or migration changes to load the updated code.
 - Automated settings tests cover save and reload, validation, authorization, audit and rollback.
   Browser verification of the latest settings journey remains outstanding. See
   [settings tests](../../apps/api/tests/settings.test.ts) and the

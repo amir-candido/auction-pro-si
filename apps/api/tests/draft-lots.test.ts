@@ -6,6 +6,27 @@ import { createFixture } from './support.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { checkAuctionDatabases } from '../src/db/runtime-checks.ts';
 
+test('closing type migration preserves existing unspecified soft-close settings', async () => {
+  const fixture = await createFixture({ seedRegistrationData: false });
+  const admin = await fixture.adminConnection();
+  const migrator = await fixture.migratorConnection();
+  const draft = randomUUID();
+  try {
+    await admin.query(`DROP FUNCTION auction_app.save_draft(uuid, integer, jsonb);
+      ALTER FUNCTION auction_app.save_auction_with_soft_close(uuid, integer, jsonb) RENAME TO save_draft;
+      GRANT EXECUTE ON FUNCTION auction_app.save_draft(uuid, integer, jsonb) TO staff_runtime;
+      ALTER TABLE auction_app.auction DROP CONSTRAINT auction_closing_type_check, DROP COLUMN closing_type, DROP COLUMN closing_scope;
+      DELETE FROM auction_migrations.history WHERE name = '026_auction_closing_type.sql'`);
+    await admin.query("INSERT INTO auction_app.auction (id, title, version, soft_close_window_seconds, soft_close_duration_seconds) VALUES ($1, 'Existing draft', 1, '120', '180')", [draft]);
+    await migrate(migrator);
+    assert.deepEqual((await admin.query('SELECT closing_type, closing_scope, soft_close_window_seconds, soft_close_duration_seconds FROM auction_app.auction WHERE id = $1', [draft])).rows,
+      [{ closing_type: null, closing_scope: null, soft_close_window_seconds: '120', soft_close_duration_seconds: '180' }]);
+    assert.equal((await admin.query("SELECT has_function_privilege('staff_runtime', 'auction_app.save_auction_with_soft_close(uuid,integer,jsonb)', 'EXECUTE') AS allowed")).rows[0].allowed, false);
+  } finally {
+    await migrator.end(); await admin.end(); await fixture.close();
+  }
+});
+
 test('soft-close settings migration preserves an existing auction on upgrade', async () => {
   const fixture = await createFixture({ seedRegistrationData: false });
   const admin = await fixture.adminConnection();

@@ -101,6 +101,27 @@ END $$;
 ALTER FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, lot_description text, opening_bid bigint, increment bigint) OWNER TO auction_owner;
 
 --
+-- Name: create_draft_with_currency(text); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.create_draft_with_currency(chosen_currency text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $_$
+DECLARE actor uuid := auction_app.lock_staff_actor(); draft uuid := pg_catalog.gen_random_uuid();
+BEGIN
+  IF chosen_currency IS NULL OR chosen_currency !~ '^[A-Z]{3}$' THEN
+    RAISE EXCEPTION 'invalid currency' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO auction_app.auction (id, currency) VALUES (draft, chosen_currency);
+  INSERT INTO auction_app.publication_audit (auction_id, actor_id, action) VALUES (draft, actor, 'created');
+  RETURN draft;
+END $_$;
+
+
+ALTER FUNCTION auction_app.create_draft_with_currency(chosen_currency text) OWNER TO auction_owner;
+
+--
 -- Name: create_seller(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -337,9 +358,9 @@ CREATE FUNCTION auction_app.read_auctioneer_settings() RETURNS jsonb
 DECLARE actor uuid := auction_app.lock_staff_actor(); result jsonb;
 BEGIN
   SELECT jsonb_build_object('businessName', business_name, 'tagline', tagline, 'legalName', legal_name,
-    'email', email, 'phone', phone, 'website', website, 'address', address, 'pickup', pickup, 'timezone', timezone, 'currency', currency, 'defaultBuyerPremiumPercent', default_buyer_premium_percent, 'defaultTerms', default_terms, 'defaultDepositRequired', default_deposit_required, 'defaultDepositAmountCents', default_deposit_amount_cents, 'defaultBidIncrementCents', default_bid_increment_cents, 'defaultSoftCloseWindowSeconds', default_soft_close_window_seconds, 'defaultSoftCloseDurationSeconds', default_soft_close_duration_seconds, 'defaultSoftCloseCap', default_soft_close_cap, 'defaultCollectionLocation', default_collection_location, 'registrationInstructions', registration_instructions, 'siteHeaderColor', site_header_color, 'siteAccentColor', site_accent_color, 'siteBackgroundColor', site_background_color, 'siteAnnouncement', site_announcement, 'catalogueSort', catalogue_sort, 'homeHeading', home_heading, 'homeIntro', home_intro, 'heroImage', hero_image, 'heroAlt', hero_alt, 'about', about, 'footerMessage', footer_message, 'helpUrl', help_url, 'termsUrl', terms_url, 'privacyUrl', privacy_url, 'instagramUrl', instagram_url, 'facebookUrl', facebook_url)
+    'email', email, 'phone', phone, 'website', website, 'address', address, 'pickup', pickup, 'timezone', timezone, 'currency', currency, 'defaultBuyerPremiumPercent', default_buyer_premium_percent, 'defaultTerms', default_terms, 'defaultDepositRequired', default_deposit_required, 'defaultDepositAmountCents', default_deposit_amount_cents, 'defaultBidIncrementCents', default_bid_increment_cents, 'defaultSoftCloseWindowSeconds', default_soft_close_window_seconds, 'defaultSoftCloseDurationSeconds', default_soft_close_duration_seconds, 'defaultClosingType', default_closing_type, 'defaultSoftCloseCap', default_soft_close_cap, 'defaultCollectionLocation', default_collection_location, 'registrationInstructions', registration_instructions, 'siteHeaderColor', site_header_color, 'siteAccentColor', site_accent_color, 'siteBackgroundColor', site_background_color, 'siteAnnouncement', site_announcement, 'catalogueSort', catalogue_sort, 'homeHeading', home_heading, 'homeIntro', home_intro, 'heroImage', hero_image, 'heroAlt', hero_alt, 'about', about, 'footerMessage', footer_message, 'helpUrl', help_url, 'termsUrl', terms_url, 'privacyUrl', privacy_url, 'instagramUrl', instagram_url, 'facebookUrl', facebook_url)
     INTO result FROM auction_app.auctioneer_settings WHERE singleton;
-  RETURN coalesce(result, '{"businessName":"","tagline":"","legalName":"","email":"","phone":"","website":"","address":"","pickup":"","timezone":"America/Edmonton","currency":"CAD","defaultBuyerPremiumPercent":"","defaultTerms":"","defaultDepositRequired":"","defaultDepositAmountCents":"","defaultBidIncrementCents":"","defaultSoftCloseWindowSeconds":"","defaultSoftCloseDurationSeconds":"","defaultSoftCloseCap":"","defaultCollectionLocation":"","registrationInstructions":"","siteHeaderColor":"#34473a","siteAccentColor":"#a65d40","siteBackgroundColor":"#fafaf6","siteAnnouncement":"","catalogueSort":"lot_number","homeHeading":"","homeIntro":"","heroImage":"","heroAlt":"","about":"","footerMessage":"","helpUrl":"","termsUrl":"","privacyUrl":"","instagramUrl":"","facebookUrl":""}'::jsonb);
+  RETURN coalesce(result, '{"businessName":"","tagline":"","legalName":"","email":"","phone":"","website":"","address":"","pickup":"","timezone":"America/Edmonton","currency":"CAD","defaultBuyerPremiumPercent":"","defaultTerms":"","defaultDepositRequired":"","defaultDepositAmountCents":"","defaultBidIncrementCents":"","defaultSoftCloseWindowSeconds":"","defaultSoftCloseDurationSeconds":"","defaultClosingType":"soft","defaultSoftCloseCap":"","defaultCollectionLocation":"","registrationInstructions":"","siteHeaderColor":"#34473a","siteAccentColor":"#a65d40","siteBackgroundColor":"#fafaf6","siteAnnouncement":"","catalogueSort":"lot_number","homeHeading":"","homeIntro":"","heroImage":"","heroAlt":"","about":"","footerMessage":"","helpUrl":"","termsUrl":"","privacyUrl":"","instagramUrl":"","facebookUrl":""}'::jsonb);
 END $$;
 
 
@@ -453,6 +474,46 @@ END $$;
 ALTER FUNCTION auction_app.save_auction_with_seller(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
 
 --
+-- Name: save_auction_with_soft_close(uuid, integer, jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
+--
+
+CREATE FUNCTION auction_app.save_auction_with_soft_close(draft uuid, expected_version integer, data jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'auction_app'
+    AS $$
+DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
+  next_window text; next_duration text; next_cap text; new_version integer;
+BEGIN
+  SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
+  IF NOT FOUND OR previous.version <> expected_version THEN
+    RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
+  END IF;
+  next_window := CASE WHEN data ? 'softCloseWindowSeconds' THEN NULLIF(data->>'softCloseWindowSeconds', '') ELSE previous.soft_close_window_seconds END;
+  next_duration := CASE WHEN data ? 'softCloseDurationSeconds' THEN NULLIF(data->>'softCloseDurationSeconds', '') ELSE previous.soft_close_duration_seconds END;
+  next_cap := CASE WHEN data ? 'softCloseCap' THEN NULLIF(data->>'softCloseCap', '') ELSE previous.soft_close_cap END;
+  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp()
+    AND NULLIF(data->>'startsAt', '')::timestamptz IS DISTINCT FROM previous.starts_at THEN
+    RAISE EXCEPTION 'bidding start cannot be changed after opening' USING ERRCODE = '40001';
+  END IF;
+  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp() AND
+    (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
+    RAISE EXCEPTION 'closing rules cannot be changed after opening' USING ERRCODE = '40001';
+  END IF;
+  new_version := auction_app.save_auction_with_seller(draft, expected_version, data);
+  IF (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
+    UPDATE auction_app.auction SET soft_close_window_seconds = next_window, soft_close_duration_seconds = next_duration, soft_close_cap = next_cap WHERE id = draft;
+    INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_soft_close, soft_close)
+      VALUES (draft, actor, 'closing_rules_changed',
+        jsonb_build_object('window', previous.soft_close_window_seconds, 'duration', previous.soft_close_duration_seconds, 'cap', previous.soft_close_cap),
+        jsonb_build_object('window', next_window, 'duration', next_duration, 'cap', next_cap));
+  END IF;
+  RETURN new_version;
+END $$;
+
+
+ALTER FUNCTION auction_app.save_auction_with_soft_close(draft uuid, expected_version integer, data jsonb) OWNER TO auction_owner;
+
+--
 -- Name: save_auctioneer_settings(jsonb); Type: FUNCTION; Schema: auction_app; Owner: auction_owner
 --
 
@@ -470,8 +531,8 @@ BEGIN
   IF previous IS NOT NULL AND previous->>'currency' <> data->>'currency' THEN
     data := data || jsonb_build_object('defaultDepositRequired', CASE WHEN data->>'defaultDepositRequired' = 'yes' THEN '' ELSE data->>'defaultDepositRequired' END, 'defaultDepositAmountCents', '', 'defaultBidIncrementCents', '');
   END IF;
-  INSERT INTO auction_app.auctioneer_settings (currency, singleton, business_name, tagline, legal_name, email, phone, website, address, pickup, timezone, default_buyer_premium_percent, default_terms, default_deposit_required, default_deposit_amount_cents, default_bid_increment_cents, default_soft_close_window_seconds, default_soft_close_duration_seconds, default_soft_close_cap, default_collection_location, registration_instructions, site_header_color, site_accent_color, site_background_color, site_announcement, catalogue_sort, home_heading, home_intro, hero_image, hero_alt, about, footer_message, help_url, terms_url, privacy_url, instagram_url, facebook_url)
-    VALUES (data->>'currency', true, data->>'businessName', data->>'tagline', data->>'legalName', data->>'email', data->>'phone', data->>'website', data->>'address', data->>'pickup', data->>'timezone', data->>'defaultBuyerPremiumPercent', data->>'defaultTerms', data->>'defaultDepositRequired', data->>'defaultDepositAmountCents', data->>'defaultBidIncrementCents', data->>'defaultSoftCloseWindowSeconds', data->>'defaultSoftCloseDurationSeconds', data->>'defaultSoftCloseCap', data->>'defaultCollectionLocation', data->>'registrationInstructions', data->>'siteHeaderColor', data->>'siteAccentColor', data->>'siteBackgroundColor', data->>'siteAnnouncement', data->>'catalogueSort', data->>'homeHeading', data->>'homeIntro', data->>'heroImage', data->>'heroAlt', data->>'about', data->>'footerMessage', data->>'helpUrl', data->>'termsUrl', data->>'privacyUrl', data->>'instagramUrl', data->>'facebookUrl')
+  INSERT INTO auction_app.auctioneer_settings (currency, singleton, business_name, tagline, legal_name, email, phone, website, address, pickup, timezone, default_buyer_premium_percent, default_terms, default_deposit_required, default_deposit_amount_cents, default_bid_increment_cents, default_soft_close_window_seconds, default_soft_close_duration_seconds, default_soft_close_cap, default_closing_type, default_collection_location, registration_instructions, site_header_color, site_accent_color, site_background_color, site_announcement, catalogue_sort, home_heading, home_intro, hero_image, hero_alt, about, footer_message, help_url, terms_url, privacy_url, instagram_url, facebook_url)
+    VALUES (data->>'currency', true, data->>'businessName', data->>'tagline', data->>'legalName', data->>'email', data->>'phone', data->>'website', data->>'address', data->>'pickup', data->>'timezone', data->>'defaultBuyerPremiumPercent', data->>'defaultTerms', data->>'defaultDepositRequired', data->>'defaultDepositAmountCents', data->>'defaultBidIncrementCents', data->>'defaultSoftCloseWindowSeconds', data->>'defaultSoftCloseDurationSeconds', data->>'defaultSoftCloseCap', coalesce(data->>'defaultClosingType', 'soft'), data->>'defaultCollectionLocation', data->>'registrationInstructions', data->>'siteHeaderColor', data->>'siteAccentColor', data->>'siteBackgroundColor', data->>'siteAnnouncement', data->>'catalogueSort', data->>'homeHeading', data->>'homeIntro', data->>'heroImage', data->>'heroAlt', data->>'about', data->>'footerMessage', data->>'helpUrl', data->>'termsUrl', data->>'privacyUrl', data->>'instagramUrl', data->>'facebookUrl')
   ON CONFLICT (singleton) DO UPDATE SET currency = excluded.currency, business_name = excluded.business_name, tagline = excluded.tagline,
     legal_name = excluded.legal_name, email = excluded.email, phone = excluded.phone, website = excluded.website,
     address = excluded.address, pickup = excluded.pickup, timezone = excluded.timezone,
@@ -483,6 +544,7 @@ BEGIN
     default_soft_close_window_seconds = excluded.default_soft_close_window_seconds,
     default_soft_close_duration_seconds = excluded.default_soft_close_duration_seconds,
     default_soft_close_cap = excluded.default_soft_close_cap,
+    default_closing_type = excluded.default_closing_type,
     default_collection_location = excluded.default_collection_location,
     registration_instructions = excluded.registration_instructions,
     site_header_color = excluded.site_header_color,
@@ -520,30 +582,32 @@ CREATE FUNCTION auction_app.save_draft(draft uuid, expected_version integer, dat
     SET search_path TO 'pg_catalog', 'auction_app'
     AS $$
 DECLARE actor uuid := auction_app.lock_staff_actor(); previous auction_app.auction%ROWTYPE;
-  next_window text; next_duration text; next_cap text; new_version integer;
+  next_type text; next_scope text; new_version integer;
 BEGIN
   SELECT * INTO previous FROM auction_app.auction WHERE id = draft FOR NO KEY UPDATE;
   IF NOT FOUND OR previous.version <> expected_version THEN
     RAISE EXCEPTION 'auction changed or unavailable' USING ERRCODE = '40001';
   END IF;
-  next_window := CASE WHEN data ? 'softCloseWindowSeconds' THEN NULLIF(data->>'softCloseWindowSeconds', '') ELSE previous.soft_close_window_seconds END;
-  next_duration := CASE WHEN data ? 'softCloseDurationSeconds' THEN NULLIF(data->>'softCloseDurationSeconds', '') ELSE previous.soft_close_duration_seconds END;
-  next_cap := CASE WHEN data ? 'softCloseCap' THEN NULLIF(data->>'softCloseCap', '') ELSE previous.soft_close_cap END;
-  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp()
-    AND NULLIF(data->>'startsAt', '')::timestamptz IS DISTINCT FROM previous.starts_at THEN
-    RAISE EXCEPTION 'bidding start cannot be changed after opening' USING ERRCODE = '40001';
-  END IF;
+  next_type := CASE WHEN data ? 'closingType' THEN data->>'closingType' ELSE previous.closing_type END;
+  next_scope := CASE WHEN data ? 'closingScope' THEN data->>'closingScope' ELSE previous.closing_scope END;
   IF previous.status = 'published' AND previous.starts_at <= clock_timestamp() AND
-    (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
+    (next_type, next_scope) IS DISTINCT FROM (previous.closing_type, previous.closing_scope) THEN
     RAISE EXCEPTION 'closing rules cannot be changed after opening' USING ERRCODE = '40001';
   END IF;
-  new_version := auction_app.save_auction_with_seller(draft, expected_version, data);
-  IF (next_window, next_duration, next_cap) IS DISTINCT FROM (previous.soft_close_window_seconds, previous.soft_close_duration_seconds, previous.soft_close_cap) THEN
-    UPDATE auction_app.auction SET soft_close_window_seconds = next_window, soft_close_duration_seconds = next_duration, soft_close_cap = next_cap WHERE id = draft;
+  IF previous.closing_type = 'hard' AND next_type = 'soft' THEN
+    UPDATE auction_app.auction SET closing_type = next_type, closing_scope = next_scope WHERE id = draft;
+  END IF;
+  new_version := auction_app.save_auction_with_soft_close(draft, expected_version, data);
+  IF previous.status = 'published' AND previous.starts_at <= clock_timestamp() AND
+    (next_type, next_scope) IS DISTINCT FROM (previous.closing_type, previous.closing_scope) THEN
+    RAISE EXCEPTION 'closing rules cannot be changed after opening' USING ERRCODE = '40001';
+  END IF;
+  IF (next_type, next_scope) IS DISTINCT FROM (previous.closing_type, previous.closing_scope) THEN
+    UPDATE auction_app.auction SET closing_type = next_type, closing_scope = next_scope WHERE id = draft;
     INSERT INTO auction_app.publication_audit (auction_id, actor_id, action, previous_soft_close, soft_close)
-      VALUES (draft, actor, 'closing_rules_changed',
-        jsonb_build_object('window', previous.soft_close_window_seconds, 'duration', previous.soft_close_duration_seconds, 'cap', previous.soft_close_cap),
-        jsonb_build_object('window', next_window, 'duration', next_duration, 'cap', next_cap));
+      VALUES (draft, actor, 'closing_mode_changed',
+        jsonb_build_object('type', previous.closing_type, 'scope', previous.closing_scope),
+        jsonb_build_object('type', next_type, 'scope', next_scope));
   END IF;
   RETURN new_version;
 END $$;
@@ -613,8 +677,11 @@ CREATE TABLE auction_app.auction (
     soft_close_window_seconds text,
     soft_close_duration_seconds text,
     soft_close_cap text,
+    closing_type text,
+    closing_scope text,
     CONSTRAINT auction_bid_defaults_pair CHECK (((default_opening_bid_cents IS NULL) = (default_bid_increment_cents IS NULL))),
     CONSTRAINT auction_close_after_start CHECK (((closes_at IS NULL) OR (starts_at IS NULL) OR (closes_at > starts_at))),
+    CONSTRAINT auction_closing_type_check CHECK (COALESCE((((closing_type IS NULL) AND (closing_scope IS NULL)) OR ((closing_type = 'hard'::text) AND (closing_scope IS NULL) AND (soft_close_window_seconds IS NULL) AND (soft_close_duration_seconds IS NULL) AND (soft_close_cap IS NULL)) OR ((closing_type = 'soft'::text) AND (closing_scope = ANY (ARRAY['auction'::text, 'lot'::text])))), false)),
     CONSTRAINT auction_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT auction_default_bid_increment_cents_check CHECK ((default_bid_increment_cents > 0)),
     CONSTRAINT auction_default_opening_bid_cents_check CHECK ((default_opening_bid_cents >= 0)),
@@ -725,7 +792,9 @@ CREATE TABLE auction_app.auctioneer_settings (
     privacy_url text DEFAULT ''::text NOT NULL,
     instagram_url text DEFAULT ''::text NOT NULL,
     facebook_url text DEFAULT ''::text NOT NULL,
+    default_closing_type text DEFAULT 'soft'::text NOT NULL,
     CONSTRAINT auctioneer_settings_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT auctioneer_settings_default_closing_type_check CHECK ((default_closing_type = ANY (ARRAY['hard'::text, 'soft'::text]))),
     CONSTRAINT auctioneer_settings_singleton_check CHECK (singleton),
     CONSTRAINT settings_default_deposit_check CHECK (((default_deposit_required = ANY (ARRAY[''::text, 'yes'::text, 'no'::text])) AND
 CASE
@@ -1559,6 +1628,14 @@ GRANT ALL ON FUNCTION auction_app.create_draft_lot(draft uuid, lot_title text, l
 
 
 --
+-- Name: FUNCTION create_draft_with_currency(chosen_currency text); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.create_draft_with_currency(chosen_currency text) FROM PUBLIC;
+GRANT ALL ON FUNCTION auction_app.create_draft_with_currency(chosen_currency text) TO staff_runtime;
+
+
+--
 -- Name: FUNCTION create_seller(data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
 --
 
@@ -1665,6 +1742,13 @@ REVOKE ALL ON FUNCTION auction_app.save_auction_details(draft uuid, expected_ver
 --
 
 REVOKE ALL ON FUNCTION auction_app.save_auction_with_seller(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION save_auction_with_soft_close(draft uuid, expected_version integer, data jsonb); Type: ACL; Schema: auction_app; Owner: auction_owner
+--
+
+REVOKE ALL ON FUNCTION auction_app.save_auction_with_soft_close(draft uuid, expected_version integer, data jsonb) FROM PUBLIC;
 
 
 --

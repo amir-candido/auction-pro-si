@@ -453,6 +453,8 @@ test('staff and visitors use the publication HTTP journey', async () => {
         softCloseWindowSeconds: null,
         softCloseDurationSeconds: null,
         softCloseCap: null,
+        closingType: null,
+        closingScope: null,
       },
     );
 

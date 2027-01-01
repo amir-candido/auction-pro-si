@@ -1,8 +1,11 @@
 # Current handoff
 
-The owner accepted the staff and bidder closing experience on 2026-12-29. The next action is to
-review and select a bounded implementation slice before starting implementation. Acceptance of the
-experience does not establish implementation or verification.
+The owner accepted the staff and bidder closing experience on 2026-12-29. The
+[explicit closing configuration slice](issues/story-002-prepare-and-publish-an-auction/07-closing-rules.md#next-slice-explicit-closing-configuration)
+is implemented and locally verified; see its evidence. The next action is to review and select
+the next bounded slice. Existing unspecified configurations and publication with incomplete
+soft-close settings require review before operational use. Acceptance of the experience does not
+establish that bidding or closing is implemented or verified.
 
 The accepted model has hard or soft close, with whole-auction or independent-lot scope. All lots
 start with the same auction closing time; individual extensions may later separate their deadlines.

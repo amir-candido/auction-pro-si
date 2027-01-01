@@ -60,14 +60,14 @@ is auction-specific; its detailed workflow remains separate.
 - Active staff can create, edit and publish auctions and can edit auction details after creation, including after publication. Auction terms, buyer premium, deposit requirement and time zone are editable. Changes are attributed and audited. Ordinary lot changes after bidding opens cannot change opening bids or increments.
 - Before bidding starts, a published start can be postponed or an auction cancelled with reason and audit; communicate the change and notify registered bidders of cancellation. Earlier starts and cancellation after bidding opens are not ordinary edits.
 - Each bidder has one stable registration per auction. Resubmission keeps the same registration ID and preserves each resubmission and prior decision against that registration. [Registration identity decision](../../docs/architecture/decisions.md#registration-identity---2026-12-06)
-- Registration may continue during bidding. A configured deadline applies to new submissions and resubmissions; absent one, registration closes when the last open lot reaches its effective deadline. Staff may review timely submissions afterward; approval never reopens a closed lot. Staff may extend the deadline with attribution and visible notice.
+- Registration and resubmission remain open after bidding begins until the last open lot reaches its effective deadline. There is no separate configurable registration deadline. Staff may review timely submissions afterward; approval never reopens a closed lot.
 - Staff can approve or reject registrations and set limits; changes require a reason and audit. An ordinary reduction cannot go below current leading plus won counts. Deposit proof is manually reviewed and remains distinct from a later financial payment or refund.
 - Active staff have all staff privileges, including staff account administration and financial actions. Bidders can access only their own permitted records.
 
 ### Bidding, schedule and closing
 
 - Before bidding opens, staff choose hard or soft close and a whole-auction deadline or independent lot deadlines. All lots start at the same auction closing time. A hard close never extends on a bid. Soft-close trigger window and duration are greater than zero; duration is at least the window. A configured cap is a positive whole number; an omitted cap means unlimited extensions. For an accepted bid decided at or after the window start and before the effective deadline, the candidate deadline is decision time plus duration. If the cap permits and the candidate is later, advance the unit's deadline and increment its count once; if equal, change neither. At the cap, valid bids remain possible before the deadline without further extension. Replays and rejected bids never extend.
-- Soft close and whole-auction scope are the recommended initial defaults. Copy business defaults into new auctions; later changes do not alter saved auctions. A confirmed reset applies current defaults to the editor. Show bidders the rules and current applicable deadlines.
+- Soft close and whole-auction scope are the recommended initial defaults. Staff can choose hard or soft close as the business default; new auctions inherit that choice and the applicable business defaults. Later settings changes do not alter saved auctions. A confirmed reset applies current defaults to the editor. Show bidders the rules and current applicable deadlines.
 - In independent-lot scope, a later extension affects only that lot; in auction-wide scope the deadline is shared.
 - If staff edit a published schedule before bidding opens, show bidders the updated deadlines and a visible change notice, and audit the staff action. Email requirements for particular changes remain to be specified.
 - Each auction has a named time zone for schedule entry and display; store and compare deadlines as unambiguous instants and show the zone to staff and bidders. Staff must resolve ambiguous local times before applying the schedule; reject nonexistent local times and require a valid choice. Every lot deadline must be later than bidding start; before postponing that start into or beyond a deadline, staff must first adjust the affected schedule.
@@ -80,7 +80,7 @@ is auction-specific; its detailed workflow remains separate.
 
 ### Financial outcomes
 
-- Auctioneers select a default currency in Settings, and new auctions use that default; existing auctions retain their currency. The current implementation of auction publication is CAD-only, and applying the setting is outstanding. Use exact monetary
+- Auctioneers select a default currency in Settings. New auction forms start with that default, and staff may select another supported two-decimal currency before the first save; saved auctions retain their currency. Use exact monetary
   arithmetic, appropriate minor-unit precision and nearest-cent rounding with half cents away from zero. Calculate and
   round buyer premium and seller commission per sold lot. Retain the inputs and line amounts needed
   to reproduce issued and finalized documents. See the

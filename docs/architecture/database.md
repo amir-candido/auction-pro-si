@@ -77,8 +77,8 @@ the adapter and test the exact boundary. [PostgreSQL time types](https://www.pos
 **Publication and registration.** Staff publish auctions and may edit the named
 time zone, versioned terms, buyer premium and deposit requirement after publication. Each visible lot needs a seller and a valid deadline after bidding starts. Record and disclose catalogue corrections. Reject nonexistent local times and require staff to resolve ambiguous times. [Accepted publication and catalogue rules](decisions.md#bidding-and-outcomes)
 
-A bidder explicitly accepts the published terms. A configured registration cutoff applies to new
-submissions and resubmissions. Otherwise the last open lot's effective deadline governs. Preserve
+A bidder explicitly accepts the published terms. New submissions and resubmissions remain open
+until the last open lot's effective deadline; there is no configurable registration cutoff. Preserve
 the submitted terms, evidence and decision on each attempt. Active staff can review timely submissions afterward, record a reason and set a limit. An ordinary limit
 reduction must cover the bidder's leading and won lots in that auction. Derive the count from the
 current leader on open lots and committed sales for that registration while holding the auction

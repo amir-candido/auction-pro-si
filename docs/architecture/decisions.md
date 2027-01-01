@@ -368,18 +368,12 @@ The owner accepted hard and soft close, with an auction-wide deadline or indepen
   [registration identity](#registration-identity---2026-12-06).
 - Bidders may register and submit corrections after bidding opens. They may participate only
   after meeting all requirements and receiving approval.
-- The auctioneer may set an optional registration deadline before the auction closes. Without a
-  configured deadline, registration remains open during bidding.
-- The registration deadline applies to new submissions and resubmissions. Staff may still approve
-  or reject registrations submitted before it. Bidders see the deadline before registering and,
-  when registration is closed, see that state rather than a form they cannot submit.
-- Without a configured registration deadline, registration remains open until the last open lot
-  reaches its effective deadline. Staff may review submissions made before registration closed;
-  approval does not reopen a closed lot.
+- Registration and resubmission remain open until the last open lot reaches its effective deadline,
+  including after bidding opens. There is no separate configurable registration deadline. Staff may
+  review timely submissions afterward; approval does not reopen a closed lot. Bidders see when
+  registration is closed instead of a form they cannot submit.
 - An email failure does not reverse a recorded registration decision. Make the failure visible for
   staff or provider follow-up.
-- An auctioneer may extend the registration deadline after bidding opens. Show the updated deadline
-  to bidders and record who changed it.
 - Bidders must explicitly accept the auction's terms before becoming eligible to bid. Record the
   version accepted and when.
 - An auction may require no deposit; do not request deposit proof for such an auction.

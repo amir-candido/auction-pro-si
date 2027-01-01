@@ -67,6 +67,11 @@ A save requires these keys, with all existing editable properties present even f
 
 For the first save, POST these details with version 0. Creation and saving run in one transaction;
 a rejected save leaves no draft. The staff screen opens a local form until Save draft is selected.
+The POST may include `currency`, a supported three-letter currency with two decimal places. When
+provided, it becomes the auction currency at creation; when omitted, the database captures the
+current business default for compatibility. Saved-auction PUT requests do not accept currency,
+and later changes to business settings do not alter saved auctions. In the editor, changing the
+unsaved currency clears entered deposit, opening-bid and increment amounts; no conversion occurs.
 
 New auctions require `defaultOpeningBidCents` and `defaultBidIncrementCents`: nonnegative and
 positive integer strings respectively, in currency hundredths. Existing auctions may retain null
@@ -96,6 +101,16 @@ positive integer strings, with duration at least the window; the cap is a positi
 or null for unlimited. All three may be null. Changes are audited. Once a published auction's
 start time has passed, its closing rules and start time cannot be changed through ordinary saves.
 These values are configuration only: the bid and close engines do not yet enforce or publish them.
+Staff responses include `closingType` (`hard`, `soft` or null) and `closingScope` (`auction`,
+`lot` or null). A null type is an unspecified existing configuration. Explicit soft close uses
+one of the two scopes; hard close has null scope and null soft-close fields. Saves supplying the
+new fields must supply both alongside all three soft-close fields. Omitting both new fields
+preserves the saved type and scope, subject to the database's complete-configuration constraint.
+Mode and scope changes are attributed and audited and are locked after a published auction opens.
+Existing rows retain their previous values and have unspecified type and scope on upgrade.
+Staff settings expose a `defaultClosingType` of `hard` or `soft`; new editor forms copy it,
+and a confirmed reset fetches the current default. The settings PUT uses full replacement and
+requires this field; coordinate independently deployed settings clients before rollout.
 The staff editor can fetch the current business defaults and, after confirmation, replace the
 closing fields in the form. The replacement remains an unsaved edit until the auction is saved;
 if defaults cannot be loaded, existing edits remain in place.
