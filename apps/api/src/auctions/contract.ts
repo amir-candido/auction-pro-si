@@ -2,6 +2,7 @@ import type {
   PublishAuctionRequest,
   SaveAuctionRequest,
 } from '../../../../contracts/auctions.ts';
+import { DESCRIPTION_PREFIX, parseRichDescription } from '../../../../contracts/auction-description.ts';
 
 const fields = [
   'description',
@@ -65,6 +66,7 @@ export function parseSave(value: unknown, allowCurrency = false): SaveAuctionReq
     if (item !== null && typeof item !== (field === 'depositRequired' ? 'boolean' : 'string'))
       return invalid();
   }
+  if (typeof body.description === 'string' && body.description.startsWith(DESCRIPTION_PREFIX) && !parseRichDescription(body.description)) return invalid();
   if (
     [body.startsAt, body.closesAt].some(
       (value) =>

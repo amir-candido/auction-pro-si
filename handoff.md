@@ -1,5 +1,12 @@
 # Current handoff
 
+The owner approved rich auction descriptions. The Quill staff editor, validated description
+format and connected bidder view are implemented and locally checked on the working tree; see
+[task](issues/story-002-prepare-and-publish-an-auction/08-rich-descriptions.md) and
+[evidence](docs/evidence/auction-rich-descriptions/local-verification.md). The next action is
+owner review and a real-browser visual and keyboard check. Deployment and release acceptance
+remain separate decisions.
+
 The owner accepted the staff and bidder closing experience on 2026-12-29. The
 [explicit closing configuration slice](issues/story-002-prepare-and-publish-an-auction/07-closing-rules.md#next-slice-explicit-closing-configuration)
 is implemented and locally verified; see its evidence. The next action is to review and select

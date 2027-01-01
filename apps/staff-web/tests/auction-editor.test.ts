@@ -20,6 +20,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     HTMLElement: dom.window.HTMLElement,
     Element: dom.window.Element,
     Node: dom.window.Node,
+    Text: dom.window.Text,
     MutationObserver: dom.window.MutationObserver,
     AbortController: dom.window.AbortController,
     AbortSignal: dom.window.AbortSignal,
@@ -68,7 +69,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     sellerId: '22222222-2222-4222-8222-222222222222',
     currency: 'CAD',
     title: 'Original',
-    description: null,
+    description: 'auctionpro-rich-v1:' + JSON.stringify({ ops: [{ insert: 'Original description', attributes: { bold: true } }, { insert: '\n' }] }),
     closesAt: null,
     collectionLocation: null,
     collectionInstructions: null,
@@ -82,6 +83,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
   let lists = 0;
   let deleted = false;
   let created: Record<string, unknown> | undefined;
+  let savedDetails: Record<string, unknown> | undefined;
   let uploaded: { version: number; image: string } | undefined;
   let saveConflict = true;
   let imageFailure = false;
@@ -99,7 +101,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
       }
       return new Response(null, { status: 404 });
     }
-    if (init?.method === 'PUT') return saveConflict ? new Response(null, { status: 409 }) : Response.json({ version: 3 });
+    if (init?.method === 'PUT') { savedDetails = JSON.parse(String(init.body)); return saveConflict ? new Response(null, { status: 409 }) : Response.json({ version: 3 }); }
     if (init?.method === 'DELETE') { deleted = true; return Response.json({ deleted: true }); }
     if (init?.method === 'POST') { created = JSON.parse(String(init.body)); return Response.json({ id: auction.id, version: 1 }); }
     lists++;
@@ -179,6 +181,9 @@ test('staff recover a stale edit and delete a draft without an unavailable error
     await click('Choose file');
     assert.equal(filePickerOpened, true);
     assert.equal(featuredImage.disabled, false);
+    const description = document.querySelector('.ql-editor strong');
+    assert.equal(description?.textContent, 'Original description');
+    await app!.act(async () => { description!.textContent = 'Edited description'; await new Promise(resolve => setTimeout(resolve, 0)); });
     const title = document.querySelector('input') as HTMLInputElement;
     assert.ok(title);
     await app!.act(async () => {
@@ -189,6 +194,7 @@ test('staff recover a stale edit and delete a draft without an unavailable error
       title.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     await click('Save draft');
+    assert.match(String(savedDetails?.description), /Edited description/);
     assert.match(document.body.textContent!, /Reload the list and select an auction again/);
     assert.equal(title.value, 'Unsaved edit');
     assert.equal(featuredImage.disabled, true);

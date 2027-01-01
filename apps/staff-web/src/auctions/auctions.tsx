@@ -28,6 +28,7 @@ import { StaffFooter, StaffLayout, type View } from '../staff-layout.tsx';
 import { useNavigationGuard } from '../use-navigation-guard.ts';
 import { AuctionList } from './auction-list.tsx';
 import { AuctionDatePicker } from './auction-date-picker.tsx';
+import { DescriptionEditor } from './description-editor.tsx';
 import { Lots } from '../lots/lots.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -535,11 +536,7 @@ export function Auctions({
                       <Select disabled={busy || draft.status === 'published'} filteringType="auto" filteringPlaceholder="Search sellers" placeholder="Select a seller" selectedOption={draft.sellerId ? { value: draft.sellerId, label: sellers.find((seller) => seller.id === draft.sellerId)?.name ?? 'Selected seller' } : null} options={[{ value: '', label: 'No seller' }, ...sellers.map((seller) => ({ value: seller.id, label: seller.name }))]} onChange={({ detail }) => update({ sellerId: detail.selectedOption.value || null })} />
                     </FormField>
                     <FormField label="Description">
-                      <Textarea
-                        disabled={busy}
-                        value={draft.description || ''}
-                        onChange={({ detail }) => update({ description: detail.value })}
-                      />
+                      <DescriptionEditor disabled={busy} value={draft.description || ''} onChange={(description) => update({ description })} />
                     </FormField>
                     <FormField
                       label="Time zone"

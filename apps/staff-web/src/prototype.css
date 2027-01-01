@@ -49,3 +49,11 @@ body { margin: 0; }
 .assistant-compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12px; }
 .assistant-compose-footer button { border: 0; border-radius: 6px; padding: 8px 16px; font: inherit; font-weight: 700; }
 @media (max-width: 600px) { .assistant-widget { right: 16px; bottom: 16px; } .assistant-body { padding: 18px 16px; } }
+.auction-description-editor .ql-toolbar,
+.auction-description-editor .ql-container {
+  background: #fff;
+  color: #18202a;
+}
+.auction-description-editor .ql-editor {
+  min-height: 9rem;
+}

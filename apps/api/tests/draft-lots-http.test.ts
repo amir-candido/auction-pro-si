@@ -43,6 +43,22 @@ test('active staff can list lots within a saved draft over HTTP', async () => {
       body: JSON.stringify({ title: 'Blocked lot', description: null, openingBidCents: '1000', incrementCents: '100' }),
     })).status, 400);
     assert.deepEqual(await (await fetch(`${base}/staff/auctions/${existingId}/lots`, { headers })).json(), []);
+    const richDescription = 'auctionpro-rich-v1:' + JSON.stringify({ ops: [{ insert: 'Important', attributes: { bold: true } }, { insert: '\n' }] });
+    const richDetails = {
+        version: 0, sellerId: null, title: 'Rich description', description: richDescription,
+        closesAt: null, collectionLocation: null, collectionInstructions: null, startsAt: null,
+        timeZone: null, terms: null, buyerPremiumPercent: null, depositRequired: null,
+        depositAmountCents: null, defaultOpeningBidCents: '1000', defaultBidIncrementCents: '100',
+    };
+    const unsafe = 'auctionpro-rich-v1:' + JSON.stringify({ ops: [{ insert: 'link', attributes: { link: 'javascript:alert(1)' } }, { insert: '\n' }] });
+    assert.equal((await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body: JSON.stringify({ ...richDetails, description: unsafe }) })).status, 400);
+    const embedded = 'auctionpro-rich-v1:' + JSON.stringify({ ops: [{ insert: { video: 'https://example.org/video' } }, { insert: '\n' }] });
+    assert.equal((await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body: JSON.stringify({ ...richDetails, description: embedded }) })).status, 400);
+    const richSaved = await fetch(`${base}/staff/auctions`, { method: 'POST', headers, body: JSON.stringify(richDetails) });
+    assert.equal(richSaved.status, 201);
+    const richId = ((await richSaved.json()) as { id: string }).id;
+    const richAuctions = await (await fetch(`${base}/staff/auctions`, { headers })).json() as Array<Record<string, unknown>>;
+    assert.equal(richAuctions.find(item => item.id === richId)?.description, richDescription);
     const saved = await fetch(`${base}/staff/auctions`, {
       method: 'POST',
       headers,

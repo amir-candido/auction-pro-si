@@ -23,6 +23,7 @@ contracts and reconcile open decisions when the slice is selected.
 - [Draft auction lots](04-draft-lots.md).
 - [Auction bid defaults](05-auction-bid-defaults.md).
 - [Auction and lot images proposal](06-auction-images-proposal.md).
+- [Rich auction descriptions](08-rich-descriptions.md).
 - [Shared-auction closing rules first slice](07-closing-rules.md).
 - [Accepted closing and scheduling rules](../../docs/architecture/scheduling.md).
 - Identify actual GitHub implementation issues, their status and blockers during reconciliation.

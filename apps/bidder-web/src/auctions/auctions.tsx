@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../style.css';
 import type { PublicAuction as Auction } from '../../../../contracts/auctions.ts';
+import { AuctionDescription } from './auction-description.tsx';
 function Auctions() {
   const [auctions, setAuctions] = useState<Auction[]>();
   const [error, setError] = useState(false);
@@ -32,7 +33,7 @@ function Auctions() {
             <h2>
               <a href={`/auctions?auction=${encodeURIComponent(auction.id)}`}>{auction.title}</a>
             </h2>
-            {auction.description && <p style={{ whiteSpace: 'pre-wrap' }}>{auction.description}</p>}
+            {auction.description && <AuctionDescription value={auction.description} />}
             <p>
               Bidding starts{' '}
               {new Intl.DateTimeFormat('en-CA', {

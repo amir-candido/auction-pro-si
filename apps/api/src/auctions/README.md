@@ -128,6 +128,12 @@ for premium); bigint values are decimal strings. Timestamp responses are UTC ISO
 millisecond precision as serialized by Node.js. Response consumers should ignore fields added in
 future rather than submitting response objects as save requests.
 
+Auction `description` remains a nullable string. Existing strings are plain text. Formatted
+descriptions use the `auctionpro-rich-v1:` prefix followed by a JSON object containing Quill
+`ops`: text inserts and the supported bold, italic, underline, heading, list and HTTP(S) or
+mailto link attributes. The API rejects invalid marked documents and unsupported embeds. Public
+consumers must validate marked descriptions and render text as text rather than trust HTML.
+
 Malformed JSON returns 400. Invalid publication request fields and database publication details return 400
 with code `invalid_publication_details`; authentication failures 401;
 inactive or unmapped staff 403; stale version, unavailable auction or an invalid publish state 409;
